@@ -1,5 +1,5 @@
 import type { RecipeStep } from "./recipe.ts";
-import type { AnyStep, StepContext } from "./step.ts";
+import type { AnyStep, StepContext, StepWarning } from "./step.ts";
 import type { Geometry, GeometryLayer, Image, Layer, Layers, LayerValueKind, StageData } from "./types.ts";
 
 /** A layer as the UI sees it in a step's output. */
@@ -28,6 +28,7 @@ export async function applyLayerStep(
   input: Layers,
   rs: Pick<RecipeStep, "params" | "layers" | "layerParams">,
   ctx: StepContext,
+  warnings?: StepWarning[],
 ): Promise<StageData> {
   const sel = rs.layers ?? "all";
   const selected = (l: Layer) => sel === "all" || sel.includes(l.id);
@@ -49,7 +50,8 @@ export async function applyLayerStep(
   const run = (l: Layer) => {
     const k = done++;
     const progress = ctx.progress && ((f: number) => ctx.progress!((k + f) / total));
-    return def.runLayer!(l, { ...rs.params, ...rs.layerParams?.[l.id] } as never, { ...ctx, progress }, grid);
+    const warn = warnings ? collect(warnings, l.id) : ctx.warn;
+    return def.runLayer!(l, { ...rs.params, ...rs.layerParams?.[l.id] } as never, { ...ctx, progress, warn }, grid);
   };
   if (def.output === "layers") {
     const layers: Layer[] = [];
@@ -77,10 +79,10 @@ export async function applyLayerStep(
  * order they were made) is deliberate and harmless: the plot orders its passes by the
  * recipe's `passOrder` (`toPlot`), and print screen angles go by layer id.
  */
-async function applyToLeftLayers(def: AnyStep, input: Geometry, rs: Pick<RecipeStep, "params" | "layers" | "layerParams">, ctx: StepContext): Promise<Geometry> {
+async function applyToLeftLayers(def: AnyStep, input: Geometry, rs: Pick<RecipeStep, "params" | "layers" | "layerParams">, ctx: StepContext, warnings?: StepWarning[]): Promise<Geometry> {
   const left = input.rasterLayers;
   if (!left) return input;
-  const out = await applyLayerStep(def, left, rs, ctx);
+  const out = await applyLayerStep(def, left, rs, ctx, warnings);
   if (out.kind === "layers") return { ...input, rasterLayers: out };
   const geo = out as Geometry;
   const { rasterLayers: _, ...lines } = input;
@@ -95,7 +97,7 @@ export const actsPerLayer = (def: AnyStep | undefined): boolean => !!def && (!!d
  * layer alone with its own settings (keeping its place among the layers, which its print
  * screen angle may depend on); the other layers' lines pass through.
  */
-async function applyLinesPerLayer(def: AnyStep, input: Geometry, rs: Pick<RecipeStep, "params" | "layers" | "layerParams">, ctx: StepContext): Promise<Geometry> {
+async function applyLinesPerLayer(def: AnyStep, input: Geometry, rs: Pick<RecipeStep, "params" | "layers" | "layerParams">, ctx: StepContext, warnings?: StepWarning[]): Promise<Geometry> {
   const sel = rs.layers ?? "all";
   const layers: GeometryLayer[] = [];
   for (const [i, l] of input.layers.entries()) {
@@ -104,24 +106,37 @@ async function applyLinesPerLayer(def: AnyStep, input: Geometry, rs: Pick<Recipe
       continue;
     }
     const screenAngle = ctx.screenAngle && ((id: string) => ctx.screenAngle!(id, i));
-    const out = (await def.run!({ ...input, layers: [l] }, { ...rs.params, ...rs.layerParams?.[l.id] } as never, { ...ctx, screenAngle })) as Geometry;
+    const out = (await def.run!({ ...input, layers: [l] }, { ...rs.params, ...rs.layerParams?.[l.id] } as never, { ...ctx, screenAngle, warn: warnings ? collect(warnings, l.id) : ctx.warn })) as Geometry;
     layers.push(...out.layers);
   }
   return { ...input, layers };
 }
 
-/** Run any step on its input, whole-stage or per layer. */
+/** A `warn` that appends to `into`, tagged with the layer, skipping repeats. */
+function collect(into: StepWarning[], layer?: string): (message: string) => void {
+  return (message) => {
+    if (into.some((w) => w.message === message && w.layer === layer)) return;
+    into.push(layer === undefined ? { message } : { message, layer });
+  };
+}
+
+/**
+ * Run any step on its input, whole-stage or per layer. Given `warnings`, the step's `warn`
+ * calls are collected there (deduplicated, tagged with the layer for per-layer runs);
+ * otherwise `ctx.warn` is passed through as is.
+ */
 export async function applyStep(
   def: AnyStep,
   input: StageData,
   rs: Pick<RecipeStep, "params" | "layers" | "layerParams">,
   ctx: StepContext,
+  warnings?: StepWarning[],
 ): Promise<StageData> {
-  if (def.runLayer && input.kind === "geometry") return applyToLeftLayers(def, input, rs, ctx);
-  if (def.runLayer) return applyLayerStep(def, input as Layers, rs, ctx);
+  if (def.runLayer && input.kind === "geometry") return applyToLeftLayers(def, input, rs, ctx, warnings);
+  if (def.runLayer) return applyLayerStep(def, input as Layers, rs, ctx, warnings);
   const own = Array.isArray(rs.layers) || Object.values(rs.layerParams ?? {}).some((o) => Object.keys(o).length > 0);
-  if (actsPerLayer(def) && input.kind === "geometry" && own) return applyLinesPerLayer(def, input, rs, ctx);
-  return def.run!(input, rs.params as never, ctx);
+  if (actsPerLayer(def) && input.kind === "geometry" && own) return applyLinesPerLayer(def, input, rs, ctx, warnings);
+  return def.run!(input, rs.params as never, warnings ? { ...ctx, warn: collect(warnings) } : ctx);
 }
 
 /** The layers in a stage's output, for selectors and ink assignment in the UI. */
