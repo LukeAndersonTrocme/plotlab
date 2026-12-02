@@ -31,16 +31,17 @@ step as CMYK, but kept in light instead of ink. On black paper, a spot that shou
 red gets a lot of red ink and none of the others. A spot that should be black gets nothing:
 the paper does it.
 
-**Making the ink act like light.** Ordinary red, green and blue inks on black paper would
-look dull: ink can only reflect, and dark paper underneath swallows most of the light. The
-printer in Nick's first example names the trick. Swiss screen printer Lorenz Boegli prints
-with iridescent pigments based on the mineral mica. These pigments look almost colourless on
-white paper, but on black they reflect strong red, green or blue light. The Swiss National
-Library says he started using iridescent pigments in the late 1990s and developed this
-"additive four-colour RGB printing process" in 2013 with the pigment maker Merck. The four
-colours are red, green, blue and white: the white plays the part black plays in CMYK, adding
-the highlights (both the Library and maculanigra's caption say so). Creative Review adds that
-the process is patented with Merck and that Boegli calls himself "the black paper printer".
+**Making the ink act like light.** Printing light colours on black needs special pigments.
+The printer in Nick's first example names the trick. Swiss screen printer Lorenz Boegli prints
+with iridescent pigments based on the mineral mica. The Swiss National Library explains that
+the colour comes from light bending in these transparent pigments, which look almost
+colourless on white paper; in the ink they reflect only red, green or blue light, and the
+viewer's eye makes all the other colours. The Library says he started using iridescent
+pigments in the late 1990s and developed this "additive four-colour RGB printing process" in
+2013 with the pigment maker Merck, and that his print "Iris" is printed in red, green, blue
+and white. maculanigra's caption says a white can be added to bring out the light, "the
+inverted equivalent of black" in a CMYK print. Creative Review adds that the process is
+patented with Merck and that Boegli calls himself "the black paper printer".
 
 **Lines instead of dots.** Boegli's prints use fine dots. The other two pictures in Nick's
 PDF use lines. In the Mona Lisa test, the picture seems to be cut into blocks, and each block

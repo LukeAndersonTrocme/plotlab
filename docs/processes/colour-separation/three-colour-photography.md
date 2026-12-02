@@ -47,10 +47,12 @@ picture. It calls this registration "the most difficult step" (Library of Congre
 
 ## History
 
-The method was first suggested by James Clerk Maxwell in 1855 and shown in 1861, when the
-photographer Thomas Sutton photographed a tartan ribbon three times through red, green and
-blue filters and the three were projected together (Wikipedia, Additive color; Wikipedia,
-Sergey Prokudin-Gorsky). Good results had to wait for better photographic plates.
+The method was first suggested by James Clerk Maxwell in 1855 and demonstrated in 1861, but
+good results had to wait for better photographic materials (Wikipedia, Sergey
+Prokudin-Gorsky). The Additive color article describes that demonstration: the photographer
+Thomas Sutton photographed a tartan ribbon three times, through red, green and blue filters,
+and the three pictures were projected onto a screen with three projectors, each behind its
+matching filter (Wikipedia, Additive color).
 
 Sergey Prokudin-Gorsky (1863–1944) was a Russian chemist and photographer. With a darkroom
 in a railway car provided by Tsar Nicholas II, he travelled the Russian Empire from around
@@ -66,7 +68,7 @@ plotlab has no three-filter split. **Separate CMYK** starts from the same idea t
 its cyan layer is 1 − red, magenta is 1 − green and yellow is 1 − blue, so each colour layer
 is the negative of one of the three filtered photos. Printed in cyan, magenta and yellow,
 they rebuild the colour subtractively, which is the third way above. plotlab keeps its layers
-lined up exactly, so it can't make the fringes of a moving subject unless the picture already
+lined up exactly, so it doesn't make the fringes of a moving subject unless the picture already
 has them.
 
 ## Nick's notes

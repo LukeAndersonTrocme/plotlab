@@ -169,8 +169,7 @@ the caption to "Hervé B. Porn". Not identified further.
 ## spongenuity {#spongenuity}
 
 Generative artist making algorithmic portraits with a pen plotter (AxiDraw), such as
-flow-field portraits in CMYK. A search listing gives the account's name as Samer Dabra; not
-checked further.
+flow-field portraits in CMYK.
 [spongenuity on Instagram](https://www.instagram.com/spongenuity/)
 
 ## Sergey Prokudin-Gorsky {#prokudin-gorsky}

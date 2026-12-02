@@ -33,16 +33,18 @@ lines instead: each ink's layer is hatched, with the spacing set by how dark tha
 This is the same idea as the one-ink [line density grid](../tone-as-lines/line-density-grid.md),
 done four times, once per pen.
 
-**Screen angles.** If the four sets of lines all ran the same way, they would pile on top of
-each other in some places and leave gaps in others, and two nearly matching grids make a
-**moiré**: big wavy bands that aren't in the picture (Wikipedia, Moiré pattern; see
+**Screen angles.** When two grids of lines or dots are laid over each other at nearly the
+same angle, they make a **moiré**: big wavy bands that aren't in the picture (Wikipedia, Moiré pattern; see
 [moiré](../light-shadow-reflection/moire.md)). Printers avoid this by turning each ink's grid
 to its own **screen angle** (Wikipedia, Halftone). Rotating the grids keeps the inks side by
 side, so the eye mixes them, and the dots form small circles called rosettes instead of
 wavy bands. plotlab uses what its code calls the classic set: cyan 15°, magenta 75°, yellow 0° and
-black 45°. Yellow ends up only 15° away from both cyan and magenta, the closest pairs, so it is
-the most likely to clash. We believe the palest ink is put there because its pattern is the
-hardest to see, but we haven't found a source that says so.
+black 45°. On a square dot screen, which repeats every 90°, that puts yellow only 15° from
+both cyan and magenta, the closest pairs. Lines repeat only every 180°, so for hatching the
+gaps are different: cyan, black and magenta sit 30° apart (15°, 45°, 75°), and yellow is
+tucked in at 0°, 15° from cyan. Either way yellow gets the tightest spot. We believe the
+palest ink is put there because its pattern is the hardest to see, but we haven't found a
+source that says so.
 
 **Other ways to lay the lines.** The lines don't have to be straight hatching. Nick's example
 from spongenuity draws a portrait with an AxiDraw using flow-field lines, long curves that
