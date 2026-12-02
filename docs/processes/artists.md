@@ -12,3 +12,144 @@ summary: People whose work the pages mention.
 Instagram account posting short animations; the one linked from Stippling is white dots on
 black. Reposts credit the account to David Szakaly; not checked against a primary source.
 [dvdp on Instagram](https://www.instagram.com/dvdp/)
+
+## Marcos Marin {#marcos-marin}
+
+Named by Nick next to a black-and-white face made of swirling white lines that swell and
+thin. The PDF gives no link, and we haven't identified the artist further.
+
+## inventorartist {#inventorartist}
+
+Instagram account; the post Nick links shows a brush machine painting a portrait in red
+strokes of different widths.
+[inventorartist on Instagram](https://www.instagram.com/inventorartist/)
+
+## stu.dio.bunt {#studio-bunt}
+
+Instagram account of a studio making pen-plotter work; the linked post (credited to Banotte
+for studio bunt) draws with a brush pen whose line width changes with its height.
+[stu.dio.bunt on Instagram](https://www.instagram.com/stu.dio.bunt/)
+
+## Ray Mullin {#ray-mullin}
+
+Made the line portrait of Alan Turing (2020) reposted by in.white.rooms_, which credits the
+artwork and image to atomiclabrador.
+
+## seohyo {#seohyo}
+
+Credited as "seohyo 0503" in a generative.hut repost of a pen-plotter portrait drawn in short
+strokes over long lines. We haven't checked the exact account name.
+
+## Egor Ostrov {#egor-ostrov}
+
+Painter of optical-art portraits in black and white lines that bend and thicken around a
+face.
+[egorostrov on Instagram](https://www.instagram.com/egorostrov/)
+
+## solas_agus_scath {#solas-agus-scath}
+
+Linocut artist based in Kinsale, Ireland (per peopleofprint); the linked prints show a torso
+in wavy green-and-cream stripes.
+[solas_agus_scath on Instagram](https://www.instagram.com/solas_agus_scath/)
+
+## tayviss {#tayviss}
+
+Instagram account; the linked video halftones a face of Christ with fractal crosses, inspired
+by Claude Mellan's single-spiral engraving.
+[tayviss on Instagram](https://www.instagram.com/tayviss/)
+
+## hardm.ix {#hardmix}
+
+Instagram account; the video in Nick's PDF is an animated halftone made with Photoshop, and
+the caption says the name comes from a Photoshop blend mode.
+[hardm.ix on Instagram](https://www.instagram.com/hardm.ix/)
+
+## algorigraph {#algorigraph}
+
+Makes pen-plotter portraits from single meandering lines and concentric contour lines, and
+live single-line animations.
+[algorigraph on Instagram](https://www.instagram.com/algorigraph/)
+
+## François Morvillier {#francois-morvillier}
+
+Made the *Girl with the Pearl Earring* (2020) in bent horizontal lines, reposted by
+in.white.rooms_, which credits the image to glitch_lab_app.
+
+## n.evernow {#n-evernow}
+
+Instagram account posting AI-generated images (marked "AI content", made with Midjourney
+going by its hashtags), including a running man in woodcut-like contour lines.
+[n.evernow on Instagram](https://www.instagram.com/n.evernow/)
+
+## Claude Mellan {#claude-mellan}
+
+French engraver and painter (1598–1688), known for shading with parallel lines of varying
+width and for the *Sudarium of Saint Veronica* (1649), a face drawn with one spiral line.
+[Wikipedia: Claude Mellan](https://en.wikipedia.org/wiki/Claude_Mellan)
+
+## timo_lenton_3d {#timo-lenton}
+
+Instagram account making hatched pieces in Processing and with custom rubber stamps, built
+from grids of short lines.
+[timo_lenton_3d on Instagram](https://www.instagram.com/timo_lenton_3d/)
+
+## andrewjamesart {#andrewjamesart}
+
+Pen-plotter artist; the linked card is white line patches on black, drawn with an AxiDraw.
+[andrewjamesart on Instagram](https://www.instagram.com/andrewjamesart/)
+
+## ulisseslocks {#ulisseslocks}
+
+Makes woodcuts and relief prints carved in fine directional lines.
+[ulisseslocks on Instagram](https://www.instagram.com/ulisseslocks/)
+
+## loackme {#loackme}
+
+Instagram account; the linked post is a generative grid of striped patches, tagged #processing.
+[loackme on Instagram](https://www.instagram.com/loackme/)
+
+## Victor Ostromoukhov {#ostromoukhov}
+
+Computer graphics researcher; author of *Digital Facial Engraving* (SIGGRAPH 99) and papers
+on artistic halftoning and screening.
+[Publications and abstracts](https://perso.liris.cnrs.fr/victor.ostromoukhov/publications/publications_abstracts.html)
+
+## graffiti_lobster {#graffiti-lobster}
+
+Graffiti account; the linked mural is stacked white ridge lines on a black wall, and the post
+credits hooddontsleep.
+[graffiti_lobster on Instagram](https://www.instagram.com/graffiti_lobster/)
+
+## crystalvelvet {#crystalvelvet}
+
+Posts glitch art (tagged #glitchart and #processing); Nick's PDF shows a torso drawn in vertical lines pushed aside
+by the body's shape.
+[crystalvelvet on Instagram](https://www.instagram.com/crystalvelvet/)
+
+## glass_void {#glass-void}
+
+Instagram account; the glitch video in Nick's PDF shows a face in displaced horizontal light lines.
+[glass_void on Instagram](https://www.instagram.com/glass_void/)
+
+## daniolivier_arts {#dani-olivier}
+
+Credited by projection_mapping_world for a video of stripes of light projected onto a body.
+[daniolivier_arts on Instagram](https://www.instagram.com/daniolivier_arts/)
+
+## Mike Lyon {#mike-lyon}
+
+Printmaker and painter in Kansas City who calls himself a "post-digital printmaker"; makes
+large pen-and-ink drawings with a drawing machine, and woodblock prints.
+[mlyon.com](https://mlyon.com/)
+
+## tri.shiba {#tri-shiba}
+
+Pen artist posting step-by-step drawing demonstrations, such as eyes in cross-contour
+hatching.
+[tri.shiba on Instagram](https://www.instagram.com/tri.shiba/)
+
+## digitalartform {#digitalartform}
+
+Site of Joseph Francis, "Creative explorations": halftone experiments in Photoshop and After
+Effects, including skeleton-leaf portraits.
+[digitalartform.com](https://digitalartform.com/)
