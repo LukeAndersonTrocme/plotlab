@@ -153,3 +153,30 @@ hatching.
 Site of Joseph Francis, "Creative explorations": halftone experiments in Photoshop and After
 Effects, including skeleton-leaf portraits.
 [digitalartform.com](https://digitalartform.com/)
+
+## maculanigra {#maculanigra}
+
+Screen-printing account (posts in French). Nick links its test print of an "additive" red,
+green and blue screen print on black paper, a process it credits to Lorenz Boegli.
+[maculanigra on Instagram](https://www.instagram.com/maculanigra/)
+
+## obvious.store {#obvious-store}
+
+Instagram account that posted a red, green and blue line screen print on black, credited in
+the caption to "Hervé B. Porn". Not identified further.
+[obvious.store on Instagram](https://www.instagram.com/obvious.store/)
+
+## spongenuity {#spongenuity}
+
+Generative artist making algorithmic portraits with a pen plotter (AxiDraw), such as
+flow-field portraits in CMYK. A search listing gives the account's name as Samer Dabra; not
+checked further.
+[spongenuity on Instagram](https://www.instagram.com/spongenuity/)
+
+## Sergey Prokudin-Gorsky {#prokudin-gorsky}
+
+Russian chemist and photographer (1863–1944) who photographed the Russian Empire in colour
+from around 1909 to 1915, with three black-and-white exposures through red, green and blue
+filters. His glass negatives are at the Library of Congress. In Nick's PDF via a post from
+alternativeprocesses on Instagram.
+[Library of Congress exhibit](https://www.loc.gov/exhibits/empire/)
