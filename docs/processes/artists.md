@@ -179,3 +179,34 @@ from around 1909 to 1915, with three black-and-white exposures through red, gree
 filters. His glass negatives are at the Library of Congress. In Nick's PDF via a post from
 alternativeprocesses on Instagram.
 [Library of Congress exhibit](https://www.loc.gov/exhibits/empire/)
+
+## Oscar Olivares {#oscar-olivares}
+
+Named in a theworld video caption as the maker of a 385 square metre bottle-cap mural of a
+macaw in Guatire, Venezuela. We have not checked this against another source.
+[theworld on Instagram](https://www.instagram.com/p/Cuj5lWwpQOr/)
+
+## lady_0nyx {#lady-0nyx}
+
+Instagram account posting marble mosaics; the linked post is a still life of lemons and
+oranges (Düsseldorf, 2024).
+[lady_0nyx on Instagram](https://www.instagram.com/p/C7c14wsoncM/)
+
+## Rachelle Kearns {#rachelle-kearns}
+
+Instagram account (rachelle_kearns) of an artist selling prints; the linked post announces
+new prints, including a peony painted as soft round dabs of colour.
+[rachelle_kearns on Instagram](https://www.instagram.com/p/C8pQx9apSAR/)
+
+## Chuck Close {#chuck-close}
+
+American painter and photographer (1940–2021) known for large portraits built cell by cell
+on a grid. Wikipedia says that, working from a gridded photograph, he filled each square with
+small painted marks. See [Painted cells and dabs](mosaic-and-tiling/cell-portraits.md).
+[Chuck Close on Wikipedia](https://en.wikipedia.org/wiki/Chuck_Close)
+
+## yosoyletali {#yosoyletali}
+
+Instagram account; the screenshot Nick kept shows a painting made of rounded dots in warm
+browns and pinks. Nothing more is known to us.
+[yosoyletali on Instagram](https://www.instagram.com/yosoyletali/?hl=en)
