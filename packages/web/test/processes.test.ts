@@ -1,0 +1,217 @@
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { describe, expect, it } from "vitest";
+// @ts-expect-error plain .mjs script, no types
+import * as p from "../scripts/processes.mjs";
+
+function tree(files: Record<string, string>): string {
+  const root = mkdtempSync(join(tmpdir(), "processes-"));
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), text);
+  }
+  return root;
+}
+const fm = (data: string, body = "Body.") => `---\n${data}\n---\n\n${body}\n`;
+const hasPandoc = (() => {
+  try {
+    execFileSync("pandoc", ["--version"], { stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
+})();
+
+describe("parseFrontmatter", () => {
+  it("reads title, related and draft", () => {
+    const r = p.parseFrontmatter(fm("title: Stippling\nrelated: [a, b]\ndraft: true", "Hello"));
+    expect(r.data).toEqual({ title: "Stippling", related: ["a", "b"], draft: true });
+    expect(r.body.trim()).toBe("Hello");
+    expect(r.error).toBeUndefined();
+  });
+  it("returns empty data when there is no frontmatter", () => {
+    const r = p.parseFrontmatter("# Just text\n");
+    expect(r.data).toEqual({});
+    expect(r.body).toBe("# Just text\n");
+  });
+  it("reports malformed YAML and still returns the body", () => {
+    const r = p.parseFrontmatter(fm("title: X\nrelated: [a,", "Still here"));
+    expect(r.data).toEqual({});
+    expect(r.error).toBeTruthy();
+    expect(r.body).toContain("Still here");
+    expect(r.body).not.toContain("related");
+  });
+  it("reports an unclosed frontmatter block and returns the whole text", () => {
+    const r = p.parseFrontmatter("---\ntitle: X\nno end\n");
+    expect(r.error).toBeTruthy();
+    expect(r.body).toContain("no end");
+  });
+});
+
+describe("collectPages", () => {
+  const root = tree({
+    "README.md": "readme",
+    "_template.md": "tpl",
+    "index.md": fm("title: Home"),
+    "artists.md": fm("title: Artists"),
+    "tone/index.md": fm("title: Tone\nfamily: tone"),
+    "tone/stippling.md": "No frontmatter",
+    "tone/_draft.md": "skip",
+    "tone/README.md": "skip",
+    "x/moved.md": fm("title: Moved\nfamily: tone"),
+  });
+  const pages = p.collectPages(root);
+  it("skips README and underscore files", () => {
+    expect(pages.map((x: { path: string }) => x.path).sort()).toEqual(
+      ["artists.md", "index.md", "tone/index.md", "tone/stippling.md", "x/moved.md"],
+    );
+  });
+  it("takes the family from the folder, frontmatter wins, top level is null", () => {
+    const by = (path: string) => pages.find((x: { path: string }) => x.path === path);
+    expect(by("tone/stippling.md").family).toBe("tone");
+    expect(by("tone/stippling.md").slug).toBe("stippling");
+    expect(by("x/moved.md").family).toBe("tone");
+    expect(by("artists.md").family).toBeNull();
+  });
+});
+
+const mk = (path: string, data: Record<string, unknown> = {}, body = "") => ({
+  path,
+  slug: path.replace(/^.*\//, "").replace(/\.md$/, ""),
+  family: (data.family as string) ?? (path.includes("/") ? path.split("/")[0] : null),
+  data,
+  body,
+});
+
+describe("rewriteLinks", () => {
+  const stip = mk("tone/stippling.md", { title: "Stippling" });
+  const here = mk("other/page.md", {}, "");
+  const pages = [stip, here];
+  it("turns relative .md links into .html", () => {
+    const r = p.rewriteLinks("See [x](../tone/stippling.md#top).", here, pages);
+    expect(r.body).toBe("See [x](../tone/stippling.html#top).");
+    expect(r.warnings).toEqual([]);
+  });
+  it("marks unknown targets as missing and warns with the file name", () => {
+    const r = p.rewriteLinks("See [x](nope.md).", here, pages);
+    expect(r.body).toBe("See x (missing page).");
+    expect(r.warnings).toEqual(["other/page.md: link to nope.md points to no page"]);
+  });
+  it("leaves external links alone", () => {
+    const r = p.rewriteLinks("[a](https://example.com/a.md)", here, pages);
+    expect(r.body).toBe("[a](https://example.com/a.md)");
+    expect(r.warnings).toEqual([]);
+  });
+});
+
+describe("relatedBox", () => {
+  const fam = mk("tone/index.md", { title: "Tone as marks" });
+  const a = mk("tone/stippling.md", { title: "Stippling", related: ["dither", "ghost"] });
+  const b = mk("other/dither.md", { title: "Dithering" });
+  it("lists the family page and related pages, warns on unknown slugs", () => {
+    const r = p.relatedBox(a, [fam, a, b]);
+    expect(r.md).toContain("::: related");
+    expect(r.md).toContain("[Tone as marks](../tone/index.md)".replace("../tone/", ""));
+    expect(r.md).toContain("Dithering");
+    expect(r.md).not.toContain("ghost");
+    expect(r.warnings).toEqual(["tone/stippling.md: related slug ghost points to no page"]);
+  });
+  it("is empty when there is nothing to show", () => {
+    expect(p.relatedBox(mk("a.md"), [mk("a.md")]).md).toBe("");
+  });
+});
+
+describe("draftNote", () => {
+  it("shows the fixed sentence only for drafts", () => {
+    expect(p.draftNote(mk("a.md", { draft: true }))).toContain(
+      "Drafted by Claude from the sources below; Nick hasn't checked it yet.",
+    );
+    expect(p.draftNote(mk("a.md", { draft: true }))).toContain("::: draft");
+    expect(p.draftNote(mk("a.md", {}))).toBe("");
+  });
+});
+
+describe("generated", () => {
+  const home = mk("index.md", { title: "Home" }, "<!-- GENERATED:families -->");
+  const fam = mk("tone/index.md", { title: "Tone as marks", summary: "Tone from dots." }, "<!-- GENERATED:family-list -->");
+  const stip = mk("tone/stippling.md", { title: "Stippling", summary: "Dots." }, "## Software, code and papers\n- [StippleGen](https://a): tool\n- [Paper](https://b): paper\n\n## Next\n- nope");
+  const lone = mk("lone/thing.md", { title: "Thing", summary: "No family index." }, "## Software, code and papers\n- [Lib](https://c): lib");
+  const artists = mk("artists.md", { title: "Artists" }, "# Artists\n\n<!-- GENERATED:artist-backlinks -->\n\n## Ann {#ann}\nText.\n\n## Bo {#bo}\nText.\n");
+  const sources = mk("sources.md", { title: "Sources" }, "<!-- GENERATED:sources -->");
+  const stip2 = { ...stip, data: { ...stip.data, artists: ["ann"] } };
+  const pages = [home, fam, stip2, lone, artists, sources];
+
+  it("home lists families, and pages with no family index under Other", () => {
+    const out = p.generated(home, pages);
+    expect(out).toContain("[Tone as marks](tone/index.md): Tone from dots.");
+    expect(out).toMatch(/Other[\s\S]*\[Thing\]\(lone\/thing\.md\): No family index\./);
+    expect(out).not.toContain("<!--");
+  });
+  it("family index lists its processes but not itself", () => {
+    const out = p.generated(fam, pages);
+    expect(out).toContain("[Stippling](stippling.md): Dots.");
+    expect(out).not.toContain("[Tone as marks]");
+  });
+  it("artist backlinks list exactly the pages naming that id", () => {
+    const out = p.generated(artists, pages);
+    expect(out).not.toContain("<!--");
+    const ann = out.split("## Bo")[0];
+    expect(ann).toContain("Processes: [Stippling](tone/stippling.md)");
+    expect(out.split("## Bo")[1]).not.toContain("Processes:");
+  });
+  it("sources collects bullets from each page", () => {
+    const out = p.generated(sources, pages);
+    expect(out).toContain("[Stippling](tone/stippling.md)");
+    expect(out).toContain("- [StippleGen](https://a): tool");
+    expect(out).toContain("- [Lib](https://c): lib");
+    expect(out).not.toContain("nope");
+  });
+});
+
+describe.skipIf(!hasPandoc)("build", () => {
+  it("keeps accents, and a broken page still produces HTML with warnings", () => {
+    const root = tree({
+      "index.md": fm("title: Home", "<!-- GENERATED:families -->"),
+      "tone/index.md": fm("title: Tone\nsummary: S", "<!-- GENERATED:family-list -->"),
+      "tone/stippling.md": fm("title: Stippling\ndraft: true\nrelated: [ghost]", "Sølve Sundsbø and moiré. See [bad](nope.md)."),
+      "tone/broken.md": "---\ntitle: [oops\n---\n\nStill rendered.\n",
+      "img/a.png": "x",
+      "processes.css": "body{}",
+    });
+    const out = mkdtempSync(join(tmpdir(), "processes-out-"));
+    const warn = console.warn;
+    console.warn = () => {};
+    let result;
+    try {
+      result = p.build({ root, out });
+    } finally {
+      console.warn = warn;
+    }
+    const html = readFileSync(join(out, "tone/stippling.html"), "utf8");
+    expect(html).toContain("Sølve Sundsbø");
+    expect(html).toContain("moiré");
+    expect(html).toContain("Drafted by Claude");
+    expect(html).toContain("(missing page)");
+    expect(html).toContain("https://github.com/LukeAndersonTrocme/plotlab/edit/main/docs/processes/tone/stippling.md");
+    expect(readFileSync(join(out, "tone/broken.html"), "utf8")).toContain("Still rendered.");
+    expect(readFileSync(join(out, "index.html"), "utf8")).toContain("tone/index.html");
+    expect(result.warnings.length).toBeGreaterThan(2);
+  });
+});
+
+describe.skipIf(!hasPandoc)("build, the real site", () => {
+  it("builds docs/processes with no warnings", () => {
+    const out = mkdtempSync(join(tmpdir(), "processes-real-"));
+    const log = console.log;
+    console.log = () => {};
+    try {
+      const r = p.build({ root: join(__dirname, "../../../docs/processes"), out });
+      expect(r.warnings).toEqual([]);
+    } finally {
+      console.log = log;
+    }
+    expect(readFileSync(join(out, "tone-as-marks/stippling.html"), "utf8")).toContain("hasn't checked it yet");
+  });
+});

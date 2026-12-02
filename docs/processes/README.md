@@ -1,0 +1,108 @@
+# The processes wiki
+
+This folder is a small website about analog and digital image-making processes: how they
+work, who uses them, and how close plotlab gets. Each page is a plain Markdown file. The
+build turns every file into a web page and adds the links between them.
+
+If you only want to fix a sentence or add a link, open the page on GitHub, click the pencil,
+change it and press "Commit changes". The site updates a few minutes later.
+
+## Layout
+
+```
+docs/processes/
+  README.md          this file (not published)
+  _template.md       copy this to start a new process page (not published)
+  processes.css      the look of the site
+  index.md           the home page
+  artists.md         one section per artist
+  sources.md         every source, collected from the pages
+  editing.md         how to edit, for Nick
+  img/               pictures used by the pages
+  <family>/          one folder per family of processes
+    index.md         the family page: a short intro plus an automatic list
+    <process>.md     one page per process
+```
+
+Files whose names start with `_`, and every `README.md`, are not published.
+
+## The top of every page
+
+Every page starts with a block between two lines of three dashes. It is called frontmatter.
+
+```
+---
+title: Stippling
+family: tone-as-marks
+summary: Tone made from many small dots.
+related: [dithering, reaction-diffusion]
+plotlab: stipple
+artists: [sundsbo]
+draft: true
+---
+```
+
+| Field | What it is |
+|---|---|
+| `title` | The page name, shown in lists and the tab. Required. |
+| `family` | The folder name of the family. Optional: it defaults to the folder the file is in. |
+| `summary` | One short sentence. It shows next to the title in the automatic lists. |
+| `related` | Other processes worth reading next. A list of slugs, in square brackets. |
+| `plotlab` | The id of the plotlab step that does this process. Leave it out if there is none. |
+| `artists` | Artist ids (the `{#id}` on `artists.md`). The page is then listed under that artist. |
+| `draft` | `true` until Nick has read the explanation. A note shows at the top while it is `true`. |
+
+A slug is the file name without `.md`. `tone-as-marks/stippling.md` has the slug
+`stippling`. Slugs must be unique across the whole wiki, so two pages can never share a
+file name, even in different folders. You can name a page in `related` from any family.
+
+Do not write the "Related" box yourself. The build makes it from `family` and `related`.
+The same goes for the draft note.
+
+## Links
+
+Link to another page with a relative path and the `.md` ending, for example
+`[dithering](../halftone/dithering.md)`. The build changes it to `.html`. A link to a page
+that doesn't exist shows as plain text marked "(missing page)" and the build lists it in
+its warnings. It never stops the deploy.
+
+Links to other websites are written normally and are left alone.
+
+## Generated parts
+
+Some lines in a page are placeholders. Leave them exactly as they are. The build fills them in.
+
+| Marker | Where | What it becomes |
+|---|---|---|
+| `<!-- GENERATED:families -->` | `index.md` | One bullet per family, then an "Other" list. |
+| `<!-- GENERATED:family-list -->` | a family's `index.md` | The processes in that family, with their summaries. |
+| `<!-- GENERATED:artist-backlinks -->` | `artists.md`, once | A "Processes:" line at the end of each artist section. |
+| `<!-- GENERATED:sources -->` | `sources.md` | Every page's list under "Software, code and papers". |
+
+Each artist on `artists.md` has a heading like `## Sølve Sundsbø {#sundsbo}`. The part in
+braces is the id you put in `artists:`.
+
+## A process page
+
+Copy `_template.md`, rename it, and fill it in. The headings are fixed so the build can find
+them. `## Software, code and papers` in particular feeds `sources.md`. Every "How it works"
+section must say what it relied on, and list it there. If you are unsure of a claim, say so.
+
+## Pictures
+
+Put small PNG or SVG files in `img/` and use them like this: `![A caption](../img/name.png)`
+(use `img/name.png` from a top-level page). Examples from Instagram, YouTube or papers are
+links, never copies.
+
+## Building it
+
+You need pandoc. Then, from the repo root:
+
+```
+pnpm --filter @plotlab/web processes
+```
+
+The result is in `packages/web/dist/processes/`. To write somewhere else, add
+`-- --out /some/folder`. Open `index.html` in a browser. The build prints a list of warnings:
+bad frontmatter, links to missing pages, unknown `related` slugs. Fix what it lists. The
+site is rebuilt and published on every push to `main`.

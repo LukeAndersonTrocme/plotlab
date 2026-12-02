@@ -1,0 +1,42 @@
+---
+title: Name of the process
+family: tone-as-marks      # the folder this file lives in; remove if the same
+summary: One short sentence for the lists.
+related: []                # slugs of other pages, e.g. [dithering, reaction-diffusion]
+plotlab:                   # id of the plotlab step that does this, or delete the line
+artists: []                # ids from artists.md, e.g. [sundsbo]
+draft: true                # delete this line once Nick has read the page
+---
+
+<!-- Copy this file, rename it (lowercase, dashes, ends in .md), fill it in, delete the
+     comments. Don't write a "Related" box or a draft note: the build adds them. -->
+
+# Name of the process
+
+<!-- One paragraph, plain words: what you see, and why it works. -->
+
+## How it works
+
+<!-- A few paragraphs. Plain words, short sentences. Put a glossary term in **bold** the
+     first time. Say which sources you relied on (they go in the list at the bottom).
+     If you are not sure of something, say so. No invented dates or names. -->
+
+## In plotlab
+
+<!-- What the plotlab step does today and how close it gets. Only keep this section if
+     `plotlab:` is set above. -->
+
+## Nick's notes
+
+<!-- His notes from the PDF, quoted, and anything he adds. Delete this section if there
+     are none yet. -->
+
+## Examples
+
+<!-- Links only, nothing copied. One line on what you will see. -->
+- [Artist or account, short title](https://example.com): what you will see.
+
+## Software, code and papers
+
+<!-- Every source you used for "How it works" belongs here. -->
+- [Name](https://example.com): what it is, in one line.
