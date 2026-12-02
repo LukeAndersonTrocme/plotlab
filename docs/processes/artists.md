@@ -254,14 +254,14 @@ Ecole Polytechnique and Caltech. See
 
 ## Tristan Duke {#tristan-duke}
 
-Artist and researcher who works with light. His 2012 talk on hand-drawn abrasion holography is on Nick's list, and the Exploratorium credits him with *Aperture Lucida* (he was an artist-in-residence there, 2017 to 2019). See
+Artist and researcher who works with light. We take the author of the 2012 talk on hand-drawn abrasion holography and the Exploratorium's artist to be the same person (same name and subject; no source says so). His 2012 talk on hand-drawn abrasion holography is on Nick's list, and the Exploratorium credits him with *Aperture Lucida* (he was an artist-in-residence there, 2017 to 2019). See
 [Scratch holography](light-shadow-reflection/scratch-holography.md) and
 [Light through objects](light-shadow-reflection/caustics.md).
 [tristanduke.com](https://www.tristanduke.com/)
 
 ## Matthew Brand {#matthew-brand}
 
-Research scientist, inventor and maker; runs zintaglio.com as Matt Brand / Zintaglio Arts (confirmed from the site's own pages). Author of the *Specular holography* paper and maker of the Light Grooves, Bottle Genii and Gnomon pieces. See
+Research scientist, inventor and maker; zintaglio.com is by Matt Brand / Zintaglio Arts. Deftware's HoloCraft page ties Matthew Brand to the Light Grooves installation at the Museum of Mathematics, which zintaglio's pages also show, so we take the paper's author (Specular holography) and the site's Matt Brand to be the same person, though no source says so outright. Maker of the Light Grooves, Bottle Genii and Gnomon pieces. See
 [Scratch holography](light-shadow-reflection/scratch-holography.md),
 [Moiré](light-shadow-reflection/moire.md),
 [Light through objects](light-shadow-reflection/caustics.md) and

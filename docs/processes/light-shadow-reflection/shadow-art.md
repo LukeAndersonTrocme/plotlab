@@ -16,7 +16,7 @@ cast shadows of different lengths, and together they form a picture.
 ## How it works
 
 Each raised piece throws a shadow, and a taller or more steeply angled piece throws a
-darker, longer one. If you control the height and angle of every piece, you control how
+longer one, which covers more area, so that spot reads darker. If you control the height and angle of every piece, you control how
 dark each spot looks under a given lamp. That is tone made from shadow, the same job a dot
 does in a **halftone**. This is our general explanation of relief lighting. The one source
 we have for a specific piece is the maker's own caption below.

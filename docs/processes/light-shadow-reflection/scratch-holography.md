@@ -19,12 +19,12 @@ made with lasers or film; it is a trick of reflection.
 Tristan Duke's abstract says people had noticed the depth illusion in light reflected from
 circular scratch patterns since the 1930s, and that William Beaty, in the early 1990s,
 compared the illusion to holography and formalised a way to draw 3D pictures by hand. Beaty
-called it "scratchograms" or "abrasion holography". The idea: a short curved scratch
+called it "scratchograms" or "abrasion holography". The standard explanation (our summary, not a claim from Duke's abstract; William Beaty's pages on scratchograms are the usual reference) is this: a short curved scratch
 catches the lamp's light at only one spot along its length. When you move, that bright spot
 slides along the scratch. A shape drawn from many such scratches seems to float, because
 different scratches light up as your eye moves.
 
-Matthew Brand's paper on **specular holography** generalises this. His abstract says that by
+Matthew Brand's paper on **specular holography**, which HoloCraft's page presents as a remedy for scratch holograms' limits, takes a related approach. His abstract says that by
 tooling a surface lit by a single spot of light, so as to control how the glints move when
 you move, you can make view-dependent images. The paper gives the equation for the shape of
 the reflecting surface. HoloCraft's product page puts it plainly: the software picks
@@ -43,7 +43,7 @@ Two other papers on Nick's list work out the optics and the computer drawing of 
 holograms. We found the titles, authors and links (below) but have not read them in full,
 so this page does not rely on them for any claim.
 
-Matt Brand's site zintaglio.com calls his version "specular holography" (its knots page is
+The site zintaglio.com, by Matt Brand (very likely the same person as the paper's author: the name matches, and Deftware ties Matthew Brand to the Light Grooves installation that zintaglio also shows, but no source says so), calls its version "specular holography" (its knots page is
 headed that way) and shows many metal plates with videos of them being walked around.
 
 ## History

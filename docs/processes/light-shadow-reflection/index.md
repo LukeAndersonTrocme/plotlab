@@ -15,8 +15,7 @@ You design the object, and you design the light as well: where it comes from, ho
 source is, and where you stand. That is why these pages often talk about a lamp as much as
 about the thing being lit.
 
-Two pages are about layered patterns that interfere (scratch holography is about
-reflections, [moiré](moire.md) is about overlaid grids). The others are about shaping
+Two pages are about patterns that play tricks on the eye: [scratch holography](scratch-holography.md) (one plate whose grooves glint) and [moiré](moire.md) (overlaid grids). The others are about shaping
 light with relief, tilt or glass: [mechanical mirrors](mechanical-mirrors.md), [shadow art](shadow-art.md),
 [caustics](caustics.md) and the [digital sundial](digital-sundial.md). A lot of the
 material comes from one maker's site, zintaglio.com, which is why that name comes up often.

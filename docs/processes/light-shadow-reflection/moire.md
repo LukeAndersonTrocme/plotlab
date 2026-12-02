@@ -49,7 +49,8 @@ plotlab does not make moiré on purpose. It meets it as a nuisance. The **screen
 the rotation of a layer's halftone or hatch grid (GLOSSARY), and it is the control that
 decides how layers clash. In the Fill step, *Angle* sets the direction of the hatch lines
 and *Turn with darkness* changes it from light to dark bands. The CMYK print preset gives
-each ink its own angle so the layers sit side by side instead of making bands. If you
+each ink its own print screen angle (`packages/steps/src/presets.ts`). Our inference is that this
+is so the layers sit side by side instead of making bands. If you
 overlay two layers of lines at nearly the same angle in plotlab, you will see moiré. Used
 deliberately, that is a way to get the effect in this page.
 

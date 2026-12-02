@@ -62,4 +62,4 @@ the page does not call it a caustic. It sits here because Nick put it here.
 - [Wikipedia: Caustic (optics)](https://en.wikipedia.org/wiki/Caustic_(optics)): definition, caustic engineering and optimal transport.
 - [zintaglio.com: Lumography](https://www.zintaglio.com/lens.html): Matt Brand's picture lenses and his account of the method.
 - [Exploratorium: Aperture Lucida](https://www.exploratorium.edu/exhibits/aperture-lucida): what the exhibit does, by the museum.
-- [zintaglio.com: who](https://www.zintaglio.com/who.html): where we confirmed the site is Matt Brand's.
+- [zintaglio.com: who](https://www.zintaglio.com/who.html): the site is by Matt Brand (the page's own byline).

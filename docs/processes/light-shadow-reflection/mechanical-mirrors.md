@@ -10,9 +10,10 @@ draft: true
 # Mechanical mirrors (Daniel Rozin)
 
 A mechanical mirror is a wall of small pieces, such as wooden tiles, each tilted by a
-motor. A camera looks at you. Tiles that should be dark tip away from the light, tiles that
-should be bright tip towards it, and a rough portrait of you appears in light and shade.
-Move, and it follows with a soft clatter.
+motor. A camera looks at you. As we understand it, tiles that should be dark tip away from the
+light and tiles that should be bright tip towards it, so a rough portrait of you appears in
+light and shade.
+Move, and it follows with a soothing sound (Rozin's words).
 
 ## How it works
 
