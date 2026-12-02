@@ -36,12 +36,12 @@ set into book pages, showing six or more frames per page. The first was the book
 
 ## History
 
-All from Wikipedia unless noted. Using fine line screens for photographs was suggested by
-William Fox Talbot in an 1852 patent. The first known use of a line sheet to make moving
+All from Wikipedia unless noted. William Fox Talbot's 1852 patent suggested "photographic screens or veils" for
+printing photographs. The first known use of a line sheet to make moving
 pictures in print was *The Motograph Moving Picture Book*, published in London at the start
 of 1898, which came with a striped transparency; its new edition had a cover by
 Toulouse-Lautrec. Berthier's 1896 article and Frederic Ives's 1901 parallax stereogram used
-the grid for 3D; Ives's 1904 patent for a "Changeable sign, picture" used it to switch
+the grid for 3D; Ives's patent for a "Changeable sign, picture" (filed 1903, granted 1904) used it to switch
 between images. In 1906 Eugène Estanave filed a patent that included animated portraits, for
 example a woman's eyes opening and closing with the viewing angle. From 1906, "Magic Moving
 Pictures" postcards used a striped sheet in a card envelope, pulled in and out. The French

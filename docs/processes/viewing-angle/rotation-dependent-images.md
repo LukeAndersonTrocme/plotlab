@@ -40,6 +40,8 @@ two films on transparent plastic and hold them up to light. A later post, which 
 mentioned in a reply, tries lithophanes (thin 3D prints that show a picture when lit from
 behind).
 
+One difference: Hufstedler's posts show turns of 180 degrees (polarizers) and 90-degree steps
+(the two-film post), while Nick's grid is in 90-degree steps for every design.
 We have not matched Nick's grid to a specific post, so it may be from these or from other
 posts on the same blog. The tie to the rest of this family is loose: here the viewer
 rotates a layer, where in the other pages the viewer moves.

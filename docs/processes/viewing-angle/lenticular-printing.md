@@ -46,15 +46,16 @@ Their page is a sales page, so treat the claims as the maker's own.
 
 Nick lists this next to two older ideas. [Tabula scalata](tabula-scalata.md) does the same
 trick with ridges and paint, and [barrier-grid animation](barrier-grid-animation.md) does it
-with black bars instead of lenses. A very simple home version is shown in a post Nick
-saved: a potato chip, whose ridges act as the lens.
+with black bars instead of lenses. A post Nick saved shows a ridged potato chip painted with two pictures. Its maker calls it
+a "lenticular effect", but painting one frame on each flank of the ridges is really the
+tabula scalata method, not a lens.
 
 ## History
 
 Wikipedia's account, in short. Ridged pictures that change with angle came first (see
 [Tabula scalata](tabula-scalata.md)). Barrier-grid pictures followed in the 1890s and 1900s.
 Auguste Berthier published an idea for an interlaced picture behind a line screen in May
-1896, and Frederic Ives patented a changeable picture in 1903. Gabriel Lippmann presented
+1896, and Frederic Ives filed a patent for a changeable picture in 1903 (granted 1904). Gabriel Lippmann presented
 "integral photography" with a screen of tiny lenses in 1908. In 1898 John Jacobson filed a
 patent for an interlaced picture under a corrugated transparent mount, which Wikipedia calls
 the first known one using a ridged clear surface instead of opaque lines. In 1912 Louis
@@ -75,7 +76,7 @@ lenticular images surged in popularity in the 2000s.
 - [YouTube video](https://www.youtube.com/watch?v=f0MP6mW7BW0): a video on lenticular effects. Nick's PDF shows no picture for it, and we haven't checked its title.
 - [Instagram post](https://www.instagram.com/p/DVZtsQLjn96/): a post Nick saved with no screenshot. We don't know the account (Instagram is not readable without a login).
 - [Reddit, r/blackmagicfuckery](https://www.reddit.com/r/blackmagicfuckery/comments/1ng80h5/naked_eye_3d_card_with_shadows_oc/): from its address, a post about a naked-eye 3D card "with shadows". Nick's PDF shows no picture for it.
-- [Brock Davis, lenticular potato chip](https://www.instagram.com/p/C69UsM7ODjE/): a video of a ridged potato chip painted with two frames, a football and a basketball, so the ridges work as the lenses. In his caption he says it started by "staring far too long at a potato chip". Posted 14 May 2024.
+- [Brock Davis, lenticular potato chips](https://www.instagram.com/p/C69UsM7ODjE/): a video of a ridged potato chip painted with two frames, a football and a basketball. Davis's caption says it occurred to him, "staring far too long at a potato chip", that the ridges could be used to create a "lenticular effect". With a different picture on each side of the ridges it works like a [tabula scalata](tabula-scalata.md). Posted 14 May 2024.
 
 ## Software, code and papers
 

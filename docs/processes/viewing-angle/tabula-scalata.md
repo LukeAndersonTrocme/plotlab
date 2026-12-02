@@ -3,7 +3,7 @@ title: Tabula scalata (turning pictures)
 family: viewing-angle
 summary: Two pictures painted on opposite faces of a ridged panel, so each shows from one side.
 related: [lenticular-printing, rotation-dependent-images, barrier-grid-animation]
-artists: [eisenbergerchristian, lego-kczd]
+artists: [eisenbergerchristian, lego-kczd, brockdavis]
 draft: true
 ---
 
@@ -43,8 +43,8 @@ From Wikipedia, with its dates. The Latin name was introduced in 1646 by Athanas
 and roughly means "staircase-shaped picture". The "Zimmern Anamorphosis", from around 1535 in
 Nuremberg, shows one portrait from the left and another from the right. Turning pictures were
 a popular novelty in England from the late 16th century, and Shakespeare is among those who
-refer to them. A panel of a young woman with a skull on the other side, from around 1580, is
-in the Scottish National Portrait Gallery. Jean François Niceron described the technique in
+refer to them. A panel of a young woman (often thought to be Mary, Queen of Scots) with a skull on
+the other side, by an unknown artist, dates from around 1580. Jean François Niceron described the technique in
 his 1638 book *La perspective curieuse*. Three-image "triscenoramas" were common at the end
 of the 19th century as souvenirs, and many show religious scenes. In 1906 a US patent was
 granted to H. C. J. Deeks for corrugated photographic card exposed to two images from two
@@ -60,6 +60,8 @@ settled fact.
 - [Wikipedia, Tabula scalata](https://en.wikipedia.org/wiki/Tabula_scalata): the article Nick saved.
 - eisenbergerchristian on Instagram, pine-cone carpet (no link in Nick's PDF, only a screenshot): a video of pine cones laid in rows on a forest floor, with a dark ant shape showing in them.
 - [martysbricks, LEGO portrait](https://www.instagram.com/p/C6Qi527A18u/): a video of a framed LEGO picture built on ridged studs, tagged Anakin and Vader, that changes with viewing angle. The caption credits the design to lego_kczd. Posted 27 Apr 2024.
+
+The ridged potato chip painted with two pictures in [Brock Davis's post](lenticular-printing.md) works the same way, although he calls it a lenticular effect.
 
 Nick's PDF also shows an antique framed turning picture on triangular slats with a skeleton,
 and a set of antique ones with religious scenes (the Virgin, a Crucifixion, a Sacred Heart,

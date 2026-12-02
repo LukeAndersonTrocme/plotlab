@@ -214,8 +214,9 @@ browns and pinks. Nothing more is known to us.
 ## Brock Davis {#brockdavis}
 
 Instagram account (brockdavis). The post Nick saved is a video of a potato chip painted as a
-two-frame lenticular picture, with a bird made of sour cream and onion dip. See
-[Lenticular printing](viewing-angle/lenticular-printing.md).
+two-picture ridged image (Davis's caption calls it a "lenticular effect"; it works like a tabula scalata), with a bird made of sour cream and onion dip. See
+[Lenticular printing](viewing-angle/lenticular-printing.md) and
+[Tabula scalata](viewing-angle/tabula-scalata.md).
 [brockdavis on Instagram](https://www.instagram.com/brockdavis/)
 
 ## eisenbergerchristian {#eisenbergerchristian}

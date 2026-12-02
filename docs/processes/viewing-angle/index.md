@@ -14,7 +14,7 @@ are the frames of a short action, you get a little animation.
 The processes here differ in what does the covering. A row of tiny **lenses** bends the
 light (lenticular printing). A set of ridges or slats hides one side of each strip (turning
 pictures). A sheet of black bars blocks the strips you shouldn't see (barrier-grid
-animation). Raised pegs or bars in a 3D print hide each other (printed reveal toys). The
+animation). In a 3D print, raised pegs or bars may hide each other in the same way (printed reveal toys). The
 last page is a neighbour rather than a true member: there the picture changes when a layer
 is turned, not when you move.
 
