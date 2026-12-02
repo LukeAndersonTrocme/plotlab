@@ -46,10 +46,8 @@ Dalivision*, in 1977. Wikipedia says Joseph Francis (1993, *Live from Bell Labs*
 "believed to be the inventor" of the modern computer-made colour version, and that his
 interest was partly sparked by Chuck Close (see [Painted cells and dabs](cell-portraits.md)).
 
-Robert Silvers wrote an algorithm for making them in 1995, trademarked the word "Photomosaic"
-(registered 2003) and was granted a US patent in 2000. Wikipedia says the European patents
-expired on 31 December 2017. That is one reason many programs say "photographic mosaic"
-instead.
+Robert Silvers wrote an algorithm for making them in 1995 and, per Wikipedia, "Photomosaic" is
+a registered trademark (registered 2003) of his company.
 
 ## Nick's notes
 

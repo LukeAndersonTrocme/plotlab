@@ -47,6 +47,8 @@ reports, in 2012:
   rearrange the tiles.
 - Close and Blake exchanged a tense e-mail, which Blake published on Hyperallergic. Blake had
   taken the filter down two years earlier, "fearful of legal action".
+- As I read it, Wired reports no lawsuit, only the e-mail exchange and Blake's fear of legal
+  action.
 - A professor of communication studies, Kembrew McLeod, told Wired that he thought Blake's
   use would fall under fair use because it is transformative. That is one expert's opinion.
 - The article says Close is emphatic that he does not use computers to make his work.

@@ -33,7 +33,9 @@ particular mural was planned.
 ## History
 
 Wikipedia says mosaics go back to Mesopotamia in the 3rd millennium BC, and that some of the
-earliest were natural pebbles, first used to reinforce floors. Figural pebble mosaics appear
+earliest were natural pebbles, first used to reinforce floors. It also gives the earliest
+known mosaics of mixed materials as Mesopotamian, from the second half of the 3rd millennium
+BC. Which counts as "earliest" depends on how you define a mosaic. Figural pebble mosaics appear
 in Greece in the 4th century BC. The Romans spread the craft widely, and it was central in
 Byzantine churches from the 6th to the 15th centuries, with Ravenna a major centre.
 
