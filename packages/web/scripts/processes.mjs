@@ -91,7 +91,13 @@ export function relatedBox(page, pages) {
   const items = [];
   const fam = page.family ? familyIndexOf(page.family, pages) : undefined;
   if (fam && fam !== page) items.push(`- [${titleOf(fam)}](${hrefTo(page, fam)}) (the whole family)`);
-  for (const slug of page.data.related ?? []) {
+  let slugs = page.data.related ?? [];
+  if (typeof slugs === "string") slugs = slugs.split(/[\s,]+/).filter(Boolean);
+  else if (!Array.isArray(slugs)) {
+    warnings.push(`${page.path}: related should be a list like [a, b]; ignored`);
+    slugs = [];
+  }
+  for (const slug of slugs.map(String)) {
     const target = pages.find((p) => p.slug === slug && p !== page);
     if (!target) {
       warnings.push(`${page.path}: related slug ${slug} points to no page`);
@@ -107,16 +113,26 @@ export function draftNote(page) {
   return page.data.draft === true ? `::: draft\n${DRAFT_TEXT}\n:::\n` : "";
 }
 
-function sourceBullets(page) {
+/** Bullets under the sources heading, with wrapped and nested lines kept, links made
+ *  relative to `from` (the page that will show them). */
+function sourceBullets(page, from) {
   const lines = page.body.split("\n");
   const start = lines.findIndex((l) => l.trim() === SOURCES_HEADING);
   if (start < 0) return [];
   const bullets = [];
   for (const l of lines.slice(start + 1)) {
     if (/^#{1,6}\s/.test(l)) break;
-    if (/^\s*[-*]\s/.test(l)) bullets.push(l.trim());
+    if (/^[-*]\s/.test(l)) bullets.push(l.trimEnd());
+    else if (bullets.length && /^\s+\S/.test(l)) bullets[bullets.length - 1] += `\n${l.trimEnd()}`;
   }
-  return bullets;
+  return bullets.map((b) =>
+    b.replace(/(?<!!)\[([^\]]*)\]\(([^)\s]+)\)/g, (whole, text, target) => {
+      if (/^[a-z][a-z0-9+.-]*:/i.test(target) || target.startsWith("#") || target.startsWith("//")) return whole;
+      const [file, hash = ""] = target.split(/(?=#)/);
+      const abs = posix.normalize(posix.join(dirOf(page), file));
+      return `[${text}](${posix.relative(dirOf(from), abs)}${hash})`;
+    }),
+  );
 }
 
 /** Fills the GENERATED markers in page.body. Returns the new body. */
@@ -154,7 +170,7 @@ export function generated(page, pages) {
     const parts = [];
     for (const p of [...pages].sort(byTitle)) {
       if (p === page) continue;
-      const bullets = sourceBullets(p);
+      const bullets = sourceBullets(p, page);
       if (bullets.length) parts.push(`### [${titleOf(p)}](${hrefTo(page, p)})`, "", ...bullets, "");
     }
     body = body.replace("<!-- GENERATED:sources -->", parts.join("\n"));
@@ -177,6 +193,7 @@ export function build({ root, out }) {
   const seen = new Map();
   for (const page of pages) {
     if (page.error) warnings.push(`${page.path}: frontmatter problem: ${page.error}`);
+    if (!page.error && !page.data.title) warnings.push(`${page.path}: no title; frontmatter missing or unreadable?`);
     if (seen.has(page.slug) && page.slug !== "index") warnings.push(`${page.path}: slug ${page.slug} is also used by ${seen.get(page.slug)}`);
     seen.set(page.slug, page.path);
   }

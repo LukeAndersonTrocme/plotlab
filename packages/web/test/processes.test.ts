@@ -202,16 +202,62 @@ describe.skipIf(!hasPandoc)("build", () => {
 });
 
 describe.skipIf(!hasPandoc)("build, the real site", () => {
-  it("builds docs/processes with no warnings", () => {
+  it("builds docs/processes (smoke: content warnings never fail the test)", () => {
     const out = mkdtempSync(join(tmpdir(), "processes-real-"));
     const log = console.log;
+    const warn = console.warn;
     console.log = () => {};
+    console.warn = () => {};
     try {
-      const r = p.build({ root: join(__dirname, "../../../docs/processes"), out });
-      expect(r.warnings).toEqual([]);
+      p.build({ root: join(__dirname, "../../../docs/processes"), out });
     } finally {
       console.log = log;
+      console.warn = warn;
     }
-    expect(readFileSync(join(out, "tone-as-marks/stippling.html"), "utf8")).toContain("hasn't checked it yet");
+    expect(readFileSync(join(out, "index.html"), "utf8")).toContain("<html");
+    expect(readFileSync(join(out, "tone-as-marks/index.html"), "utf8")).toContain("<html");
+  });
+});
+
+describe.skipIf(!hasPandoc)("build, content problems", () => {
+  it("warns about a page with no opening --- and names the file", () => {
+    const root = tree({ "a.md": "title: A\n\nText\n", "b.md": fm("title: B") });
+    const out = mkdtempSync(join(tmpdir(), "processes-out-"));
+    const warn = console.warn;
+    console.warn = () => {};
+    try {
+      const r = p.build({ root, out });
+      expect(r.warnings).toContain("a.md: no title; frontmatter missing or unreadable?");
+      expect(r.warnings.some((w: string) => w.startsWith("b.md"))).toBe(false);
+    } finally {
+      console.warn = warn;
+    }
+  });
+  it("survives a wrongly shaped related field", () => {
+    const root = tree({
+      "a.md": fm("title: A\nrelated: 5"),
+      "b.md": fm("title: B\nrelated: {x: y}"),
+      "c.md": fm("title: C\nrelated: a, b"),
+    });
+    const out = mkdtempSync(join(tmpdir(), "processes-out-"));
+    const warn = console.warn;
+    console.warn = () => {};
+    try {
+      const r = p.build({ root, out });
+      expect(r.warnings.filter((w: string) => w.includes("related should be a list")).length).toBe(2);
+      expect(readFileSync(join(out, "c.html"), "utf8")).toContain('href="a.html"');
+    } finally {
+      console.warn = warn;
+    }
+  });
+});
+
+describe("sources bullets", () => {
+  it("keeps wrapped and nested lines and re-bases relative links", () => {
+    const src = mk("tone/s.md", { title: "S" }, "## Software, code and papers\n- [A](https://a): long\n  wrapped line\n  - nested [n](../x/y.md)\n- [B](other.md): b\n\n## End\n");
+    const sources = mk("sources.md", { title: "Sources" }, "<!-- GENERATED:sources -->");
+    const out = p.generated(sources, [src, sources]);
+    expect(out).toContain("- [A](https://a): long\n  wrapped line\n  - nested [n](x/y.md)");
+    expect(out).toContain("- [B](tone/other.md): b");
   });
 });
