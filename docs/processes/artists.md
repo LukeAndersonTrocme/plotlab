@@ -251,3 +251,38 @@ polarizing film, transparencies and lithophanes. His homepage says he has degree
 Ecole Polytechnique and Caltech. See
 [Rotation-dependent images](viewing-angle/rotation-dependent-images.md).
 [Extra Polynymous](https://estebanhufstedler.com/)
+
+## Tristan Duke {#tristan-duke}
+
+Artist and researcher who works with light. His 2012 talk on hand-drawn abrasion holography is on Nick's list, and the Exploratorium credits him with *Aperture Lucida* (he was an artist-in-residence there, 2017 to 2019). See
+[Scratch holography](light-shadow-reflection/scratch-holography.md) and
+[Light through objects](light-shadow-reflection/caustics.md).
+[tristanduke.com](https://www.tristanduke.com/)
+
+## Matthew Brand {#matthew-brand}
+
+Research scientist, inventor and maker; runs zintaglio.com as Matt Brand / Zintaglio Arts (confirmed from the site's own pages). Author of the *Specular holography* paper and maker of the Light Grooves, Bottle Genii and Gnomon pieces. See
+[Scratch holography](light-shadow-reflection/scratch-holography.md),
+[Moiré](light-shadow-reflection/moire.md),
+[Light through objects](light-shadow-reflection/caustics.md) and
+[Digital sundial](light-shadow-reflection/digital-sundial.md).
+[Zintaglio Arts](https://www.zintaglio.com/)
+
+## Sipho Mabona {#sipho-mabona}
+
+Artist whose work is reposted by 1milliondiamonds; the post in Nick's PDF is a relief with raised gold circles. See [Moiré](light-shadow-reflection/moire.md).
+[siphomabona.com](https://www.siphomabona.com/)
+
+## Daniel Rozin {#daniel-rozin}
+
+Makes interactive "mechanical mirrors": walls of wood or other pieces that tilt to show whoever stands in front. See [Mechanical mirrors](light-shadow-reflection/mechanical-mirrors.md).
+[Daniel Rozin Interactive Art](https://www.smoothware.com/)
+
+## jpgoncalvesart {#jpgoncalvesart}
+
+Instagram account of a maker of "shadow pointillism": portraits from many small wood or marble pieces that appear under a raking light. See [Shadow art and relief](light-shadow-reflection/shadow-art.md).
+[Instagram post](https://www.instagram.com/p/De0GvoIv1YI/)
+
+## Grayson Wu {#grayson-wu}
+
+Posts on Instagram as graysonnwu; the clip in Nick's PDF is a 3D-printed caustic lens. See [Light through objects](light-shadow-reflection/caustics.md).
