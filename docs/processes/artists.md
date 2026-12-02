@@ -210,3 +210,43 @@ small painted marks. See [Painted cells and dabs](mosaic-and-tiling/cell-portrai
 Instagram account; the screenshot Nick kept shows a painting made of rounded dots in warm
 browns and pinks. Nothing more is known to us.
 [yosoyletali on Instagram](https://www.instagram.com/yosoyletali/?hl=en)
+
+## Brock Davis {#brockdavis}
+
+Instagram account (brockdavis). The post Nick saved is a video of a potato chip painted as a
+two-frame lenticular picture, with a bird made of sour cream and onion dip. See
+[Lenticular printing](viewing-angle/lenticular-printing.md).
+[brockdavis on Instagram](https://www.instagram.com/brockdavis/)
+
+## eisenbergerchristian {#eisenbergerchristian}
+
+Instagram account; the post Nick saved is a video of pine cones laid in rows on a forest
+floor with a dark ant shape in them, tagged land art. Nothing more is known to us.
+[eisenbergerchristian on Instagram](https://www.instagram.com/eisenbergerchristian/)
+
+## lego_kczd {#lego-kczd}
+
+Credited in a martysbricks caption for the design of a framed LEGO portrait that changes with
+viewing angle. Not checked against a primary source. The post Nick saved is by martysbricks.
+[lego_kczd on Instagram](https://www.instagram.com/lego_kczd/)
+
+## dvsmethid {#dvsmethid}
+
+Instagram account; the post Nick saved shows a paper barrier-grid animation, made in a paper
+engineering class at SFPC. See [Barrier-grid animation](viewing-angle/barrier-grid-animation.md).
+[dvsmethid on Instagram](https://www.instagram.com/dvsmethid/)
+
+## Icy and Sot {#icy-and-sot}
+
+Instagram account icyandsot; the post Nick saved is a gallery video of a layered wire-mesh
+panel, shown at a Paris gallery in early 2022 according to the caption. We haven't identified
+the artists further.
+[icyandsot on Instagram](https://www.instagram.com/icyandsot/)
+
+## Esteban A. L. Hufstedler {#hufstedler}
+
+Writes the blog Extra Polynymous, which includes posts on making images by rotating layers of
+polarizing film, transparencies and lithophanes. His homepage says he has degrees from MIT,
+Ecole Polytechnique and Caltech. See
+[Rotation-dependent images](viewing-angle/rotation-dependent-images.md).
+[Extra Polynymous](https://estebanhufstedler.com/)
