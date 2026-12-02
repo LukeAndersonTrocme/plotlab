@@ -57,7 +57,7 @@ a man's portrait built from a fine mesh of red and pink triangles, denser in the
 
 ## Examples
 
-- [Pixlane, Low Poly Generator](https://pixlane.media/low-poly-generator/): a free web tool that turns a photo into flat-coloured triangles, with sliders for triangle density, edge-aware point placement and triangle outlines.
+- [Pixlane, Low Poly Generator](https://pixlane.media/low-poly-generator/): a free web tool that turns a photo into flat-coloured triangles, with settings named "Triangle density", "Edge-aware weight", "Pre-blur radius", "Color sampling" (Centroid sample, Mean over triangle or Solid (palette)) and "Draw triangle edges".
 - [ImageJ, Delaunay Voronoi plugin](https://imagej.net/plugins/delaunay-voronoi): the plugin page, with a picture of the same points joined as Delaunay triangles (red) and Voronoi cells (black).
 
 ## Software, code and papers
