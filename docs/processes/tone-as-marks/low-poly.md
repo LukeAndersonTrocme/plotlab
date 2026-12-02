@@ -20,8 +20,9 @@ like shading.
 There are three steps: place points, join them into triangles, colour the triangles.
 
 **Placing the points.** Points can be scattered at random, or more of them can be put
-where the picture has detail. Pixlane's generator, for example, has a slider that "places
-more points near image edges", so a face keeps its outline while flat background gets a few
+where the picture has detail. Pixlane's generator, for example, has an edge-aware option;
+its notes say "Edge-aware mode places more points near strong image edges", so a face keeps
+its outline while flat background gets a few
 big triangles. Putting more points in the dark areas instead makes the mesh itself carry
 the tone, as in the portrait in Nick's PDF. The same weighted scatter is the starting point
 of [Stippling](stippling.md).
@@ -35,13 +36,13 @@ low-poly image art".
 
 **Its twin, the Voronoi diagram.** Give every point the patch of the plane that is closer to
 it than to any other point. Those patches are the **Voronoi** cells. The ImageJ page calls
-Voronoi the "dual" of Delaunay: two points are joined by a Delaunay edge exactly when their
-Voronoi cells touch. Filling Voronoi cells instead of triangles gives a crazy-paving or
+Voronoi the "dual" of Delaunay. Wikipedia spells out what that means: two points are joined
+by a Delaunay edge exactly when their Voronoi cells touch. Filling Voronoi cells instead of triangles gives a crazy-paving or
 stained-glass look instead of facets.
 
-**Colouring.** Each triangle (or cell) takes one colour from the picture under it: the
-colour at its centre, or the average over the whole shape. Pixlane offers both, plus a fixed
-palette, and optional drawn edges.
+**Colouring.** Each triangle (or cell) is filled with one flat colour taken from the picture
+under it. Pixlane describes this as "color averaging", with "optional triangle strokes" for
+drawn edges.
 
 ## In plotlab
 
@@ -63,5 +64,5 @@ a man's portrait built from a fine mesh of red and pink triangles, denser in the
 
 - [Pixlane, Low Poly Generator](https://pixlane.media/low-poly-generator/): web tool; its notes explain edge-aware point placement, colour sampling and why Delaunay is used.
 - [ImageJ, Delaunay Voronoi plugin](https://imagej.net/plugins/delaunay-voronoi): plugin for the scientific image program ImageJ; gives the definitions of Delaunay triangulation and Voronoi diagram used above.
-- [Wikipedia: Delaunay triangulation](https://en.wikipedia.org/wiki/Delaunay_triangulation): background on the triangulation and its link to the Voronoi diagram.
+- [Wikipedia: Delaunay triangulation](https://en.wikipedia.org/wiki/Delaunay_triangulation): background on the triangulation, and how it is the dual of the Voronoi diagram (edges where cells touch).
 - [Wikipedia: Low poly](https://en.wikipedia.org/wiki/Low_poly): the 3D-graphics origin of the term and "low poly art" as a style.

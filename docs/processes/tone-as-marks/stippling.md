@@ -73,7 +73,7 @@ Nick's own run of the code or come from somewhere else.
 
 ## Examples
 
-- [Evil Mad Scientist, StippleGen 2](https://www.evilmadscientist.com/2012/stipplegen2/): announcement of the free stippling program, with portraits in white dots on black, including a Rembrandt self-portrait recognisable from 2000 dots.
+- [Evil Mad Scientist, StippleGen 2](https://www.evilmadscientist.com/2012/stipplegen2/): announcement of the free stippling program, with portraits in white dots on black, including a Rembrandt recognisable from 2000 dots.
 - [dvdp, "211127"](https://www.instagram.com/p/CWxQs6aod3n/): a video of white dots on black; the dots seem to stay fixed while a figure and an animal on a draped surface move through them. Posted 27 November 2021.
 - [Simon Barthelmé, Stippling and TSP art with imager](https://dahtah.github.io/imager/stippling.html): step-by-step R code, from random dots to weighted Voronoi stippling to a one-line TSP drawing.
 

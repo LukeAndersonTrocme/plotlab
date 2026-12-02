@@ -54,9 +54,11 @@ rounding was in use before it had a name. Lawrence G. Roberts applied it to pict
 dithering, comparing each dot with a random threshold, was tried at least as early as 1951;
 it gives a staticky look that Wikipedia likens to mezzotint. Floyd and Steinberg's error
 diffusion dates from the mid-1970s. (The date of Bayer's matrix isn't in these sources;
-the plotlab notes give 1973, to be checked.) Error diffusion itself has an older, mechanical ancestor: Richard H. Ranger's
-facsimile patent, issued in 1931, made greys on a remote pen by lifting and lowering it
-more or less often. Bill Atkinson's variant was made at Apple.
+the plotlab notes give 1973, to be checked.) Bill Atkinson's variant was made at Apple.
+
+Error diffusion also has an older, mechanical ancestor. Richard H. Ranger's facsimile
+patent, issued in 1931, sent pictures to a distant pen. The pen made greys by lifting and
+lowering itself more or less often.
 
 ## In plotlab
 

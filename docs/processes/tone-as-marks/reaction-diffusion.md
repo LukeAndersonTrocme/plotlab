@@ -33,8 +33,8 @@ between how fast one chemical is made and how fast the other decays. Change that
 and spots turn into stripes, or into nothing at all.
 
 To follow a picture, that balance is not the same everywhere: it is set from the picture's
-tone at each cell. Lawlor does exactly this to "tone" a photograph of a face: he varies the
-growth rate according to a photograph. TexTuring does the same as a finished program. Its
+tone at each cell. Lawlor's lecture shows "a photograph toned using reaction-diffusion equations"; his project page
+explains that the growth rate is varied according to the photograph. TexTuring does the same as a finished program. Its
 author describes it as "a customizable dithering software that applies Turing patterns to
 images": four settings tie the picture's greys to the pattern's parameters, and a "growing
 time" sets how many rounds it runs. The longer it grows, the more ordered the pattern and
@@ -68,12 +68,12 @@ in the lights and maze-like stripes in the mid-tones.
 ## Examples
 
 - [Ivan Murit, TexTuring](https://ivan-murit.fr/project.php?w=texturing): the program's page, with pictures dithered into organic spots and stripes, version notes and a download (free, GNU GPL, Mac, Windows and Linux).
-- [Orion Lawlor, CS 480 lecture notes](https://www.cs.uaf.edu/2009/spring/cs480/lecture/01_22_intro.html): a page of simulation pictures from a university course, including a face photograph toned with reaction–diffusion, linked to his project page.
+- [Orion Lawlor, CS 480 lecture notes](https://www.cs.uaf.edu/2009/spring/cs480/lecture/01_22_intro.html): a page of simulation pictures from a university course, including a photograph toned with reaction–diffusion, linked to his project page.
 
 ## Software, code and papers
 
 - [Ivan Murit, TexTuring](https://ivan-murit.fr/project.php?w=texturing): free reaction–diffusion dithering program; explains its settings and growing time. Source on [GitHub](https://github.com/ivangrozny/TexTuring).
-- [Orion Lawlor, CS 480 lecture (2009)](https://www.cs.uaf.edu/2009/spring/cs480/lecture/01_22_intro.html): the page Nick links, with the reaction–diffusion face.
+- [Orion Lawlor, CS 480 lecture (2009)](https://www.cs.uaf.edu/2009/spring/cs480/lecture/01_22_intro.html): the page Nick links, with the photograph toned by reaction–diffusion.
 - [Orion Lawlor, Reaction-Diffusion Textures (2003)](https://www.cs.uaf.edu/~olawlor/projects/2003/rd/): the equations, the parameter map, and growth varied by a photograph. Cites Turk (1991) and Turing (1952).
 - [Wikipedia: Turing pattern](https://en.wikipedia.org/wiki/Turing_pattern): how two reacting, spreading substances make spots and stripes from a nearly even start.
 - [John E. Pearson, Complex Patterns in a Simple System (Science, 1993)](https://www.science.org/doi/10.1126/science.261.5118.189): the Gray–Scott patterns plotlab uses.
