@@ -28,9 +28,13 @@ You can now change pages directly. There is no review step: what you save goes l
 
 1. Open the wiki in your browser: [lukeandersontrocme.github.io/plotlab/processes/](https://lukeandersontrocme.github.io/plotlab/processes/).
 2. Go to the page you want to change.
-3. At the top of the page, click **Edit this page**. It opens the same page on GitHub.
-   (If you are already on GitHub, open the file and click the pencil icon at the top right
-   of the file.)
+3. At the top of the page, click **Edit this page**. It opens GitHub's editor for that page
+   straight away, with the text ready to change.
+   (If you are already on GitHub looking at a file, click the pencil icon at the top right
+   of the file instead.)
+
+   If you are not signed in, or you are not yet added to the project, GitHub shows a
+   sign-in page or a "fork" prompt instead. Don't go on. Tell Luke.
 
 <!-- SCREENSHOT: a wiki page with the "Edit this page" link in the top bar circled -->
 <!-- SCREENSHOT: the GitHub file view with the pencil icon at the top right circled -->
@@ -39,7 +43,8 @@ You can now change pages directly. There is no review step: what you save goes l
    as they will look. That's normal.
 5. To check how it reads, click the **Preview** tab above the box. (It is a rough preview.
    The real wiki looks nicer.)
-6. Click **Commit changes...** at the top right.
+6. Click **Commit changes...** at the top right. (Saving takes two clicks: this one, then
+   **Commit changes** in step 9.)
 7. A small window opens. In **Commit message**, write a few words about what you changed,
    for example "Fix the stippling intro".
 8. Choose **Commit directly to the main branch**.
@@ -94,7 +99,9 @@ colon, say in one short sentence what a reader will see when they click.
    at the end. For example `risograph.md`. Don't use spaces or capital letters.
 6. Click in the big box and paste the template (Cmd+V on a Mac, Ctrl+V on Windows).
 7. Fill it in. Change the `title`, `summary` and the rest of the top block. Write the
-   sections. Delete the grey `<!-- ... -->` comment parts when you are done with them.
+   sections. Delete the `<!-- ... -->` comment parts when you are done with them. Also delete the
+   `# ...` hints after some lines in the top block (for example after `family:`).
+   Delete `draft: true`, because that note says Claude drafted the page, and you wrote it.
    Delete a section you have nothing for, except `## Examples` and `## Software, code and papers`
    if you have links to put in them.
 8. Click **Commit changes...**, write a message such as "Add risograph", choose
@@ -102,12 +109,11 @@ colon, say in one short sentence what a reader will see when they click.
 
 The new page is added to its family's list automatically. You don't have to edit any list.
 
-Two rules:
+One rule:
 
 - The file name must not match another page's name, even one in a different family. If it
-  does, the wiki will say so in its build log, and one of the pages will be lost from
-  the links. Pick a more specific name instead.
-- Keep `draft: true` in the top block until you are happy with the page. See below.
+  does, both pages still appear, but links in `related` go to whichever one the wiki finds
+  first, so some may point to the wrong page. Luke sees a warning about it. Pick a more specific name instead.
 
 ## Upload an image
 
@@ -170,7 +176,7 @@ hasn't checked this yet".
   one.
 - Use spaces, never the Tab key, to indent.
 - If a summary has a colon followed by a space inside it, put the whole summary in quotes,
-  for example `summary: "Two layers: one of lines, one of dots."` Otherwise the page can't be read.
+  for example `summary: "Two layers: one of lines, one of dots."` Otherwise the page still shows, but without its title in the lists and its "Related" box.
 - Don't write a handle with an at sign, such as `@someone`, in the top block. Write the
   name without the `@`. In the text of the page, a link to their profile is better.
 - Don't write the "Related" box or the draft note yourself. The wiki makes them.
