@@ -85,7 +85,9 @@ braces is the id you put in `artists:`.
 ## A process page
 
 Copy `_template.md`, rename it, and fill it in. The headings are fixed so the build can find
-them. `## Software, code and papers` in particular feeds `sources.md`. Every "How it works"
+them. `## In plotlab` is for processes with a `plotlab:` field, but it may also appear
+without one, to describe a partial fit or to say plainly that plotlab can't do it.
+`## Software, code and papers` in particular feeds `sources.md`. Every "How it works"
 section must say what it relied on, and list it there. If you are unsure of a claim, say so.
 
 ## Pictures

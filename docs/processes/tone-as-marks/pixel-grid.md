@@ -2,7 +2,7 @@
 title: Bitmap / pixel grid
 family: tone-as-marks
 summary: The picture as a grid of big square cells, each one flat ink or flat paper.
-related: [dithering, ascii-art, cell-portraits]
+related: [dithering, ascii-art, cell-portraits, line-density-grid, rgb-lines, photomosaic]
 plotlab: pixelate
 artists: []
 draft: true

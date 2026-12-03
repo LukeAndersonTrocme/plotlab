@@ -2,7 +2,7 @@
 title: ASCII art
 family: tone-as-marks
 summary: A picture typed out of letters and symbols, heavy characters for darks.
-related: [pixel-grid, dithering]
+related: [pixel-grid, dithering, material-mosaics]
 artists: []
 draft: true
 ---

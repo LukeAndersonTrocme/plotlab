@@ -2,7 +2,7 @@
 title: Contour and flow lines
 family: tone-as-lines
 summary: Long lines that bend with the picture, packed tight in the darks and spread out in the lights.
-related: [line-width-halftone, contour-drawing, line-relief, cmyk-line-density, stippling]
+related: [line-width-halftone, contour-drawing, line-relief, cmyk-line-density, stippling, digital-engraving]
 artists: [algorigraph, francois-morvillier, n-evernow]
 draft: true
 ---

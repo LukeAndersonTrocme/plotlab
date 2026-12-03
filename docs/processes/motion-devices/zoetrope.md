@@ -2,7 +2,7 @@
 title: Zoetrope
 family: motion-devices
 summary: A spinning drum with slits that turns a strip of pictures, or a ring of figures, into one moving picture.
-related: [praxinoscope, mutoscope-and-flip-books, printed-reveal-toys, barrier-grid-animation]
+related: [praxinoscope, mutoscope-and-flip-books, printed-reveal-toys, barrier-grid-animation, lenticular-printing]
 artists: [aj-milne, akinori-goto, ulf-nilsson, philippe-blanchard]
 draft: true
 ---

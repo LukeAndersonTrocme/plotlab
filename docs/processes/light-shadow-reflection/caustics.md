@@ -2,7 +2,7 @@
 title: Light through objects (caustics, picture lenses, Aperture Lucida)
 family: light-shadow-reflection
 summary: "Clear shapes that bend light so a picture lands on a wall, or a ball of light seems to float in a room."
-related: [shadow-art, scratch-holography, digital-sundial]
+related: [shadow-art, scratch-holography, digital-sundial, printed-reveal-toys]
 artists: [grayson-wu, matthew-brand, tristan-duke]
 draft: true
 ---

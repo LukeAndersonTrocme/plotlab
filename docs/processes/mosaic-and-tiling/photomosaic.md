@@ -2,7 +2,7 @@
 title: Photomosaic
 family: mosaic-and-tiling
 summary: A picture rebuilt from hundreds or thousands of small photographs, each chosen to match one patch of it.
-related: [material-mosaics, dithering, cell-portraits, pixel-grid]
+related: [material-mosaics, dithering, cell-portraits, pixel-grid, low-poly]
 artists: []
 draft: true
 ---

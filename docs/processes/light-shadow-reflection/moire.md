@@ -2,7 +2,7 @@
 title: Moiré
 family: light-shadow-reflection
 summary: "Two similar line patterns laid over each other make big slow bands, and a designer can steer them into a picture."
-related: [barrier-grid-animation, scratch-holography, line-width-halftone, cmyk-line-density]
+related: [barrier-grid-animation, scratch-holography, line-width-halftone, cmyk-line-density, rotation-dependent-images, rgb-lines]
 artists: [sipho-mabona, matthew-brand]
 draft: true
 ---

@@ -2,7 +2,7 @@
 title: Low-poly / Delaunay–Voronoi
 family: tone-as-marks
 summary: The picture rebuilt from a mesh of flat triangles (or cells) joining scattered points.
-related: [stippling, material-mosaics]
+related: [stippling, material-mosaics, photomosaic, dithering]
 artists: []
 draft: true
 ---

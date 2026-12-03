@@ -142,18 +142,18 @@ export function generated(page, pages) {
     const fams = pages.filter(isFamilyIndex).sort((a, b) => a.path.localeCompare(b.path));
     const famNames = new Set(fams.map((f) => f.family));
     const other = pages
-      .filter((p) => p !== page && p.path !== "index.md" && !isFamilyIndex(p) && !famNames.has(p.family))
+      .filter((p) => p !== page && p.path !== "index.md" && !isFamilyIndex(p) && p.path.includes("/") && !famNames.has(p.family))
       .sort(byTitle);
     const parts = fams.map((f) => line(f, page));
     if (other.length) parts.push("", "### Other", "", ...other.map((p) => line(p, page)));
-    body = body.replace("<!-- GENERATED:families -->", parts.join("\n"));
+    body = body.replace("<!-- GENERATED:families -->", () => parts.join("\n"));
   }
   if (body.includes("<!-- GENERATED:family-list -->")) {
     const mine = pages.filter((p) => p !== page && p.family === page.family && !isFamilyIndex(p)).sort(byTitle);
-    body = body.replace("<!-- GENERATED:family-list -->", mine.map((p) => line(p, page)).join("\n"));
+    body = body.replace("<!-- GENERATED:family-list -->", () => mine.map((p) => line(p, page)).join("\n"));
   }
   if (body.includes("<!-- GENERATED:artist-backlinks -->")) {
-    body = body.replace("<!-- GENERATED:artist-backlinks -->", "");
+    body = body.replace("<!-- GENERATED:artist-backlinks -->", () => "");
     const parts = body.split(/^(?=## )/m);
     body = parts
       .map((part) => {
@@ -162,7 +162,7 @@ export function generated(page, pages) {
         const hits = pages.filter((p) => Array.isArray(p.data.artists) && p.data.artists.includes(id)).sort(byTitle);
         if (!hits.length) return part;
         const links = hits.map((p) => `[${titleOf(p)}](${hrefTo(page, p)})`).join(", ");
-        return `${part.replace(/\s*$/, "")}\n\nProcesses: ${links}\n\n`;
+        return `${part.replace(/\s*$/, () => "")}\n\nProcesses: ${links}\n\n`;
       })
       .join("");
   }
@@ -173,7 +173,7 @@ export function generated(page, pages) {
       const bullets = sourceBullets(p, page);
       if (bullets.length) parts.push(`### [${titleOf(p)}](${hrefTo(page, p)})`, "", ...bullets, "");
     }
-    body = body.replace("<!-- GENERATED:sources -->", parts.join("\n"));
+    body = body.replace("<!-- GENERATED:sources -->", () => parts.join("\n"));
   }
   return body;
 }
@@ -211,7 +211,7 @@ export function build({ root, out }) {
     mkdirSync(dirname(file), { recursive: true });
     const html = execFileSync(
       "pandoc",
-      ["-f", "markdown-smart", "-t", "html5", "--standalone", "--wrap=none", `--css=${up}processes.css`, "--metadata", `title=${titleOf(page)}`],
+      ["-f", "markdown-smart-citations", "-t", "html5", "--standalone", "--wrap=none", `--css=${up}processes.css`, "--metadata", `title=${titleOf(page)}`],
       { input: md, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
     );
     writeFileSync(file, html);

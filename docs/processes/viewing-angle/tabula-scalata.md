@@ -2,7 +2,7 @@
 title: Tabula scalata (turning pictures)
 family: viewing-angle
 summary: Two pictures painted on opposite faces of a ridged panel, so each shows from one side.
-related: [lenticular-printing, rotation-dependent-images, barrier-grid-animation]
+related: [lenticular-printing, rotation-dependent-images, barrier-grid-animation, printed-reveal-toys]
 artists: [eisenbergerchristian, lego-kczd, brockdavis]
 draft: true
 ---

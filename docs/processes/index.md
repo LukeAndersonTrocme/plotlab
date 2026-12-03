@@ -5,11 +5,23 @@ summary: The home page.
 
 # Processes
 
-How image-making processes work, who uses them, and how close plotlab gets. Pages marked as
-drafts were written by Claude from the listed sources and have not been checked yet.
+This is Nick's collection of image-making processes, reorganised into one page per process.
+Each page says how the process works in plain words, who uses it, and how close plotlab gets.
 
-New here? [Artists](artists.md) lists the people behind the work, and
-[Sources](sources.md) lists everything the pages rely on.
+The pages marked as drafts were written by Claude from the sources listed on each page.
+Nick hasn't checked them yet, so a claim may be wrong. Where we weren't sure, the page says so.
+
+## How to read it
+
+Start with a family below: each one groups processes that make a picture in a similar way.
+Every page ends with a short "Related" box that links to its neighbours, including processes
+in other families. [Artists](artists.md) lists the people behind the work, and
+[Sources](sources.md) lists everything the pages rely on. Examples are links to the artists'
+own pages. Nothing is copied here.
+
+## How to contribute
+
+You can fix a sentence, add a link or write a new page. [Editing](editing.md) shows how.
 
 ## Families
 

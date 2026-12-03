@@ -2,7 +2,7 @@
 title: Dithering
 family: tone-as-marks
 summary: Greys faked with a scatter or pattern of single ink-or-paper dots.
-related: [pixel-grid, stippling, photomosaic]
+related: [pixel-grid, stippling, photomosaic, animated-halftone, ascii-art, reaction-diffusion, stencil, line-width-halftone, digital-engraving]
 plotlab: dither
 artists: []
 draft: true

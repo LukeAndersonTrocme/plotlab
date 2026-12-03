@@ -23,8 +23,9 @@ draft: true                # delete this line once Nick has read the page
 
 ## In plotlab
 
-<!-- What the plotlab step does today and how close it gets. Only keep this section if
-     `plotlab:` is set above. -->
+<!-- What the plotlab step does today and how close it gets. Keep this section if
+     `plotlab:` is set above. It may also appear without it, to describe a partial fit or
+     to say plainly that plotlab can't do it. -->
 
 ## Nick's notes
 

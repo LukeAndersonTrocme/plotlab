@@ -2,7 +2,7 @@
 title: 3D-printed reveal toys
 family: viewing-angle
 summary: 3D prints whose pegs, bars or layers hide each other so a picture or text shows from one angle or against the light.
-related: [barrier-grid-animation, lenticular-printing, caustics, zoetrope]
+related: [barrier-grid-animation, lenticular-printing, caustics, zoetrope, tabula-scalata]
 draft: true
 ---
 

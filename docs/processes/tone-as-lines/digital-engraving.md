@@ -2,7 +2,7 @@
 title: Digital engraving
 family: tone-as-lines
 summary: A computer imitation of copperplate engraving, with layers of curved lines that follow the face and swell with darkness.
-related: [spiral-engraving, line-density-grid, cmyk-line-density, line-width-halftone, dithering]
+related: [spiral-engraving, line-density-grid, cmyk-line-density, line-width-halftone, dithering, flow-lines]
 artists: [ostromoukhov]
 draft: true
 ---

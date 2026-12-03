@@ -148,6 +148,17 @@ describe("generated", () => {
     expect(out).toContain("[Tone as marks](tone/index.md): Tone from dots.");
     expect(out).toMatch(/Other[\s\S]*\[Thing\]\(lone\/thing\.md\): No family index\./);
     expect(out).not.toContain("<!--");
+    const other = out.split("### Other")[1] ?? "";
+    expect(other).not.toContain("Artists");
+    expect(other).not.toContain("Sources");
+  });
+  it("keeps $ in titles and summaries", () => {
+    const priced = mk("tone/price.md", { title: "Cost $&", summary: "Costs $1 and $'." }, "x");
+    const odd = mk("lone/odd.md", { title: "Cost $&", summary: "Costs $1 and $'." }, "x");
+    const out = p.generated(home, [home, fam, odd]);
+    expect(out).toContain("[Cost $&](lone/odd.md): Costs $1 and $'.");
+    const fl = p.generated(fam, [home, fam, priced]);
+    expect(fl).toContain("[Cost $&](price.md): Costs $1 and $'.");
   });
   it("family index lists its processes but not itself", () => {
     const out = p.generated(fam, pages);
@@ -198,6 +209,23 @@ describe.skipIf(!hasPandoc)("build", () => {
     expect(readFileSync(join(out, "tone/broken.html"), "utf8")).toContain("Still rendered.");
     expect(readFileSync(join(out, "index.html"), "utf8")).toContain("tone/index.html");
     expect(result.warnings.length).toBeGreaterThan(2);
+  });
+});
+
+describe.skipIf(!hasPandoc)("build, handles", () => {
+  it("keeps a bare @handle as text, not a citation", () => {
+    const root = tree({ "index.md": fm("title: Home", "Follow @someone on Instagram.") });
+    const out = mkdtempSync(join(tmpdir(), "processes-out-"));
+    const log = console.log;
+    console.log = () => {};
+    try {
+      p.build({ root, out });
+    } finally {
+      console.log = log;
+    }
+    const html = readFileSync(join(out, "index.html"), "utf8");
+    expect(html).toContain("@someone");
+    expect(html).not.toContain("citation");
   });
 });
 
