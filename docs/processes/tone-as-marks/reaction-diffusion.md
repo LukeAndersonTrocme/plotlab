@@ -60,7 +60,7 @@ line. The step is experimental and slow (it runs when you press **Run**).
 
 ![Mona Lisa with the Turing pattern preset in plotlab](../img/reaction-diffusion-turing.png)
 
-*Made with plotlab: Turing pattern preset. The Mona Lisa is a public-domain painting.*
+*Made with plotlab: Turing pattern preset, with Feature size 2 mm and a 0.4 mm pen so more of the face shows. The Mona Lisa is a public-domain painting.*
 
 ## Nick's notes
 
