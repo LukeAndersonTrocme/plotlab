@@ -29,6 +29,8 @@ number. To point at something, give the manual's version and the section, for ex
 "v0.1, §5.6: I expected the inks to…". Then contact Luke. The project lives at
 [github.com/LukeAndersonTrocme/plotlab](https://github.com/LukeAndersonTrocme/plotlab).
 
+The [processes wiki](https://lukeandersontrocme.github.io/plotlab/processes/) explains the analog and digital image-making processes behind many of the steps.
+
 This manual changes with each release of plotlab. The version on the title page matches
 the version of the app it describes. A PDF copy is at
 [lukeandersontrocme.github.io/plotlab/manual/plotlab-manual-v0.1.pdf](https://lukeandersontrocme.github.io/plotlab/manual/plotlab-manual-v0.1.pdf).
