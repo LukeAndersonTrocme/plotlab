@@ -57,6 +57,10 @@ dots into one line with **Stroke order**'s single-stroke mode. The step is exper
 It makes still pictures only. Nick's "animated fixed stippling" (below), where the dots stay
 put while the picture moves, is not something plotlab does.
 
+![Mona Lisa with the Stipple portrait preset in plotlab](../img/stippling-stipple.png)
+
+*Made with plotlab: Stipple portrait preset. The Mona Lisa is a public-domain painting.*
+
 ## Nick's notes
 
 Nick: "Software: StippleGen"

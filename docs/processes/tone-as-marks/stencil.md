@@ -57,6 +57,10 @@ to *Contour lines*, should work; I haven't checked those chains after Threshold.
 plotlab doesn't add bridges. If the result is going to be cut as a real stencil, the islands
 still need bridging by hand.
 
+![Mona Lisa with the Threshold step in plotlab](../img/stencil-threshold.png)
+
+*Made with plotlab: Threshold step alone, at its default level of 50 (no preset; one ink, one cut). The Mona Lisa is a public-domain painting.*
+
 ## Nick's notes
 
 Nick: "Single-layer stencil"

@@ -70,6 +70,10 @@ Nick's unlinked test (below) looks like this chain with **Pixelate** added befor
 hatching, so each square cell gets one density per ink. The flow-field version is out of
 reach today: Fill draws straight hatching or dots, not curves that follow a flow.
 
+![Mona Lisa with the CMYK print preset in plotlab](../img/cmyk-line-density-cmyk-print.png)
+
+*Made with plotlab: CMYK print preset. The Mona Lisa is a public-domain painting.*
+
 ## Nick's notes
 
 Nick: "CMYK Line Density"

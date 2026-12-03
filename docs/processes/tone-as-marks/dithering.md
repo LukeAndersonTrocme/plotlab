@@ -71,6 +71,10 @@ ready-made one-ink, early-Macintosh look.
 For now it is for print and screen only: it shows in the preview and exports to PNG and
 print plates, but is not plottable yet. For pen dots, use **Stipple** instead.
 
+![Mona Lisa with the Atkinson print preset in plotlab](../img/dithering-atkinson-print.png)
+
+*Made with plotlab: Atkinson print preset. The Mona Lisa is a public-domain painting.*
+
 ## Nick's notes
 
 Nick: "Software: DitherBoy"

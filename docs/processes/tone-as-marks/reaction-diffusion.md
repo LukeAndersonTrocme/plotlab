@@ -58,6 +58,10 @@ The result is still a grey picture. To plot it, the *Turing pattern* preset (`tu
 follows it with **Threshold** and **Centerline**, so each spot or stripe becomes one pen
 line. The step is experimental and slow (it runs when you press **Run**).
 
+![Mona Lisa with the Turing pattern preset in plotlab](../img/reaction-diffusion-turing.png)
+
+*Made with plotlab: Turing pattern preset. The Mona Lisa is a public-domain painting.*
+
 ## Nick's notes
 
 Nick: "Softwares: TexTuring / Orion Lawlor Code"

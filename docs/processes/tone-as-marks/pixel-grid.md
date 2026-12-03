@@ -48,6 +48,14 @@ For plotting, the cells have to become pen lines. The *Pixel hatching* preset
 outline, either every inked cell or a square sized by darkness (the *Vector mosaic*
 preset). Solid filled squares are not available yet.
 
+![Mona Lisa with the Pixel hatching preset in plotlab](../img/pixel-grid-pixel-bands.png)
+
+*Made with plotlab: Pixel hatching preset. The Mona Lisa is a public-domain painting.*
+
+![Mona Lisa with the Vector mosaic preset in plotlab](../img/pixel-grid-vector-mosaic.png)
+
+*Made with plotlab: Vector mosaic preset. The Mona Lisa is a public-domain painting.*
+
 ## Nick's notes
 
 Nick: "Undithered bitmap"
