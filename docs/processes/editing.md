@@ -176,12 +176,12 @@ hasn't checked this yet".
   one.
 - Use spaces, never the Tab key, to indent.
 - If a summary has a colon followed by a space inside it, put the whole summary in quotes,
-  for example `summary: "Two layers: one of lines, one of dots."` Otherwise the page still shows, but without its title in the lists and its "Related" box.
+  for example `summary: "Two layers: one of lines, one of dots."` Otherwise the page still shows, but it loses its title in the lists. Its link to the family page still appears, and a draft note is kept if the block says `draft: true`.
 - Don't write a handle with an at sign, such as `@someone`, in the top block. Write the
   name without the `@`. In the text of the page, a link to their profile is better.
 - Don't write the "Related" box or the draft note yourself. The wiki makes them.
 
-If the top block is wrong, the page still shows up, only without its "Related" box. Luke
+If the top block is wrong, the page still shows up, only without its title in the lists and without the links you put in `related`. Luke
 sees a warning in the build log and can help.
 
 ## If you make a mistake

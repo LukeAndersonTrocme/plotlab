@@ -40,7 +40,7 @@ cross-stitch and other counted-thread embroidery, and fuse beads.
 **Pixelate** does the first half: it turns each layer into a grid of big square cells and
 gives each cell the average darkness (or, on a Levels layer, the most common level). Its
 cell size is set in millimetres or as a number of cells across. To get Nick's two-colour
-version, follow it with **Threshold**; for a few greys, with **Levels**. I have not checked
+version, follow it with **Threshold**; for a few greys, with **Levels**. We have not checked
 this chain on Nick's picture, so treat it as a suggestion.
 
 For plotting, the cells have to become pen lines. The *Pixel hatching* preset

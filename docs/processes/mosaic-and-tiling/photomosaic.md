@@ -32,13 +32,13 @@ Two things limit the result. The library: with few photos, or photos of one colo
 repeat and some colours can't be matched. And the tile size: smaller tiles give a sharper
 big picture but make the small photos harder to see.
 
-I have not found a source describing how AndreaMosaic itself matches or places tiles, so I
+We have not found a source describing how AndreaMosaic itself matches or places tiles, so we
 can't say which kind it uses, or what it does about dithering. Its home page says only that
 you can "create your own photographic mosaics made with your own pictures".
 
 ## History
 
-All of this is from Wikipedia's account, which I haven't checked against the original sources.
+All of this is from Wikipedia's account, which we haven't checked against the original sources.
 In 1973 Leon Harmon published *The Recognition of Faces*, illustrated with a very pixelated
 portrait of Lincoln. Salvador Dalí painted versions in 1974 to 1976 in which the grey blocks
 of Harmon's portrait were replaced by small pictures, and printed a lithograph, *Lincoln in
@@ -57,7 +57,7 @@ Nick: "This software is relatively black-box, would love better control and the 
 
 This is an early feature request for plotlab. Reading it, the wish seems to be to steer how
 tiles are chosen and how colour error is spread, as in [Dithering](../tone-as-marks/dithering.md). That reading
-is mine, not Nick's.
+is ours, not Nick's.
 
 The page also shows a blue jay on a branch with red berries, rebuilt from small coloured
 tiles. The picture has no link.

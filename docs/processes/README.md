@@ -37,7 +37,7 @@ family: tone-as-marks
 summary: Tone made from many small dots.
 related: [dithering, reaction-diffusion]
 plotlab: stipple
-artists: [sundsbo]
+artists: [dvdp]
 draft: true
 ---
 ```
@@ -45,7 +45,7 @@ draft: true
 | Field | What it is |
 |---|---|
 | `title` | The page name, shown in lists and the tab. Required. |
-| `family` | The folder name of the family. Optional: it defaults to the folder the file is in. |
+| `family` | The folder name of the family. Optional: leave it empty or delete the line and it defaults to the folder the file is in. If you write a name, it wins over the folder, so don't copy another page's family by mistake. |
 | `summary` | One short sentence. It shows next to the title in the automatic lists. |
 | `related` | Other processes worth reading next. A list of slugs, in square brackets. |
 | `plotlab` | The id of the plotlab step that does this process. Leave it out if there is none. |
@@ -79,7 +79,7 @@ Some lines in a page are placeholders. Leave them exactly as they are. The build
 | `<!-- GENERATED:artist-backlinks -->` | `artists.md`, once | A "Processes:" line at the end of each artist section. |
 | `<!-- GENERATED:sources -->` | `sources.md` | Every page's list under "Software, code and papers". |
 
-Each artist on `artists.md` has a heading like `## Sølve Sundsbø {#sundsbo}`. The part in
+Each artist on `artists.md` has a heading like `## dvdp {#dvdp}`. The part in
 braces is the id you put in `artists:`.
 
 ## A process page

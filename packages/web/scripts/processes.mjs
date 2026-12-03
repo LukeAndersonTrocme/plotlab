@@ -15,25 +15,38 @@ import { parse } from "yaml";
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const EDIT_BASE = "https://github.com/LukeAndersonTrocme/plotlab/edit/main/docs/processes/";
 const DRAFT_TEXT = "Drafted by Claude from the sources below; Nick hasn't checked it yet.";
+const DRAFT_TEXT_PLAIN = "Drafted by Claude; Nick hasn't checked it yet.";
 const SOURCES_HEADING = "## Software, code and papers";
 
-/** YAML between leading `---` lines. Never throws. */
+const DRAFT_LINE = /^draft:\s*true\s*(#.*)?$/m;
+// A line that can sit inside a YAML mapping block: blank, indented, list item, or `key:`.
+const YAMLISH = /^(\s*|\s+\S.*|-\s.*|[A-Za-z_][\w .-]*:.*)$/;
+
+/** YAML between leading `---` lines. Never throws. On any problem the body keeps all
+ *  text that is not a clean frontmatter block, and `draftHint` says whether the raw
+ *  block contained `draft: true` (so a draft note can still show). */
 export function parseFrontmatter(md) {
   const m = md.match(/^---[ \t]*\r?\n/);
   if (!m) return { data: {}, body: md };
   const rest = md.slice(m[0].length);
   const close = rest.match(/^---[ \t]*$/m);
-  if (!close) return { data: {}, body: md, error: "frontmatter has no closing ---" };
+  const unclosed = (why) => {
+    const head = rest.split(/\r?\n[ \t]*\r?\n/)[0];
+    return { data: {}, body: md, error: why, draftHint: DRAFT_LINE.test(head) };
+  };
+  if (!close) return unclosed("frontmatter has no closing ---");
   const yamlText = rest.slice(0, close.index);
+  if (!yamlText.split(/\r?\n/).every((l) => YAMLISH.test(l))) return unclosed("frontmatter has no closing --- (found text that is not name: value lines before the next ---)");
   const body = rest.slice(close.index + close[0].length).replace(/^\r?\n/, "");
+  const hint = DRAFT_LINE.test(yamlText);
   try {
     const data = parse(yamlText) ?? {};
     if (typeof data !== "object" || Array.isArray(data)) {
-      return { data: {}, body, error: "frontmatter is not a list of name: value lines" };
+      return { data: {}, body, error: "frontmatter is not a list of name: value lines", draftHint: hint };
     }
     return { data, body };
   } catch (e) {
-    return { data: {}, body, error: String(e?.message ?? e).split("\n")[0] };
+    return { data: {}, body, error: String(e?.message ?? e).split("\n")[0], draftHint: hint };
   }
 }
 
@@ -47,10 +60,11 @@ export function collectPages(root) {
       if (e.isDirectory()) {
         if (e.name !== "img" && !e.name.startsWith("_") && !e.name.startsWith(".")) walk(path);
       } else if (e.name.endsWith(".md") && e.name !== "README.md" && !e.name.startsWith("_")) {
-        const { data, body, error } = parseFrontmatter(readFileSync(join(root, path), "utf8"));
+        const { data, body, error, draftHint } = parseFrontmatter(readFileSync(join(root, path), "utf8"));
         const folder = rel ? rel.split("/")[0] : null;
         const page = { path, slug: e.name.slice(0, -3), family: data.family ?? folder, data, body };
         if (error) page.error = error;
+        if (draftHint) page.draftHint = true;
         pages.push(page);
       }
     }
@@ -110,7 +124,9 @@ export function relatedBox(page, pages) {
 }
 
 export function draftNote(page) {
-  return page.data.draft === true ? `::: draft\n${DRAFT_TEXT}\n:::\n` : "";
+  if (page.data.draft !== true && !page.draftHint) return "";
+  const hasSources = page.body.split("\n").some((l) => l.trim() === SOURCES_HEADING);
+  return `::: draft\n${hasSources ? DRAFT_TEXT : DRAFT_TEXT_PLAIN}\n:::\n`;
 }
 
 /** Bullets under the sources heading, with wrapped and nested lines kept, links made
@@ -209,11 +225,18 @@ export function build({ root, out }) {
     const md = `${nav}\n${rewritten.body}`;
     const file = join(out, page.path.replace(/\.md$/, ".html"));
     mkdirSync(dirname(file), { recursive: true });
-    const html = execFileSync(
-      "pandoc",
-      ["-f", "markdown-smart-citations", "-t", "html5", "--standalone", "--wrap=none", `--css=${up}processes.css`, "--metadata", `title=${titleOf(page)}`],
-      { input: md, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
-    );
+    let html;
+    try {
+      html = execFileSync(
+        "pandoc",
+        ["-f", "markdown-smart-citations-yaml_metadata_block", "-t", "html5", "--standalone", "--wrap=none", `--css=${up}processes.css`, "--metadata", `title=${titleOf(page)}`],
+        { input: md, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["pipe", "pipe", "pipe"] },
+      );
+    } catch (e) {
+      const why = String(e?.stderr || e?.message || e).trim().split("\n")[0];
+      warnings.push(`${page.path}: pandoc could not convert this page, so it was skipped (${why})`);
+      continue;
+    }
     writeFileSync(file, html);
   }
   if (existsSync(join(root, "img"))) cpSync(join(root, "img"), join(out, "img"), { recursive: true });
@@ -226,5 +249,9 @@ export function build({ root, out }) {
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
   const args = process.argv.slice(2);
   const i = args.indexOf("--out");
+  if (i >= 0 && (!args[i + 1] || args[i + 1].startsWith("--"))) {
+    console.error("processes: --out needs a folder, for example --out dist/processes");
+    process.exit(2);
+  }
   build({ root: join(repo, "docs/processes"), out: resolve(i >= 0 ? args[i + 1] : join(repo, "packages/web/dist/processes")) });
 }

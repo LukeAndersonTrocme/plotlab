@@ -27,7 +27,7 @@ or less, for fine, almost painterly work, and larger ones for floors laid on sit
 
 For found objects, the palette is whatever you can collect. A bottle-cap mural, as in the
 first example below, is limited to the caps' colours. The picture is planned first, probably
-on a grid, then each cap goes where its colour is needed. I have no source on how this
+on a grid, then each cap goes where its colour is needed. We have no source on how this
 particular mural was planned.
 
 ## History
@@ -53,8 +53,8 @@ density is as even as in a regular lattice, while up close the points stay disor
 Why it matters to a maker: a grid of tiles can look mechanical, and plain random placement
 leaves gaps and clumps. A hyperuniform layout is evenly spread without lining up. Plotlab's
 [Stippling](../tone-as-marks/stippling.md) deals with a close relative, the even but irregular scatter of dots
-(often called blue noise). That link is my suggestion, not from the article. The article does
-not discuss art, and I haven't found a source that applies hyperuniformity to mosaics.
+(often called blue noise). That link is our suggestion, not from the article. The article does
+not discuss art, and we haven't found a source that applies hyperuniformity to mosaics.
 
 The article is a news report from 2016, so its science may have moved on.
 

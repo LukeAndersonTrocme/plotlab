@@ -52,7 +52,7 @@ paper. *Automatic (Otsu)* picks a level that splits the picture's tones into two
 and *Invert* swaps ink and paper. The result is one layer, one pen. For one line down the
 middle of each shape, follow it with **Centerline** (the *Single-line trace* preset). To fill
 the shape with hatching, or draw only its outline, **Bands** then **Fill**, or **Bands** set
-to *Contour lines*, should work; I haven't checked those chains after Threshold.
+to *Contour lines*, should work; We haven't checked those chains after Threshold.
 
 plotlab doesn't add bridges. If the result is going to be cut as a real stencil, the islands
 still need bridging by hand.

@@ -164,7 +164,7 @@ Made the animation shown on a praxinoscope in animationtoys's post. See [Praxino
 
 Instagram account posting marble mosaics; the linked post is a still life of lemons and
 oranges (Düsseldorf, 2024).
-[lady_0nyx on Instagram](https://www.instagram.com/p/C7c14wsoncM/)
+[a post on Instagram](https://www.instagram.com/p/C7c14wsoncM/)
 
 ## lego_kczd {#lego-kczd}
 
@@ -188,7 +188,7 @@ green and blue screen print on black paper, a process it credits to Lorenz Boegl
 Named by Nick next to a black-and-white face made of swirling white lines that swell and
 thin. The PDF gives no link, and we haven't identified the artist further.
 
-## Matthew Brand {#matthew-brand}
+## Matthew Brand (Matt Brand on zintaglio.com) {#matthew-brand}
 
 Research scientist, inventor and maker; zintaglio.com is by Matt Brand / Zintaglio Arts. Deftware's HoloCraft page ties Matthew Brand to the Light Grooves installation at the Museum of Mathematics, which zintaglio's pages also show, so we take the paper's author (Specular holography) and the site's Matt Brand to be the same person, though no source says so outright. Maker of the Light Grooves, Bottle Genii and Gnomon pieces. See
 [Scratch holography](light-shadow-reflection/scratch-holography.md),
@@ -219,7 +219,7 @@ the caption to "Hervé B. Porn". Not identified further.
 
 Named in a theworld video caption as the maker of a 385 square metre bottle-cap mural of a
 macaw in Guatire, Venezuela. We have not checked this against another source.
-[theworld on Instagram](https://www.instagram.com/p/Cuj5lWwpQOr/)
+[a post on Instagram](https://www.instagram.com/p/Cuj5lWwpQOr/)
 
 ## Philippe Blanchard {#philippe-blanchard}
 
@@ -230,7 +230,7 @@ Posts on Instagram as philippeblanchardart; the clip in Nick's PDF shows a patte
 
 Instagram account (rachelle_kearns) of an artist selling prints; the linked post announces
 new prints, including a peony painted as soft round dabs of colour.
-[rachelle_kearns on Instagram](https://www.instagram.com/p/C8pQx9apSAR/)
+[a post on Instagram](https://www.instagram.com/p/C8pQx9apSAR/)
 
 ## Ray Mullin {#ray-mullin}
 

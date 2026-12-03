@@ -15,7 +15,7 @@ Nick hasn't checked them yet, so a claim may be wrong. Where we weren't sure, th
 ## How to read it
 
 Start with a family below: each one groups processes that make a picture in a similar way.
-Every page ends with a short "Related" box that links to its neighbours, including processes
+Each process page ends with a short "Related" box that links to its neighbours, including processes
 in other families. [Artists](artists.md) lists the people behind the work, and
 [Sources](sources.md) lists everything the pages rely on. Examples are links to the artists'
 own pages. Nothing is copied here.

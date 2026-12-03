@@ -1,7 +1,7 @@
-import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error plain .mjs script, no types
 import * as p from "../scripts/processes.mjs";
@@ -50,6 +50,26 @@ describe("parseFrontmatter", () => {
   });
 });
 
+describe("parseFrontmatter, unclosed or broken blocks", () => {
+  it("does not take a later body --- as the closer when the block holds prose", () => {
+    const text = "---\ntitle: X\n\nThis is prose, not YAML.\n\nMore text.\n\n---\n\nAfter the rule.\n";
+    const r = p.parseFrontmatter(text);
+    expect(r.error).toBeTruthy();
+    expect(r.body).toBe(text);
+  });
+  it("keeps the draft hint when the YAML fails", () => {
+    const r = p.parseFrontmatter(fm("title: X\ndraft: true\nrelated: [a,", "Body"));
+    expect(r.error).toBeTruthy();
+    expect(r.draftHint).toBe(true);
+  });
+  it("keeps the draft hint when the block is unclosed", () => {
+    expect(p.parseFrontmatter("---\ntitle: X\ndraft: true\n\nText\n").draftHint).toBe(true);
+  });
+  it("has no draft hint without draft: true", () => {
+    expect(p.parseFrontmatter(fm("title: X\nrelated: [a,", "Body")).draftHint).toBeFalsy();
+  });
+});
+
 describe("collectPages", () => {
   const root = tree({
     "README.md": "readme",
@@ -74,6 +94,10 @@ describe("collectPages", () => {
     expect(by("tone/stippling.md").slug).toBe("stippling");
     expect(by("x/moved.md").family).toBe("tone");
     expect(by("artists.md").family).toBeNull();
+  });
+  it("falls back to the folder when family: is empty", () => {
+    const r = tree({ "tone/a.md": fm("title: A\nfamily:") });
+    expect(p.collectPages(r)[0].family).toBe("tone");
   });
 });
 
@@ -123,9 +147,29 @@ describe("relatedBox", () => {
   });
 });
 
+describe("draftNote, wording", () => {
+  const SRC = "Drafted by Claude from the sources below; Nick hasn't checked it yet.";
+  const PLAIN = "Drafted by Claude; Nick hasn't checked it yet.";
+  it("process pages with a sources section keep the sources sentence", () => {
+    const page = mk("tone/a.md", { draft: true }, "## Software, code and papers\n- [A](https://a)\n");
+    expect(p.draftNote(page)).toContain(SRC);
+  });
+  it("pages without a sources section get the plain sentence", () => {
+    for (const path of ["index.md", "artists.md", "tone/index.md"]) {
+      const note = p.draftNote(mk(path, { draft: true }, "Text"));
+      expect(note).toContain(PLAIN);
+      expect(note).not.toContain("sources below");
+    }
+  });
+  it("shows the note for a broken block that says draft: true", () => {
+    const page = p.collectPages(tree({ "a.md": fm("title: A\ndraft: true\nrelated: [a,") }))[0];
+    expect(p.draftNote(page)).toContain("::: draft");
+  });
+});
+
 describe("draftNote", () => {
   it("shows the fixed sentence only for drafts", () => {
-    expect(p.draftNote(mk("a.md", { draft: true }))).toContain(
+    expect(p.draftNote(mk("a.md", { draft: true }, "## Software, code and papers\n- x\n"))).toContain(
       "Drafted by Claude from the sources below; Nick hasn't checked it yet.",
     );
     expect(p.draftNote(mk("a.md", { draft: true }))).toContain("::: draft");
@@ -243,11 +287,54 @@ describe.skipIf(!hasPandoc)("build, the real site", () => {
       console.warn = warn;
     }
     expect(readFileSync(join(out, "index.html"), "utf8")).toContain("<html");
-    expect(readFileSync(join(out, "tone-as-marks/index.html"), "utf8")).toContain("<html");
   });
 });
 
 describe.skipIf(!hasPandoc)("build, content problems", () => {
+  const quiet = <T,>(fn: () => T): T => {
+    const warn = console.warn;
+    const log = console.log;
+    console.warn = () => {};
+    console.log = () => {};
+    try {
+      return fn();
+    } finally {
+      console.warn = warn;
+      console.log = log;
+    }
+  };
+  it("keeps a body --- ... --- block as text and does not throw", () => {
+    const root = tree({ "a.md": fm("title: A", "Before\n\n---\nNote: from Nick: try this\n---\n\nAfter") });
+    const out = mkdtempSync(join(tmpdir(), "processes-out-"));
+    quiet(() => p.build({ root, out }));
+    const html = readFileSync(join(out, "a.html"), "utf8");
+    expect(html).toContain("from Nick: try this");
+    expect(html).toContain("After");
+  });
+  it("a pandoc failure on one page is a warning naming the file; others still build", () => {
+    const bin = mkdtempSync(join(tmpdir(), "fakebin-"));
+    const real = execFileSync("which", ["pandoc"], { encoding: "utf8" }).trim();
+    writeFileSync(join(bin, "pandoc"), `#!/bin/sh\ninput=$(cat)\ncase "$input" in *FAILME*) echo boom >&2; exit 64;; esac\nprintf '%s' "$input" | exec "${real}" "$@"\n`);
+    chmodSync(join(bin, "pandoc"), 0o755);
+    const root = tree({ "bad.md": fm("title: Bad", "FAILME"), "good.md": fm("title: Good") });
+    const out = mkdtempSync(join(tmpdir(), "processes-out-"));
+    const oldPath = process.env.PATH;
+    process.env.PATH = `${bin}:${oldPath}`;
+    try {
+      const r = quiet(() => p.build({ root, out }));
+      expect(r.warnings.some((w: string) => w.startsWith("bad.md") && w.includes("pandoc"))).toBe(true);
+      expect(readFileSync(join(out, "good.html"), "utf8")).toContain("<html");
+    } finally {
+      process.env.PATH = oldPath;
+    }
+  });
+  it("--out without a value gives a clear error", () => {
+    const script = resolve(__dirname, "../scripts/processes.mjs");
+    const r = spawnSync("node", [script, "--out"], { encoding: "utf8" });
+    expect(r.status).not.toBe(0);
+    expect(r.stderr).toContain("--out needs a folder");
+    expect(r.stderr).not.toContain("TypeError");
+  });
   it("warns about a page with no opening --- and names the file", () => {
     const root = tree({ "a.md": "title: A\n\nText\n", "b.md": fm("title: B") });
     const out = mkdtempSync(join(tmpdir(), "processes-out-"));

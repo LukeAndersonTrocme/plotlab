@@ -29,10 +29,10 @@ repeat on a grid. The difference is that the "value" is a painted mark with its 
 not a flat square. The mark's colour and brightness carry the tone, and the mark's shape is
 where the hand shows.
 
-I could only see one still of each of the other two examples, and I haven't found sources on
+We could only see one still of each of the other two examples, and I haven't found sources on
 how they were made. The peony print looks like soft round dabs, as if from a blurred pixel
 image. The third painting seems to use rounded pebble-shaped dots in warm browns and pinks.
-Both are my readings of the screenshots.
+Both are our readings of the screenshots.
 
 ## Chuck Close and the "Chuck Close filter"
 
@@ -47,13 +47,13 @@ reports, in 2012:
   rearrange the tiles.
 - Close and Blake exchanged a tense e-mail, which Blake published on Hyperallergic. Blake had
   taken the filter down two years earlier, "fearful of legal action".
-- As I read it, Wired reports no lawsuit, only the e-mail exchange and Blake's fear of legal
+- As we read it, Wired reports no lawsuit, only the e-mail exchange and Blake's fear of legal
   action.
 - A professor of communication studies, Kembrew McLeod, told Wired that he thought Blake's
   use would fall under fair use because it is transformative. That is one expert's opinion.
 - The article says Close is emphatic that he does not use computers to make his work.
 
-I haven't read the Hyperallergic piece or the e-mails, so I don't say more than Wired does.
+We haven't read the Hyperallergic piece or the e-mails, so we don't say more than Wired does.
 
 ## In plotlab
 

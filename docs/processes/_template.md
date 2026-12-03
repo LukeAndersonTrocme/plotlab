@@ -1,10 +1,10 @@
 ---
 title: Name of the process
-family: tone-as-marks      # the folder this file lives in; remove if the same
+family:                    # leave empty: the folder this file lives in is used
 summary: One short sentence for the lists.
 related: []                # slugs of other pages, e.g. [dithering, reaction-diffusion]
 plotlab:                   # id of the plotlab step that does this, or delete the line
-artists: []                # ids from artists.md, e.g. [sundsbo]
+artists: []                # ids from artists.md, e.g. [dvdp]
 draft: true                # delete this line once Nick has read the page
 ---
 
