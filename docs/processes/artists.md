@@ -286,3 +286,28 @@ Instagram account of a maker of "shadow pointillism": portraits from many small 
 ## Grayson Wu {#grayson-wu}
 
 Posts on Instagram as graysonnwu; the clip in Nick's PDF is a 3D-printed caustic lens. See [Light through objects](light-shadow-reflection/caustics.md).
+
+## AJ Milne {#aj-milne}
+
+Artist (site: andrewjohnmilne.com) who builds "post-cinema machines" in his Apparatus series, including the Holographic Praxinoscope, Zoetrope and Kinesigraph. See [Zoetrope](motion-devices/zoetrope.md), [Praxinoscope](motion-devices/praxinoscope.md) and [Mutoscope, kinesigraph and flip books](motion-devices/mutoscope-and-flip-books.md).
+[Website](https://andrewjohnmilne.com/)
+
+## Akinori Goto {#akinori-goto}
+
+Japanese media artist who 3D prints a ring that shows a walking person when lit from the side (the clip in Nick's PDF is shared by neurax.yt). See [Zoetrope](motion-devices/zoetrope.md).
+[Instagram post](https://www.instagram.com/p/DTQRAV1DDL_/)
+
+## krazydad {#krazydad}
+
+Made the animation shown on a praxinoscope in animationtoys's post. See [Praxinoscope](motion-devices/praxinoscope.md).
+[Instagram post](https://www.instagram.com/p/CPoDhHUHdKs/)
+
+## Ulf Erik Hjalmar Nilsson {#ulf-nilsson}
+
+Painter, installation and performance artist based in Berlin, per his own site. Nick's PDF lists him with no note. See [Zoetrope](motion-devices/zoetrope.md).
+[Website](https://www.hysterik.se/)
+
+## Philippe Blanchard {#philippe-blanchard}
+
+Posts on Instagram as philippeblanchardart; the clip in Nick's PDF shows a patterned room or tent. See [Zoetrope](motion-devices/zoetrope.md).
+[Instagram post](https://www.instagram.com/p/CW6am8PjZEJ/)
