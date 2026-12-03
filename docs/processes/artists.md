@@ -1,6 +1,7 @@
 ---
 title: Artists
 summary: People whose work the pages mention.
+draft: true
 ---
 
 # Artists
