@@ -19,8 +19,8 @@ const DRAFT_TEXT_PLAIN = "Drafted by Claude; Nick hasn't checked it yet.";
 const SOURCES_HEADING = "## Software, code and papers";
 
 const DRAFT_LINE = /^draft:\s*true\s*(#.*)?$/m;
-// A line that can sit inside a YAML mapping block: blank, indented, list item, or `key:`.
-const YAMLISH = /^(\s*|\s+\S.*|-\s.*|[A-Za-z_][\w .-]*:.*)$/;
+// A line that can sit inside a YAML mapping block: blank, comment, indented, list item, or `key:`.
+const YAMLISH = /^(\s*|\s*#.*|\s+\S.*|-\s.*|[A-Za-z_][\w .-]*:.*)$/;
 
 /** YAML between leading `---` lines. Never throws. On any problem the body keeps all
  *  text that is not a clean frontmatter block, and `draftHint` says whether the raw

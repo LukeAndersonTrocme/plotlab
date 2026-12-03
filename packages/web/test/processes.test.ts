@@ -57,6 +57,12 @@ describe("parseFrontmatter, unclosed or broken blocks", () => {
     expect(r.error).toBeTruthy();
     expect(r.body).toBe(text);
   });
+  it("allows # comment lines inside the block", () => {
+    const r = p.parseFrontmatter(fm("title: X\n# commented: x\n  # indented comment\nfamily: tone", "Body"));
+    expect(r.error).toBeUndefined();
+    expect(r.data).toEqual({ title: "X", family: "tone" });
+    expect(r.body.trim()).toBe("Body");
+  });
   it("keeps the draft hint when the YAML fails", () => {
     const r = p.parseFrontmatter(fm("title: X\ndraft: true\nrelated: [a,", "Body"));
     expect(r.error).toBeTruthy();

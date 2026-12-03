@@ -29,7 +29,7 @@ repeat on a grid. The difference is that the "value" is a painted mark with its 
 not a flat square. The mark's colour and brightness carry the tone, and the mark's shape is
 where the hand shows.
 
-We could only see one still of each of the other two examples, and I haven't found sources on
+We could only see one still of each of the other two examples, and we haven't found sources on
 how they were made. The peony print looks like soft round dabs, as if from a blurred pixel
 image. The third painting seems to use rounded pebble-shaped dots in warm browns and pinks.
 Both are our readings of the screenshots.
