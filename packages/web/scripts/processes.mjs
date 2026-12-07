@@ -14,8 +14,10 @@ import { parse } from "yaml";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const EDIT_BASE = "https://github.com/LukeAndersonTrocme/plotlab/edit/main/docs/processes/";
-const DRAFT_TEXT = "Drafted by Claude from the sources below; Nick hasn't checked it yet.";
-const DRAFT_TEXT_PLAIN = "Drafted by Claude; Nick hasn't checked it yet.";
+const DRAFT_TEXT = "Drafted by Claude from the sources below; bosny hasn't checked it yet.";
+/** Shown at the foot of every page: the wiki was started by bosny. */
+export const FOOTER = "Processes wiki · started by [bosny](https://www.bosnyart.com)";
+const DRAFT_TEXT_PLAIN = "Drafted by Claude; bosny hasn't checked it yet.";
 const SOURCES_HEADING = "## Software, code and papers";
 
 const DRAFT_LINE = /^draft:\s*true\s*(#.*)?$/m;
@@ -60,9 +62,10 @@ export function collectPages(root) {
       if (e.isDirectory()) {
         if (e.name !== "img" && !e.name.startsWith("_") && !e.name.startsWith(".")) walk(path);
       } else if (e.name.endsWith(".md") && e.name !== "README.md" && !e.name.startsWith("_")) {
-        const { data, body, error, draftHint } = parseFrontmatter(readFileSync(join(root, path), "utf8"));
+        const raw = readFileSync(join(root, path), "utf8");
+        const { data, body, error, draftHint } = parseFrontmatter(raw);
         const folder = rel ? rel.split("/")[0] : null;
-        const page = { path, slug: e.name.slice(0, -3), family: data.family ?? folder, data, body };
+        const page = { path, slug: e.name.slice(0, -3), family: data.family ?? folder, data, body, raw };
         if (error) page.error = error;
         if (draftHint) page.draftHint = true;
         pages.push(page);
@@ -121,6 +124,11 @@ export function relatedBox(page, pages) {
   }
   if (items.length === 0) return { md: "", warnings };
   return { md: `::: related\n**Related**\n\n${items.join("\n")}\n:::\n`, warnings };
+}
+
+/** bosny is the public name: warn when a page still says "Nick". */
+export function nameWarnings(page) {
+  return /\bNick\b/.test(page.raw ?? page.body ?? "") ? [`${page.path}: says "Nick"; the public name is bosny`] : [];
 }
 
 export function draftNote(page) {
@@ -212,6 +220,7 @@ export function build({ root, out }) {
     if (!page.error && !page.data.title) warnings.push(`${page.path}: no title; frontmatter missing or unreadable?`);
     if (seen.has(page.slug) && page.slug !== "index") warnings.push(`${page.path}: slug ${page.slug} is also used by ${seen.get(page.slug)}`);
     seen.set(page.slug, page.path);
+    warnings.push(...nameWarnings(page));
   }
   mkdirSync(out, { recursive: true });
   for (const page of pages) {
@@ -222,7 +231,7 @@ export function build({ root, out }) {
     warnings.push(...rewritten.warnings);
     const up = "../".repeat(page.path.split("/").length - 1);
     const nav = `::: nav\n[Home](${up}index.html) · [Artists](${up}artists.html) · [Sources](${up}sources.html) · [Edit this page](${EDIT_BASE}${page.path})\n:::\n`;
-    const md = `${nav}\n${rewritten.body}`;
+    const md = `${nav}\n${rewritten.body}\n\n::: footer\n${FOOTER}\n:::\n`;
     const file = join(out, page.path.replace(/\.md$/, ".html"));
     mkdirSync(dirname(file), { recursive: true });
     let html;

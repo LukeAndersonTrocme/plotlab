@@ -154,8 +154,8 @@ describe("relatedBox", () => {
 });
 
 describe("draftNote, wording", () => {
-  const SRC = "Drafted by Claude from the sources below; Nick hasn't checked it yet.";
-  const PLAIN = "Drafted by Claude; Nick hasn't checked it yet.";
+  const SRC = "Drafted by Claude from the sources below; bosny hasn't checked it yet.";
+  const PLAIN = "Drafted by Claude; bosny hasn't checked it yet.";
   it("process pages with a sources section keep the sources sentence", () => {
     const page = mk("tone/a.md", { draft: true }, "## Software, code and papers\n- [A](https://a)\n");
     expect(p.draftNote(page)).toContain(SRC);
@@ -176,7 +176,7 @@ describe("draftNote, wording", () => {
 describe("draftNote", () => {
   it("shows the fixed sentence only for drafts", () => {
     expect(p.draftNote(mk("a.md", { draft: true }, "## Software, code and papers\n- x\n"))).toContain(
-      "Drafted by Claude from the sources below; Nick hasn't checked it yet.",
+      "Drafted by Claude from the sources below; bosny hasn't checked it yet.",
     );
     expect(p.draftNote(mk("a.md", { draft: true }))).toContain("::: draft");
     expect(p.draftNote(mk("a.md", {}))).toBe("");
@@ -380,5 +380,36 @@ describe("sources bullets", () => {
     const out = p.generated(sources, [src, sources]);
     expect(out).toContain("- [A](https://a): long\n  wrapped line\n  - nested [n](x/y.md)");
     expect(out).toContain("- [B](tone/other.md): b");
+  });
+});
+
+describe("nameWarnings", () => {
+  const page = (body: string) => p.collectPages(tree({ "tone/a.md": fm("title: A", body) }))[0];
+  it("warns when a page says Nick", () => {
+    expect(p.nameWarnings(page("Nick said so."))).toHaveLength(1);
+    expect(p.nameWarnings(page("## Nick's notes"))[0]).toContain("tone/a.md");
+  });
+  it("ignores other words and the public name", () => {
+    expect(p.nameWarnings(page("A nickel plate."))).toEqual([]);
+    expect(p.nameWarnings(page("Nickel and bosny."))).toEqual([]);
+  });
+});
+
+describe.skipIf(!hasPandoc)("footer", () => {
+  it("every built page credits bosny", () => {
+    const root = tree({ "index.md": fm("title: Home"), "tone/a.md": fm("title: A") });
+    const out = mkdtempSync(join(tmpdir(), "processes-out-"));
+    const orig = console.log;
+    console.log = () => {};
+    try {
+      p.build({ root, out });
+    } finally {
+      console.log = orig;
+    }
+    for (const f of ["index.html", "tone/a.html"]) {
+      const html = readFileSync(join(out, f), "utf8");
+      expect(html).toContain("started by");
+      expect(html).toContain("https://www.bosnyart.com");
+    }
   });
 });
