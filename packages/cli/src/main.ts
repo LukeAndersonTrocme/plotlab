@@ -5,6 +5,7 @@ import { describeEntry, enterAt, exportFormats, exportOutput, loadRecipe, Pipeli
 import { budgetCheck, estimatePlot, getMachine } from "@plotlab/machines";
 import { resolveBudget } from "./budget.ts";
 import { createRegistry } from "@plotlab/steps";
+import { celldither } from "./celldither.ts";
 import { expandInput, INPUT_FORMATS, readSource } from "./io.ts";
 
 const USAGE = `plotlab: image → plotter / digital / print pipeline
@@ -19,6 +20,9 @@ Usage:
   Inputs: ${INPUT_FORMATS}. PNG, JPEG, WebP and single-page TIFF (8/16-bit) enter as an
   image; a multi-page TIFF enters as layers (one per page, separations); SVG enters as
   lines. Steps that belong before the entry stage are switched off, with a warning.
+
+  plotlab celldither <image> -o <out.json> [--width-mm <n>] [--param key=value]...
+  (writes the cell map and per-cell ink as JSON; 1 px = 1 mm unless --width-mm is given)
 
   plotlab steps list
   plotlab steps describe <step>
@@ -110,6 +114,7 @@ async function run(args: string[]): Promise<number> {
 async function main(argv: string[]): Promise<number> {
   const [cmd, sub, ...rest] = argv;
   if (cmd === "run") return run(argv.slice(1));
+  if (cmd === "celldither") return celldither(argv.slice(1), USAGE);
   if (cmd === "steps" && sub === "list") {
     for (const s of createRegistry().list()) process.stdout.write(`${s.id.padEnd(12)} ${s.input} → ${s.output}  ${s.experimental ? "[experimental] " : ""}${s.summary}\n`);
     return 0;
