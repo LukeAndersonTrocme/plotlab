@@ -4,7 +4,7 @@
 lightest (band 1) to the darkest. It's the first step toward topographic bands: each band
 can later get its own hatch or dot pattern.
 
-**Analog history:** *To be written with Nick* (posterisation in the darkroom with several
+**Analog history:** *To be written with bosny* (posterisation in the darkroom with several
 lith exposures, contour lines on topographic maps…).
 
 **What the settings do physically:**

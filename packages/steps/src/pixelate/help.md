@@ -4,7 +4,7 @@
 average darkness of each cell; a levels layer gets the most common level. For digital output
 the cells stay as pixels; for plotting, follow it with Levels → Bands → Fill.
 
-**Analog history:** *To be written with Nick* (mosaics, cross-stitch charts, knitting
+**Analog history:** *To be written with bosny* (mosaics, cross-stitch charts, knitting
 patterns, the old R prototype's pixelated grids…).
 
 **What the settings do physically:**

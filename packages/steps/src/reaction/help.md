@@ -20,7 +20,7 @@ origin of spots and stripes on animals. This step uses the Gray–Scott model (P
 1993): one chemical is fed in, the other eats it and is slowly removed. The feed and
 removal rates pick the kind of pattern.
 
-**Analog history:** *To be written with Nick* (zebra and leopard coats, fingerprints,
+**Analog history:** *To be written with bosny* (zebra and leopard coats, fingerprints,
 marbled endpapers, the Belousov–Zhabotinsky reaction in a dish…).
 
 **What the sliders do:**

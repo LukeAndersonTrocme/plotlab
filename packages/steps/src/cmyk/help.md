@@ -5,7 +5,7 @@ yellow (Y) and black (K). Each layer says how much of that ink each spot gets. A
 step also adds the four inks to the project and gives each layer its ink. Steps after it
 (Levels, Pixelate, Fill…) work on all four layers, or on the ones you pick.
 
-**Analog history:** *To be written with Nick* (process cameras shooting through red, green
+**Analog history:** *To be written with bosny* (process cameras shooting through red, green
 and blue filters, undercolour removal on the press…).
 
 **What the sliders do physically:**

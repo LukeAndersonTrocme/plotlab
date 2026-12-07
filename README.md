@@ -86,6 +86,7 @@ The UI controls, validation and `steps describe` output come from the param decl
 ## Docs
 
 - [`GLOSSARY.md`](GLOSSARY.md): canonical vocabulary. Use these words in code and UI.
+- [Processes wiki](https://lukeandersontrocme.github.io/plotlab/processes/), started by [bosny](https://www.bosnyart.com): how image-making processes work, who uses them, and how close plotlab gets. Source in [`docs/processes/`](docs/processes).
 - [`docs/adr/`](docs/adr): design decisions. Everything is provisional.
 
 ## License

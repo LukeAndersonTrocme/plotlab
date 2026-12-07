@@ -8,10 +8,10 @@ For now dithering is a **digital and print** method: it shows in the preview and
 to PNG, print plates and screens. It becomes plottable once the Stipple step lands
 (issue #45), which turns the dots into pen marks.
 
-**Analog history:** <!-- Nick: newspaper halftone screens and how dithering imitates them
+**Analog history:** <!-- bosny: newspaper halftone screens and how dithering imitates them
 without a screen; early computer graphics and 1-bit displays; Bryce Bayer's ordered
 matrix (Kodak, 1973); Robert Floyd and Louis Steinberg's error diffusion (1976); Bill
-Atkinson's variant on the original Macintosh (1984)… --> *To be written with Nick.*
+Atkinson's variant on the original Macintosh (1984)… --> *To be written with bosny.*
 
 **What the sliders do physically:**
 - **Method:**

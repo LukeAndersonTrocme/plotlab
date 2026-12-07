@@ -5,3 +5,4 @@ out/
 .DS_Store
 .vite/
 golden/received/
+.superpowers/

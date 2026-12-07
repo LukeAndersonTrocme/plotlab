@@ -1,0 +1,32 @@
+/* The processes wiki's one stylesheet, in the spirit of docs/manual/manual.css. */
+html { font: 16px/1.55 Georgia, "Iowan Old Style", serif; color: #1a1a1a; }
+body { max-width: 44rem; margin: 0 auto; padding: 1.25rem 1.25rem 4rem; }
+h1, h2, h3 { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; line-height: 1.25; }
+/* The page's own "# Title" is the heading; the generated title block would repeat it. */
+header#title-block-header { display: none; }
+h1 { font-size: 2rem; margin: 1.5rem 0 0.75rem; }
+h2 { font-size: 1.3rem; margin-top: 2.25rem; border-bottom: 1px solid #ddd; padding-bottom: 0.2rem; }
+h3 { font-size: 1.05rem; margin-top: 1.5rem; }
+a { color: #1d5fa8; }
+img { max-width: 100%; height: auto; border: 1px solid #ddd; }
+code { font-size: 0.9em; }
+table { border-collapse: collapse; width: 100%; margin: 1rem 0; font-size: 0.92rem; }
+th, td { border-bottom: 1px solid #ddd; padding: 0.35rem 0.5rem; text-align: left; vertical-align: top; }
+th { border-bottom: 2px solid #999; }
+
+.nav { font: 0.9rem -apple-system, "Helvetica Neue", Arial, sans-serif; color: #666;
+  border-bottom: 1px solid #ddd; padding-bottom: 0.6rem; }
+.nav p { margin: 0; }
+.related { background: #f3f6fa; border-left: 4px solid #1d5fa8; padding: 0.6rem 1rem; margin: 2.5rem 0 1rem;
+  font-size: 0.95rem; }
+.related p { margin: 0 0 0.25rem; font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; }
+.related ul { margin: 0; padding-left: 1.2rem; }
+.draft { background: #fff6dd; border-left: 4px solid #d9a100; padding: 0.5rem 1rem; margin: 1rem 0;
+  font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; font-size: 0.95rem; }
+.draft p { margin: 0; }
+.checked { background: #e8f5e9; border-left: 4px solid #2e7d32; padding: 0.5rem 1rem; margin: 1rem 0;
+  font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; font-size: 0.95rem; }
+.checked p { margin: 0; }
+.footer { font: 0.85rem -apple-system, "Helvetica Neue", Arial, sans-serif; color: #666;
+  border-top: 1px solid #ddd; margin-top: 3rem; padding-top: 0.6rem; }
+.footer p { margin: 0; }

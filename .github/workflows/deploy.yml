@@ -30,6 +30,8 @@ jobs:
           sudo apt-get update && sudo apt-get install -y pandoc
           pnpm --filter @plotlab/web exec playwright install --with-deps chromium
           pnpm --filter @plotlab/web manual
+      - name: Build the processes wiki into dist/processes
+        run: pnpm --filter @plotlab/web processes
       - uses: actions/upload-pages-artifact@v3
         with:
           path: packages/web/dist
