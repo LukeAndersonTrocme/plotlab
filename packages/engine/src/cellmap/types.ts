@@ -12,6 +12,11 @@ export interface CellMap {
   areas: Float64Array;
   /** Symmetric: j in neighbours[i] ⇔ i in neighbours[j]. */
   neighbours: Neighbour[][];
+  /**
+   * Distance between successive rows of cells along y, mm: the band width a left-to-right scan should use.
+   * Square `cellMm`, hexagon 1.5·s, triangle t·√3/2, Voronoi `cellMm`. Absent: use the cell size.
+   */
+  rowPitchMm?: number;
   /** Square grids only: cellAt[row * cols + col] = cell index or -1; colRow[2i], colRow[2i+1] = cell i's col, row. */
   grid?: { cols: number; rows: number; cellAt: Int32Array; colRow: Int32Array };
 }

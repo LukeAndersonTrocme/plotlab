@@ -46,5 +46,7 @@ export function voronoiCells(frame: Frame, cellMm: number, o: { relax: number; s
     points = next;
     rings = cellsOf(points, frame);
   }
-  return buildCellMap(rings, frame, { tolMm: 1e-6 * cellMm });
+  const map = buildCellMap(rings, frame, { tolMm: 1e-6 * cellMm });
+  map.rowPitchMm = cellMm;
+  return map;
 }

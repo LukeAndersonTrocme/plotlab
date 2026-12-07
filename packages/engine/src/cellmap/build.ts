@@ -79,15 +79,18 @@ export function findNeighbours(polygons: Position[][], tolMm: number): Neighbour
       if (list) list.push(i); else buckets.set(key, [i]);
     }
   });
-  const seen = new Set<number>();
-  for (const list of buckets.values()) {
-    for (let p = 0; p < list.length; p++) {
-      for (let q = p + 1; q < list.length; q++) {
-        const i = Math.min(list[p]!, list[q]!), j = Math.max(list[p]!, list[q]!);
-        const id = i * n + j;
-        if (seen.has(id)) continue;
-        seen.add(id);
-        const a = box[i]!, b = box[j]!;
+  // stamp[j] === i marks pair (i, j) as already examined while visiting cell i.
+  const stamp = new Int32Array(n).fill(-1);
+  for (let i = 0; i < n; i++) {
+    const a = box[i]!;
+    const [gx0, gy0, gx1, gy1] = range(a);
+    for (let gx = gx0; gx <= gx1; gx++) for (let gy = gy0; gy <= gy1; gy++) {
+      const list = buckets.get(`${gx},${gy}`);
+      if (!list) continue;
+      for (const j of list) {
+        if (j <= i || stamp[j] === i) continue;
+        stamp[j] = i;
+        const b = box[j]!;
         if (a[0] > b[2] || b[0] > a[2] || a[1] > b[3] || b[1] > a[3]) continue;
         const r = relate(polygons[i]!, polygons[j]!, tolMm);
         if (!r) continue;

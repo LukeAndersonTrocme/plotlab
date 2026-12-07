@@ -25,11 +25,13 @@ export function squareGrid(frame: Frame, cellMm: number): CellMap {
       polygons.push(ring);
     }
   }
-  return buildCellMap(polygons, frame, { tolMm: 1e-6 * cellMm, grid: { cols, rows, cellAt, colRow: Int32Array.from(colRow) } });
+  const map = buildCellMap(polygons, frame, { tolMm: 1e-6 * cellMm, grid: { cols, rows, cellAt, colRow: Int32Array.from(colRow) } });
+  map.rowPitchMm = cellMm;
+  return map;
 }
 
 /** Clip candidate rings to the frame, drop slivers, and build the map. */
-function clippedMap(frame: Frame, cellMm: number, rings: Iterable<Position[]>): CellMap {
+function clippedMap(frame: Frame, cellMm: number, rowPitchMm: number, rings: Iterable<Position[]>): CellMap {
   const x1 = frame.xMm + frame.widthMm, y1 = frame.yMm + frame.heightMm;
   const polygons: Position[][] = [];
   for (const raw of rings) {
@@ -37,7 +39,9 @@ function clippedMap(frame: Frame, cellMm: number, rings: Iterable<Position[]>): 
     if (ring.length < 3 || polygonArea(ring) < 1e-9 * cellMm * cellMm) continue;
     polygons.push(ring);
   }
-  return buildCellMap(polygons, frame, { tolMm: 1e-6 * cellMm });
+  const map = buildCellMap(polygons, frame, { tolMm: 1e-6 * cellMm });
+  map.rowPitchMm = rowPitchMm;
+  return map;
 }
 
 /**
@@ -49,21 +53,19 @@ export function hexGrid(frame: Frame, cellMm: number): CellMap {
   const x1 = frame.xMm + frame.widthMm, y1 = frame.yMm + frame.heightMm;
   const r0 = Math.floor(frame.yMm / (1.5 * s)) - 1, r1 = Math.ceil(y1 / (1.5 * s)) + 1;
   const c0 = Math.floor(frame.xMm / w) - 1, c1 = Math.ceil(x1 / w) + 1;
+  // Exact offsets from sqrt only: Math.cos / Math.sin differ in the last bits between JS engines.
+  const hx = (s * Math.sqrt(3)) / 2;
+  const offsets: Array<[number, number]> = [[0, -s], [hx, -s / 2], [hx, s / 2], [0, s], [-hx, s / 2], [-hx, -s / 2]];
   function* rings(): Generator<Position[]> {
     for (let r = r0; r <= r1; r++) {
       const shift = Math.abs(r % 2) === 1 ? w / 2 : 0;
       for (let c = c0; c <= c1; c++) {
         const cx = c * w + shift, cy = r * 1.5 * s;
-        const ring: Position[] = [];
-        for (let k = 0; k < 6; k++) {
-          const a = ((-90 + 60 * k) * Math.PI) / 180;
-          ring.push([cx + s * Math.cos(a), cy + s * Math.sin(a)]);
-        }
-        yield ring;
+        yield offsets.map(([dx, dy]): Position => [cx + dx, cy + dy]);
       }
     }
   }
-  return clippedMap(frame, cellMm, rings());
+  return clippedMap(frame, cellMm, 1.5 * s, rings());
 }
 
 /**
@@ -87,5 +89,5 @@ export function triangleGrid(frame: Frame, cellMm: number): CellMap {
       }
     }
   }
-  return clippedMap(frame, cellMm, rings());
+  return clippedMap(frame, cellMm, h, rings());
 }
