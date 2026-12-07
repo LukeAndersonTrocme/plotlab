@@ -242,6 +242,10 @@ describe("generated, progress and checkmarks", () => {
   it("counts checked of checked-or-draft pages", () => {
     expect(p.generated(home, [home, done, todo, plain]).trim()).toBe("1 of 2 pages checked by bosny.");
   });
+  it("puts the checkmark after the summary", () => {
+    const withSummary = mk("tone/d.md", { title: "D", draft: true, checked: "2026-12-12", summary: "about d" });
+    expect(p.generated(fam, [fam, withSummary])).toContain("[D](d.md): about d ✓");
+  });
   it("puts a checkmark after checked pages only", () => {
     const out = p.generated(fam, [fam, done, todo, plain]);
     expect(out).toContain("[A](a.md) ✓");

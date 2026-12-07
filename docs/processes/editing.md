@@ -14,12 +14,13 @@ page, so any mistake can be undone (see [If you make a mistake](#if-you-make-a-m
 
 ## The two buttons
 
-Every page has two buttons in the bar at the top. You don't need to edit anything to use
-them.
+Most pages have a bar of buttons at the top. Every page has **Suggest an edit**. Pages that
+haven't been checked yet also have **bosny: mark as checked**. You don't need to edit anything
+to use them.
 
 **Suggest an edit.** Press it when you spot something wrong or missing. GitHub opens a small
 form with the page already filled in. Type what should change (the new wording, a link, or
-just a description of the problem), then press **Submit new issue**. Luke then folds your
+just a description of the problem), then press **Create**. Luke then folds your
 suggestion into the page. Suggestions are public: anyone can read them on GitHub, together
 with your username.
 
@@ -32,7 +33,7 @@ checked it yet" note goes away, and the home page counts one more checked page. 
 account can do this. The stamp is public too. The button only shows on pages that haven't
 been checked yet.
 
-<!-- SCREENSHOT: the "Mark a wiki page as checked" form with the page filled in and the "Submit new issue" button visible -->
+<!-- SCREENSHOT: the "Mark a wiki page as checked" form with the page filled in and the "Create" button visible -->
 
 The sections below are for changing a page yourself, which you can still always do.
 

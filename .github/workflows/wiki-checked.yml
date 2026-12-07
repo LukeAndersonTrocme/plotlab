@@ -9,7 +9,6 @@ permissions:
 env:
   # Accounts allowed to stamp pages (comma-separated, exact match).
   CHECKERS: bosny
-  GH_TOKEN: ${{ github.token }}
   GH_REPO: ${{ github.repository }}
   ISSUE: ${{ github.event.issue.number }}
 jobs:
@@ -21,6 +20,7 @@ jobs:
       - name: Only allowed accounts may stamp
         id: who
         env:
+          GH_TOKEN: ${{ github.token }}
           AUTHOR: ${{ github.event.issue.user.login }}
         run: |
           allowed=false
@@ -68,6 +68,7 @@ jobs:
       - name: Say the page was not found
         if: steps.who.outputs.allowed == 'true' && steps.page.outputs.valid != 'true'
         env:
+          GH_TOKEN: ${{ github.token }}
           RAW: ${{ steps.page.outputs.raw }}
         run: |
           gh issue comment "$ISSUE" --body "I could not find the page \`$RAW\`, so nothing was stamped. Please use the *bosny: mark as checked* link on the page itself. Luke will look at this one."
@@ -99,19 +100,29 @@ jobs:
 
       - name: Redeploy the site
         if: steps.stamp.outputs.result == 'changed'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: gh workflow run deploy.yml --ref main
 
       - name: Thank bosny and close the issue
         if: steps.stamp.outputs.result != ''
         env:
+          GH_TOKEN: ${{ github.token }}
           PAGE: ${{ steps.page.outputs.page }}
           TITLE: ${{ steps.page.outputs.title }}
+          RESULT: ${{ steps.stamp.outputs.result }}
         run: |
           url="https://lukeandersontrocme.github.io/plotlab/processes/${PAGE%.md}.html"
-          gh issue comment "$ISSUE" --body "Thanks! $TITLE is marked as checked. The site updates in a few minutes: $url"
+          if [ "$RESULT" = changed ]; then
+            gh issue comment "$ISSUE" --body "Thanks! $TITLE is marked as checked. The site updates in a few minutes: $url"
+          else
+            gh issue comment "$ISSUE" --body "Thanks! $TITLE was already marked as checked, so nothing changed: $url"
+          fi
           gh issue close "$ISSUE"
 
       - name: Report a failure
-        if: failure() && steps.who.outputs.allowed == 'true' && steps.page.outputs.valid == 'true'
+        if: failure() && steps.who.outputs.allowed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           gh issue comment "$ISSUE" --body "Something went wrong; Luke will look at it. Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

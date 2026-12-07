@@ -83,7 +83,7 @@ const hrefTo = (from, to) => posix.relative(dirOf(from), to.path);
 const isFamilyIndex = (page) => page.slug === "index" && page.path.includes("/");
 const familyIndexOf = (family, pages) => pages.find((p) => isFamilyIndex(p) && p.family === family);
 const byTitle = (a, b) => titleOf(a).localeCompare(titleOf(b));
-const line = (page, from) => `- [${titleOf(page)}](${hrefTo(from, page)})${isChecked(page) ? " ✓" : ""}${page.data.summary ? `: ${page.data.summary}` : ""}`;
+const line = (page, from) => `- [${titleOf(page)}](${hrefTo(from, page)})${page.data.summary ? `: ${page.data.summary}` : ""}${isChecked(page) ? " ✓" : ""}`;
 
 /** Relative .md links become .html; links to pages that don't exist become plain text. */
 export function rewriteLinks(body, page, pages) {

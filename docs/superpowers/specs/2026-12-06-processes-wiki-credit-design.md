@@ -2,19 +2,19 @@
 
 Approved by Luke 2026-12-06.
 
-**Intent.** bosny (Nick's public name, always lowercase) agreed to publish the wiki on one
+**Intent.** bosny (the public name, always lowercase) agreed to publish the wiki on one
 condition: visible credit for starting it. The wiki is built on his research collection and his
-own notes. Public text must say "bosny", never "Nick".
+own notes. Public text must say "bosny", never the old private name.
 
 **Goals.**
 - A credit line on the wiki home page and on the manual's wiki link: "Started by bosny", linked to
   <https://www.bosnyart.com>, with his Instagram (<https://www.instagram.com/bosny.jpg/>) beside it.
   Say the explanations were drafted with Claude and edited by Luke.
 - A footer on every wiki page: "Processes wiki · started by bosny".
-- Replace "Nick" with "bosny" in all public text: wiki pages, `_template.md`, README, editing guide,
+- Replace the old private name with "bosny" in all public text: wiki pages, `_template.md`, README, editing guide,
   the build script's draft notes, and the step `help.md` files (then regenerate `help.generated.ts`).
   Lowercase even at the start of a sentence.
-- The build warns when a published wiki page contains the word "Nick".
+- The build warns when a published wiki page contains the old name.
 
 **Non-goals.** No licence change: the wiki stays "all rights reserved" until the licence meeting
 (see the vault note `licence-options.md`). Edit and sign-off buttons and app linking are separate
