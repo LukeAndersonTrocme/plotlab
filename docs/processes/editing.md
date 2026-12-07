@@ -27,8 +27,7 @@ with your username.
 <!-- SCREENSHOT: a wiki page with the "Suggest an edit" and "bosny: mark as checked" links in the top bar circled -->
 
 **bosny: mark as checked.** Press it once you have read a page and you are happy with it. It
-opens a form with the page filled in and a box for an optional note. Press **Submit new
-issue**. A few minutes later the page shows "Checked by bosny" with the date, the "hasn't
+opens a form with the page filled in and a box for an optional note. Press **Create**. A few minutes later the page shows "Checked by bosny" with the date, the "hasn't
 checked it yet" note goes away, and the home page counts one more checked page. Only your
 account can do this. The stamp is public too. The button only shows on pages that haven't
 been checked yet.
