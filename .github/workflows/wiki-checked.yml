@@ -1,0 +1,114 @@
+name: Stamp a wiki page as checked
+on:
+  issues:
+    types: [opened]
+permissions:
+  contents: write
+  issues: write
+  actions: write
+concurrency:
+  group: wiki-checked
+  cancel-in-progress: false
+env:
+  # Accounts allowed to stamp pages (comma-separated, exact match).
+  CHECKERS: bosny
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  ISSUE: ${{ github.event.issue.number }}
+jobs:
+  stamp:
+    if: contains(github.event.issue.labels.*.name, 'wiki-checked')
+    runs-on: ubuntu-latest
+    steps:
+      # Issue text is untrusted: it only ever reaches scripts through env vars.
+      - name: Only allowed accounts may stamp
+        id: who
+        env:
+          AUTHOR: ${{ github.event.issue.user.login }}
+        run: |
+          allowed=false
+          IFS=',' read -ra names <<< "$CHECKERS"
+          for n in "${names[@]}"; do
+            if [ "$n" = "$AUTHOR" ]; then allowed=true; fi
+          done
+          echo "allowed=$allowed" >> "$GITHUB_OUTPUT"
+          if [ "$allowed" = false ]; then
+            gh issue comment "$ISSUE" --body "Only bosny can mark wiki pages as checked. To suggest a change, use *Suggest an edit* on the page."
+            gh issue close "$ISSUE" --reason "not planned"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.who.outputs.allowed == 'true'
+
+      - uses: actions/setup-node@v4
+        if: steps.who.outputs.allowed == 'true'
+        with:
+          node-version: 20
+
+      - name: Read and validate the page
+        id: page
+        if: steps.who.outputs.allowed == 'true'
+        env:
+          BODY: ${{ github.event.issue.body }}
+        run: |
+          node - <<'JS'
+          const fs = require("node:fs");
+          const lines = (process.env.BODY || "").replace(/\r/g, "").split("\n");
+          const i = lines.findIndex((l) => l.trim() === "### Page");
+          const page = i < 0 ? "" : (lines.slice(i + 1).find((l) => l.trim() !== "") || "").trim();
+          const ok = /^[a-z0-9-]+(\/[a-z0-9-]+)?\.md$/.test(page) && fs.existsSync(`docs/processes/${page}`);
+          let title = page;
+          if (ok) {
+            const m = fs.readFileSync(`docs/processes/${page}`, "utf8").match(/^title:[ \t]*(.+?)[ \t]*$/m);
+            if (m) title = m[1].replace(/^(["'])(.*)\1$/, "$2");
+          }
+          const out = [`valid=${ok}`];
+          if (ok) out.push(`page=${page}`, `title=${title.replace(/[\r\n]/g, " ")}`);
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, out.join("\n") + "\n");
+          JS
+
+      - name: Say the page was not found
+        if: steps.who.outputs.allowed == 'true' && steps.page.outputs.valid != 'true'
+        run: |
+          gh issue comment "$ISSUE" --body "I could not find that page, so nothing was stamped. Please use the *bosny: mark as checked* link on the page itself. Luke will look at this one."
+
+      - name: Stamp the page
+        id: stamp
+        if: steps.page.outputs.valid == 'true'
+        env:
+          PAGE: ${{ steps.page.outputs.page }}
+          CREATED_AT: ${{ github.event.issue.created_at }}
+        run: |
+          result=$(node packages/web/scripts/mark-checked.mjs "docs/processes/$PAGE" "${CREATED_AT:0:10}")
+          echo "result=$result" >> "$GITHUB_OUTPUT"
+
+      - name: Commit to main
+        if: steps.stamp.outputs.result == 'changed'
+        env:
+          PAGE: ${{ steps.page.outputs.page }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add "docs/processes/$PAGE"
+          git commit -m "docs(processes): bosny checked $PAGE (#$ISSUE)"
+          git pull --rebase origin main
+          git push origin HEAD:main
+
+      - name: Redeploy the site
+        if: steps.stamp.outputs.result == 'changed'
+        run: gh workflow run deploy.yml --ref main
+
+      - name: Thank bosny and close the issue
+        if: steps.stamp.outputs.result != ''
+        env:
+          PAGE: ${{ steps.page.outputs.page }}
+          TITLE: ${{ steps.page.outputs.title }}
+        run: |
+          url="https://lukeandersontrocme.github.io/plotlab/processes/${PAGE%.md}.html"
+          gh issue comment "$ISSUE" --body "Thanks! $TITLE is marked as checked. The site updates in a few minutes: $url"
+          gh issue close "$ISSUE"
+
+      - name: Report a failure
+        if: failure() && steps.who.outputs.allowed == 'true' && steps.page.outputs.valid == 'true'
+        run: |
+          gh issue comment "$ISSUE" --body "Something went wrong; Luke will look at it. Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

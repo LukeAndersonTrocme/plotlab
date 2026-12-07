@@ -1,0 +1,26 @@
+name: Suggest a wiki edit
+description: Tell Luke what should change on a processes wiki page. Issues here are public.
+title: "Suggestion: "
+labels: ["wiki-suggestion"]
+assignees: ["LukeAndersonTrocme"]
+body:
+  - type: input
+    id: page
+    attributes:
+      label: Page
+      description: Filled in for you when you use the link on the page.
+    validations:
+      required: true
+  - type: textarea
+    id: change
+    attributes:
+      label: What should change?
+      description: Paste the new wording, a link, or describe the problem.
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Where is this from? (optional)
+    validations:
+      required: false

@@ -1,0 +1,19 @@
+name: Mark a wiki page as checked
+description: Only bosny's account can do this. Press the green button and the page gets a "Checked by bosny" stamp.
+title: "Checked: "
+labels: ["wiki-checked"]
+body:
+  - type: input
+    id: page
+    attributes:
+      label: Page
+      description: Filled in for you when you use the link on the page. Leave it as it is.
+    validations:
+      required: true
+  - type: textarea
+    id: note
+    attributes:
+      label: Note (optional)
+      description: Anything you want Luke to know.
+    validations:
+      required: false

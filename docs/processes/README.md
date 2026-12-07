@@ -109,3 +109,27 @@ The result is in `packages/web/dist/processes/`. To write somewhere else, add
 `-- --out /some/folder`. Open `index.html` in a browser. The build prints a list of warnings:
 bad frontmatter, links to missing pages, unknown `related` slugs. Fix what it lists. The
 site is rebuilt and published on every push to `main`.
+
+## How the buttons work
+
+Each page has a "Suggest an edit" link and, while it is a draft, a "bosny: mark as checked"
+link. Both open a GitHub issue form (`.github/ISSUE_TEMPLATE/wiki-suggestion.yml` and
+`wiki-checked.yml`) with the page filled in.
+
+- **Labels.** The forms only work from `main`, and a form silently drops a label that does not
+  exist. Before the first test, run `gh label create wiki-suggestion` and
+  `gh label create wiki-checked`.
+- **Suggestions** arrive as public issues, assigned to Luke. Luke (or Claude) folds them in by hand.
+- **Stamps** are done by a robot (`.github/workflows/wiki-checked.yml`). When a `wiki-checked`
+  issue is opened by an account in `CHECKERS` (set at the top of the workflow, currently `bosny`),
+  it runs `mark-checked.mjs` on the page, commits to `main` as `github-actions[bot]`, starts the
+  deploy (`gh workflow run deploy.yml --ref main`, because a robot push does not start it), then
+  comments with the page link and closes the issue. Anyone else gets a polite refusal and the issue
+  is closed as not planned. If the page name is not valid, it comments and leaves the issue open. If
+  anything fails after that, it comments with a link to the run and leaves the issue open.
+- **If `main` gets branch protection**, the robot can no longer push; change the commit step to open
+  a PR instead.
+- **Testing after the merge.** (1) Create the labels. (2) Submit one suggestion and check it arrives
+  labelled and assigned. (3) Submit a "mark as checked" from your own account and check it is
+  refused. (4) bosny stamps one page: check the commit, the redeploy, the stamp on the page and the
+  count on the home page.
