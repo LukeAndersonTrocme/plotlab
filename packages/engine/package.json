@@ -7,6 +7,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "d3-delaunay": "6.0.6",
     "fflate": "0.8.2",
     "utif2": "4.1.0"
   }

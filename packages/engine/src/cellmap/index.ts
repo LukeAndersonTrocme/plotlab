@@ -5,3 +5,4 @@ export * from "./grids.ts";
 export * from "./order.ts";
 export * from "./kernels.ts";
 export * from "./diffuse.ts";
+export * from "./voronoi.ts";
