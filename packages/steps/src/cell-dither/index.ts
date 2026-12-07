@@ -1,4 +1,4 @@
-import { cellDitherMono, defineStep, luminance, ownerRaster, seedParam, type CellDitherOptions, type CellFamily, type Layers, type OffsetKernelName, type ParamValues } from "@plotlab/engine";
+import { cellDitherMono, defineStep, luminance, type RawImage, ownerRaster, seedParam, type CellDitherOptions, type CellFamily, type Layers, type OffsetKernelName, type ParamValues } from "@plotlab/engine";
 import { help } from "../help.generated.ts";
 
 const FAMILIES = ["square", "hex", "triangle", "voronoi"];
@@ -73,12 +73,13 @@ export const cellDither = defineStep({
     angle: {
       type: "number",
       label: "Scan direction",
-      help: "The direction the dither sweeps across the picture. 0 works along rows from the left. It changes the grain slightly, not the tones.",
+      help: "The direction the dither sweeps across the picture. 0 works along rows from the left. It changes the grain slightly, not the tones. Squares always scan along rows, so this applies to the other shapes.",
       min: 0,
       max: 180,
       step: 1,
       default: 0,
       unit: "deg",
+      visibleWhen: { param: "family", equals: ["hex", "triangle", "voronoi"] },
     },
     serpentine: { type: "boolean", label: "Serpentine scan", help: "Sweep alternate rows in opposite directions, which breaks up diagonal worm patterns.", default: true },
     invert: { type: "boolean", label: "Invert", help: "Put ink on the light areas instead of the dark ones.", default: false },
@@ -86,9 +87,7 @@ export const cellDither = defineStep({
   help: help["cell-dither"] ?? "",
   run(img, p): Layers {
     const { width: w, height: h } = img;
-    const lum = luminance(img);
-    const inkDensity = new Float64Array(w * h);
-    for (let i = 0; i < inkDensity.length; i++) inkDensity[i] = p.invert ? lum[i]! : 1 - lum[i]!;
+    const inkDensity = cellDitherInk(img, p.invert);
     const grid = { width: w, height: h, frame: img.frame };
     const { map, assignment } = cellDitherMono(inkDensity, grid, cellDitherOptions(p));
     const owner = ownerRaster(map, grid);
@@ -98,6 +97,14 @@ export const cellDither = defineStep({
     return { kind: "layers", width: w, height: h, frame: img.frame, layers: [{ id: "cell-dither", name: "Cell dither", values: { kind: "tone", data } }] };
   },
 });
+
+/** Ink density per pixel (0..1): 1 - luminance, or the luminance itself when inverted. Shared with the command line. */
+export function cellDitherInk(img: RawImage, invert: boolean): Float64Array {
+  const lum = luminance(img);
+  const ink = new Float64Array(img.width * img.height);
+  for (let i = 0; i < ink.length; i++) ink[i] = invert ? lum[i]! : 1 - lum[i]!;
+  return ink;
+}
 
 /** Step parameters as engine options (shared with the command line). */
 export function cellDitherOptions(p: ParamValues<typeof cellDither.params>): CellDitherOptions {

@@ -29,8 +29,9 @@ screens…)
   works from the cells' shared edges, like the other shapes.
 - **Error passed on (other shapes):** how much of each cell's rounding error goes to its
   neighbours. 100% is the most faithful to the tones; less gives more contrast.
-- **Scan direction:** the way the dither sweeps across the picture. It changes the grain,
-  not the tones.
+- **Scan direction (hexagons, triangles, irregular):** the way the dither sweeps across the
+  picture. It changes the grain, not the tones. Squares always scan along rows, left to
+  right, so they have no scan direction.
 - **Serpentine scan:** sweeps alternate rows in opposite directions, which breaks up the
   diagonal "worms" a one-way scan leaves.
 - **Invert:** put ink on the light areas instead (light ink on dark paper).

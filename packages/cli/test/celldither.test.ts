@@ -20,6 +20,13 @@ describe("cellDitherJson", () => {
     expect(j.frame).toEqual({ xMm: 0, yMm: 0, widthMm: 20, heightMm: 10 });
     expect(j.cells.every((c) => Math.abs(c.target - 0.5) < 1e-6)).toBe(true);
   });
+  it("describes the kernel constants and code version", () => {
+    const j = cellDitherJson(grey(20, 10, 0.5), { family: "hex", cellMm: 2, spread: 80 });
+    expect(j.kernelConstants).toEqual({ vertexContact: 0.25, forwardBias: 0.5, strength: 0.8 });
+    expect(typeof j.codeVersion).toBe("string");
+    expect(j.codeVersion.length).toBeGreaterThan(0);
+    expect(cellDitherJson(grey(20, 10, 0.5), { family: "square", cellMm: 2, spread: 80 }).kernelConstants.strength).toBe(1);
+  });
   it("--width-mm scales the frame", () => {
     const j = cellDitherJson(grey(20, 10, 0.5), { family: "hex", cellMm: 2 }, 100);
     expect(j.frame).toEqual({ xMm: 0, yMm: 0, widthMm: 100, heightMm: 50 });
