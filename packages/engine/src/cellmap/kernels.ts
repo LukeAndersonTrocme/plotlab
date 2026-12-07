@@ -28,3 +28,41 @@ export function offsetKernel(map: CellMap, name: OffsetKernelName): Kernel {
     },
   };
 }
+
+export interface GeometricOptions {
+  /** Length credited to a corner touch, as a multiple of √(smaller cell area). */
+  vertexContact: number;
+  /** 0 spreads evenly by contact length; larger favours cells along the scan direction. */
+  forwardBias: number;
+  /** Total share of the error passed on (1 = all of it). */
+  strength: number;
+}
+
+export const GEOMETRIC_DEFAULTS: GeometricOptions = { vertexContact: 0.25, forwardBias: 0.5, strength: 1 };
+
+/**
+ * A kernel for any cell shape: each unvisited neighbour gets a weight from the length it shares
+ * with the cell (corner touches count as `vertexContact`·√area), shrunk by distance and tilted
+ * towards the scan direction `angleDeg` (mirrored on reversed cells). Weights sum to `strength`.
+ */
+export function geometricKernel(map: CellMap, angleDeg: number, o: Partial<GeometricOptions> = {}): Kernel {
+  const { vertexContact, forwardBias, strength } = { ...GEOMETRIC_DEFAULTS, ...o };
+  const ax = Math.cos((angleDeg * Math.PI) / 180), ay = Math.sin((angleDeg * Math.PI) / 180);
+  return {
+    taps(i, reversed, visited) {
+      const sign = reversed ? -1 : 1, ci = map.centroids[i]!, out: Tap[] = [];
+      let total = 0;
+      for (const n of map.neighbours[i]!) {
+        if (visited[n.j]) continue;
+        const cj = map.centroids[n.j]!, dx = cj[0] - ci[0], dy = cj[1] - ci[1], r = Math.hypot(dx, dy);
+        const len = n.vertexOnly ? vertexContact * Math.sqrt(Math.min(map.areas[i]!, map.areas[n.j]!)) : n.sharedMm;
+        const raw = Math.max(0, (len / r) * (1 + (forwardBias * sign * (dx * ax + dy * ay)) / r));
+        out.push({ j: n.j, w: raw });
+        total += raw;
+      }
+      if (total <= 0) return [];
+      for (const t of out) t.w = (t.w / total) * strength;
+      return out;
+    },
+  };
+}
