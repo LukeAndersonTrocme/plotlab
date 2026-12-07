@@ -5,7 +5,7 @@ summary: How to fix a sentence, add a link, add a process or upload an image, st
 
 # Editing this wiki
 
-This page is for Nick. You don't need to know any code. Every page of the wiki is a plain
+This page is for bosny. You don't need to know any code. Every page of the wiki is a plain
 text file on a website called GitHub. You change the text, press a button, and a few minutes
 later the wiki shows your change.
 
@@ -162,12 +162,12 @@ draft: true
 | `related` | Other pages worth reading next, in square brackets, separated by commas. Use the page's file name without `.md`. |
 | `plotlab` | The plotlab step that does this process. Leave the line out if there isn't one. Ask Luke if unsure. |
 | `artists` | The artists to link, as ids from the [Artists](artists.md) page (the part in braces after the name). |
-| `draft` | When it says `draft: true`, the page shows a note: "Nick hasn't checked it yet." |
+| `draft` | When it says `draft: true`, the page shows a note: "bosny hasn't checked it yet." |
 
 ### Marking a page as checked
 
 When you have read a page and you are happy with it, delete the line `draft: true`. Delete
-the whole line. The note at the top then disappears. Leaving the line in means "Nick
+the whole line. The note at the top then disappears. Leaving the line in means "bosny
 hasn't checked this yet".
 
 ### Keep these rules

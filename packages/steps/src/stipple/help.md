@@ -7,7 +7,7 @@ until they sit evenly, so the picture reads as smooth shading instead of random 
 **Experimental:** this step is new. Its settings and output may still change between
 versions; old recipes will load with a warning instead of breaking.
 
-**Analog history:** *To be written with Nick* (stippling in engraving and scientific
+**Analog history:** *To be written with bosny* (stippling in engraving and scientific
 illustration, pointillism, dot-and-pen technical drawing…).
 
 **How it works:** the dots are first scattered at random, keeping more of them where the tone

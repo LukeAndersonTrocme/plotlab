@@ -30,7 +30,7 @@ print even after lenticular printing arrived. It also says the bars limit how ma
 you can use before the image gets too dark, and that barrier-grid cinemas had a small zone
 where the viewer could sit.
 
-Nick's heading for the video link is "Scanimation". Wikipedia gives that as a trade name for
+bosny's heading for the video link is "Scanimation". Wikipedia gives that as a trade name for
 barrier-grid books made by Rufus Butler Seder from 2007, with sliding striped acetate sheets
 set into book pages, showing six or more frames per page. The first was the book *Gallop!*.
 
@@ -51,25 +51,25 @@ Stereokino cinema, opened in 1941, used 50 kilometres of fine copper wire as a b
 Wikipedia says that lenticular printing grew out of these, though barrier grids stayed a
 cheap way to animate print.
 
-## Nick's notes
+## bosny's notes
 
-Nick: "Scanimation"
+bosny: "Scanimation"
 
-(Nick's heading, written before the YouTube link below.)
+(bosny's heading, written before the YouTube link below.)
 
-Question for Nick: why this one?
+Question for bosny: why this one?
 
 (This line is about the Icy and Sot wire-mesh video, the last item under Examples.)
 
 ## Examples
 
-- [Wikipedia, Parallax barrier](https://en.wikipedia.org/wiki/Parallax_barrier): an article Nick saved, written as plain text on the page; the barrier-grid idea applied to 3D.
-- [Wikipedia, Barrier-grid animation and stereography](https://en.wikipedia.org/wiki/Barrier-grid_animation_and_stereography): the article behind the history above. Next to it Nick's PDF shows an old striped silhouette card (a rider on a horse chasing a figure, with palm trees) that appears to be interlaced frames for a grid (no link).
-- [YouTube video](https://www.youtube.com/watch?v=JLfLSjbm4s8): under Nick's heading "Scanimation". No picture in Nick's PDF; we haven't checked the title.
+- [Wikipedia, Parallax barrier](https://en.wikipedia.org/wiki/Parallax_barrier): an article bosny saved, written as plain text on the page; the barrier-grid idea applied to 3D.
+- [Wikipedia, Barrier-grid animation and stereography](https://en.wikipedia.org/wiki/Barrier-grid_animation_and_stereography): the article behind the history above. Next to it bosny's PDF shows an old striped silhouette card (a rider on a horse chasing a figure, with palm trees) that appears to be interlaced frames for a grid (no link).
+- [YouTube video](https://www.youtube.com/watch?v=JLfLSjbm4s8): under bosny's heading "Scanimation". No picture in bosny's PDF; we haven't checked the title.
 - [dvsmethid, paper barrier grid](https://www.instagram.com/p/CqQ0YMWJ8KG/): a video of a hand sliding a black lattice card over a red striped print. The caption says it was made in an SFPC class on paper engineering taught by Kelli Anderson. Posted 26 Mar 2023.
 - [icyandsot, wire-mesh panel](https://www.instagram.com/p/CZ9I4Tntg7o/): a video of a layered wire-mesh panel in a gallery in Paris, with a ghostly running figure that appears to show in the mesh as the camera moves. The caption only gives the gallery and run dates; the running figure comes from viewers' comments ("Muybridge docet", "like watching someone running through a fence"), so treat it as a reading, not a fact. Posted 14 Feb 2022.
 
 ## Software, code and papers
 
 - [Wikipedia: Barrier-grid animation and stereography](https://en.wikipedia.org/wiki/Barrier-grid_animation_and_stereography): how it works, history and the Scanimation name.
-- [Wikipedia: Parallax barrier](https://en.wikipedia.org/wiki/Parallax_barrier): the 3D version of the same idea. Listed because Nick saved it; our 3D remarks rest on the barrier-grid article above.
+- [Wikipedia: Parallax barrier](https://en.wikipedia.org/wiki/Parallax_barrier): the 3D version of the same idea. Listed because bosny saved it; our 3D remarks rest on the barrier-grid article above.

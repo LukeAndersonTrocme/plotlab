@@ -25,7 +25,7 @@ water and the rippling light on the bottom of a pool.
 into it. Wikipedia describes one approach, **optimal transport**, which works out how to
 move the light from the lamp onto the target picture, then shapes the surface to match.
 
-Matt Brand's zintaglio.com lens page, which is the page Nick linked, shows this. He calls it
+Matt Brand's zintaglio.com lens page, which is the page bosny linked, shows this. He calls it
 "lumography". His lens (or mirror) concentrates and spreads rays to make bright and dark
 patches, and moving it gives the play of light under moving water. He says he gets the
 shape by treating lens design as an optimal mass transport problem, and that more than one
@@ -44,18 +44,18 @@ detail than that.
 The Exploratorium's *Aperture Lucida*, by Tristan Duke, is a different trick. Its page says
 thousands of precision holes in black panels each work like a camera lens (a pinhole) and
 direct light to a focal point, so a ball of light seems to hover. That is focusing, but
-the page does not call it a caustic. It sits here because Nick put it here.
+the page does not call it a caustic. It sits here because bosny put it here.
 
-## Nick's notes
+## bosny's notes
 
-- Nick, p73 label: "Grayson Wu".
-- Nick, p68: the Aperture Lucida link, with no note.
+- bosny, p73 label: "Grayson Wu".
+- bosny, p68: the Aperture Lucida link, with no note.
 
 ## Examples
 
 - [Exploratorium, Aperture Lucida](https://www.exploratorium.edu/exhibits/aperture-lucida): a black perforated panel in a gallery with a glowing ball of light that seems to float in front of it.
 - [zintaglio, lumographic lenses](https://www.zintaglio.com/lens.html): photos of clear lenses and mirrors beside the pictures they throw on a wall, from a face to a horse.
-- graysonnwu on Instagram, 3D printed caustic lens (no link in Nick's PDF; screenshot only): a hand holding a clear faceted panel that throws a cross or flower of light on a wall; posted 13 Jul 2025.
+- graysonnwu on Instagram, 3D printed caustic lens (no link in bosny's PDF; screenshot only): a hand holding a clear faceted panel that throws a cross or flower of light on a wall; posted 13 Jul 2025.
 
 ## Software, code and papers
 

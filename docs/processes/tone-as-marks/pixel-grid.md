@@ -22,7 +22,7 @@ picture inside it. Then each square is rounded to the nearest colour you are all
 black and white only, every square darker than middle grey becomes black and every lighter
 one becomes white.
 
-Nick calls this an "undithered" **bitmap**. The word matters: when each square is simply
+bosny calls this an "undithered" **bitmap**. The word matters: when each square is simply
 rounded, the small error made in each square (a light grey square that became white, say)
 is thrown away. Large areas of similar grey all round the same way, so they come out as
 one flat block, and soft gradients turn into hard steps. **Dithering** is the fix for that:
@@ -39,9 +39,9 @@ cross-stitch and other counted-thread embroidery, and fuse beads.
 
 **Pixelate** does the first half: it turns each layer into a grid of big square cells and
 gives each cell the average darkness (or, on a Levels layer, the most common level). Its
-cell size is set in millimetres or as a number of cells across. To get Nick's two-colour
+cell size is set in millimetres or as a number of cells across. To get bosny's two-colour
 version, follow it with **Threshold**; for a few greys, with **Levels**. We have not checked
-this chain on Nick's picture, so treat it as a suggestion.
+this chain on bosny's picture, so treat it as a suggestion.
 
 For plotting, the cells have to become pen lines. The *Pixel hatching* preset
 (`pixel-bands`) hatches each cell by tone. **Grid cells** draws each cell as a square
@@ -56,9 +56,9 @@ preset). Solid filled squares are not available yet.
 
 *Made with plotlab: Vector mosaic preset. The Mona Lisa is a public-domain painting.*
 
-## Nick's notes
+## bosny's notes
 
-Nick: "Undithered bitmap"
+bosny: "Undithered bitmap"
 
 The picture on this page of his PDF is the Mona Lisa as a coarse black-and-white square
 grid. It carries the watermark "FRIENDSHIP-BRACELETS.NET", so it seems to come from a

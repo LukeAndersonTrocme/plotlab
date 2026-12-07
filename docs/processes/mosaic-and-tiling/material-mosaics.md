@@ -10,7 +10,7 @@ draft: true
 # Object and material mosaics
 
 Here the pieces are physical things: stone, glass, ceramic, or found objects such as bottle
-caps. Each piece has one colour and the whole is read from a distance. The two examples Nick
+caps. Each piece has one colour and the whole is read from a distance. The two examples bosny
 kept are a huge macaw made of bottle caps and a still life of lemons made of marble.
 
 ## How it works
@@ -41,7 +41,7 @@ Byzantine churches from the 6th to the 15th centuries, with Ravenna a major cent
 
 ## Hyperuniform tilings
 
-Nick's label for the Quanta article below is "Relevent tiling research" (as he spelled it).
+bosny's label for the Quanta article below is "Relevent tiling research" (as he spelled it).
 It is a link, not a process, so it lives on this page.
 
 The article describes a pattern called **hyperuniformity**, first noticed in the cone cells
@@ -58,9 +58,9 @@ not discuss art, and we haven't found a source that applies hyperuniformity to m
 
 The article is a news report from 2016, so its science may have moved on.
 
-## Nick's notes
+## bosny's notes
 
-Nick: "Relevent tiling research" (on the hyperuniformity article).
+bosny: "Relevent tiling research" (on the hyperuniformity article).
 
 ## Examples
 

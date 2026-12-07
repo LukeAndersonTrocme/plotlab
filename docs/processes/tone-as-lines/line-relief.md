@@ -45,7 +45,7 @@ looks a bit like this, printed rather than projected.
 - [graffiti_lobster, mural](https://www.instagram.com/p/CVQspi8ANQO/): a mural on a black wall of stacked white wavy ridge lines, like a mountain profile; a comment calls it "Joy division". Posted 20 October 2021.
 - [daniolivier_arts, body projection, via projection_mapping_world](https://www.instagram.com/p/CjF4S2csDju/): a video of red stripes projected onto a woman's body, bending over her form. Posted 29 September 2022.
 
-Nick's PDF also shows two pieces with no link to a post:
+bosny's PDF also shows two pieces with no link to a post:
 
 - crystalvelvet: a nude torso drawn by vertical lines that are pushed sideways by the body's
   shape. Caption: "GLITCHTOBER DAYS 11 - 15: CURVY / SUDDEN / LOW / MASK / NIGHT", 17

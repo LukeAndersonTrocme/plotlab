@@ -59,18 +59,18 @@ models of birds in flight, and a 3D zoetrope at the Ghibli Museum in Tokyo (open
 mentions older rotating devices too, like the Chinese "trotting horse lamp", but says none are
 known to show true animation.
 
-## Nick's notes
+## bosny's notes
 
-Question for Nick: why this one? (the two artist links from page 86, Ulf Erik Hjalmar
-Nilsson's site and Philippe Blanchard's Instagram post. Nick's PDF puts them between the
+Question for bosny: why this one? (the two artist links from page 86, Ulf Erik Hjalmar
+Nilsson's site and Philippe Blanchard's Instagram post. bosny's PDF puts them between the
 praxinoscope and zoetrope pages with no note.)
 
 ## Examples
 
 - [AJ Milne, Holographic Zoetrope](https://andrewjohnmilne.com/project/apparatus-10-holographic-zoetrope/): photos of a machine with mirrors, built for an exhibition at RAW Gallery in Winnipeg. The page says it shows a walking figure from 60 viewing angles.
-- ashleyreenataylor on Instagram (no link in Nick's PDF, only a screenshot): a video at a science museum of a 3D zoetrope, small figures on a spinning turntable. Posted "September 3" (2026).
+- ashleyreenataylor on Instagram (no link in bosny's PDF, only a screenshot): a video at a science museum of a 3D zoetrope, small figures on a spinning turntable. Posted "September 3" (2026).
 - [neurax.yt, 3D-printed zoetrope](https://www.instagram.com/p/DTQRAV1DDL_/): a video of Akinori Goto's printed piece showing walking figures when lit from the side. Posted 8 Jan 2026.
-- [Ulf Erik Hjalmar Nilsson](https://www.hysterik.se/): a Berlin painter's site. The page we saw describes a painted installation with coloured light and animation, including "a spinning circle of colors" that "resembles a childish toy". We can't tell from the site why Nick saved it.
+- [Ulf Erik Hjalmar Nilsson](https://www.hysterik.se/): a Berlin painter's site. The page we saw describes a painted installation with coloured light and animation, including "a spinning circle of colors" that "resembles a childish toy". We can't tell from the site why bosny saved it.
 - [philippeblanchardart, Instagram post](https://www.instagram.com/p/CW6am8PjZEJ/): a video of a room or tent covered in bright green, red and blue zigzag and diamond patterns. No caption is visible. Posted 30 Nov 2021. We can't say how it relates to the zoetrope.
 
 ## Software, code and papers

@@ -27,7 +27,7 @@ around) the form". tri.shiba's step-by-step eye drawings use this, which the cap
 By machine there are two separate problems.
 
 - **The outline.** Find the edges between light and dark and trace them as lines. The Mona
-  Lisa colouring-book outline in Nick's PDF is this kind of picture.
+  Lisa colouring-book outline in bosny's PDF is this kind of picture.
 - **Lines across the forms.** Choose paths that wrap around the shapes and space them by
   tone. Mike Lyon's *Lily* drawing (2006) is made this way, by a drawing machine. On his
   site he says he designed the drawing in half a day, then "got my drawing machine going and
@@ -54,9 +54,9 @@ with darkness*, per band), but those lines stay straight; they can't yet wrap ar
 ## Examples
 
 - [Mike Lyon, Lily Drawing Complete](https://mlyon.com/2006/lily-drawing-complete/): a 54 by 23 inch pen-and-ink portrait of a girl in dense contour lines that follow the form, drawn by his drawing machine, with photos and a short video of it in progress.
-- [Mike Lyon, artist's site](https://mlyon.com/): his drawings, woodblock prints and paintings. Under this link Nick shows a woman's face in many-coloured contour hatching, red, blue and yellow lines.
+- [Mike Lyon, artist's site](https://mlyon.com/): his drawings, woodblock prints and paintings. Under this link bosny shows a woman's face in many-coloured contour hatching, red, blue and yellow lines.
 
-Nick's PDF also shows, with no link:
+bosny's PDF also shows, with no link:
 
 - The Mona Lisa as a black outline drawing, colouring-book style.
 - tri.shiba: pen drawings of eyes, step by step, built with cross-contour hatching. Caption

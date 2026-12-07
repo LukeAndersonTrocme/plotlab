@@ -6,11 +6,14 @@ draft: true
 
 # Processes
 
-This is Nick's collection of image-making processes, reorganised into one page per process.
-Each page says how the process works in plain words, who uses it, and how close plotlab gets.
+Started by [bosny](https://www.bosnyart.com) ([Instagram](https://www.instagram.com/bosny.jpg/)).
+The wiki is built from his research collection and his own notes on how these processes work.
+Claude drafted the explanations from the sources on each page, and Luke edited them.
+
+The collection is reorganised into one page per process. Each page says how the process works in plain words, who uses it, and how close plotlab gets.
 
 The pages marked as drafts were written by Claude from the sources listed on each page.
-Nick hasn't checked them yet, so a claim may be wrong. Where we weren't sure, the page says so.
+bosny hasn't checked them yet, so a claim may be wrong. Where we weren't sure, the page says so.
 
 ## How to read it
 

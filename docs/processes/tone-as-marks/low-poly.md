@@ -24,7 +24,7 @@ where the picture has detail. Pixlane's generator, for example, has an edge-awar
 its notes say "Edge-aware mode places more points near strong image edges", so a face keeps
 its outline while flat background gets a few
 big triangles. Putting more points in the dark areas instead makes the mesh itself carry
-the tone, as in the portrait in Nick's PDF. The same weighted scatter is the starting point
+the tone, as in the portrait in bosny's PDF. The same weighted scatter is the starting point
 of [Stippling](stippling.md).
 
 **Joining them.** There are many ways to join a set of points into triangles. The usual
@@ -50,9 +50,9 @@ plotlab has no step for this yet. The **Stipple** step already places weighted p
 works with Voronoi cells inside, so a triangle or cell outline step could grow from it; for
 now that is only an idea.
 
-## Nick's notes
+## bosny's notes
 
-This page of Nick's PDF has the two links below and no notes. It also shows, with no link,
+This page of bosny's PDF has the two links below and no notes. It also shows, with no link,
 a man's portrait built from a fine mesh of red and pink triangles, denser in the darks.
 
 ## Examples

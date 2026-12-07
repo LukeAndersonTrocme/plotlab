@@ -75,15 +75,15 @@ print plates, but is not plottable yet. For pen dots, use **Stipple** instead.
 
 *Made with plotlab: Atkinson print preset. The Mona Lisa is a public-domain painting.*
 
-## Nick's notes
+## bosny's notes
 
-Nick: "Software: DitherBoy"
+bosny: "Software: DitherBoy"
 
-Nick: "Dithered Bitmap"
+bosny: "Dithered Bitmap"
 
 The second note heads a page with two pictures and no link: the Mona Lisa dithered to black
 and white dots, and a close-up of a dithered pattern showing the single pixels. On the
-[photomosaic](../mosaic-and-tiling/photomosaic.md) page Nick also asks for control of
+[photomosaic](../mosaic-and-tiling/photomosaic.md) page bosny also asks for control of
 dithering inside photomosaic software.
 
 ## Examples
@@ -92,7 +92,7 @@ dithering inside photomosaic software.
 
 ## Software, code and papers
 
-- [DitherBoy (Studio AAA)](https://studioaaa.com/product/dither-boy/): commercial dithering software Nick lists; its page lists error-diffusion, ordered, pattern and halftone effects.
+- [DitherBoy (Studio AAA)](https://studioaaa.com/product/dither-boy/): commercial dithering software bosny lists; its page lists error-diffusion, ordered, pattern and halftone effects.
 - [Wikipedia: Dither](https://en.wikipedia.org/wiki/Dither): definition, history (Roberts, 1961), the main algorithms and their look, and the link to halftoning.
 - [Wikipedia: Ordered dithering](https://en.wikipedia.org/wiki/Ordered_dithering): the threshold tile and the Bayer matrix's cross-hatch.
 - [Wikipedia: Error diffusion](https://en.wikipedia.org/wiki/Error_diffusion): how the error is passed on, and Ranger's 1931 facsimile patent.

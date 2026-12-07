@@ -8,7 +8,7 @@ cells. On a **Levels** layer each cell takes its most common band, so the square
 one size per band. Cells cut by the picture's edge are clipped to it, and left out when
 less than a quarter of the cell is left.
 
-**Analog history:** *To be written with Nick* (mosaic tesserae, cross-stitch and
+**Analog history:** *To be written with bosny* (mosaic tesserae, cross-stitch and
 needlepoint charts, early bitmap displays and their visible pixels…).
 
 **What the settings do physically:**

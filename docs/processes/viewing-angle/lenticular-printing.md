@@ -44,9 +44,9 @@ between them, which show depth, motion and colour shifts when you look at a patt
 behind them, and which can show "integral" images that move as you tilt in any direction.
 Their page is a sales page, so treat the claims as the maker's own.
 
-Nick lists this next to two older ideas. [Tabula scalata](tabula-scalata.md) does the same
+bosny lists this next to two older ideas. [Tabula scalata](tabula-scalata.md) does the same
 trick with ridges and paint, and [barrier-grid animation](barrier-grid-animation.md) does it
-with black bars instead of lenses. A post Nick saved shows a ridged potato chip painted with two pictures. Its maker calls it
+with black bars instead of lenses. A post bosny saved shows a ridged potato chip painted with two pictures. Its maker calls it
 a "lenticular effect", but painting one frame on each flank of the ridges is really the
 tabula scalata method, not a lens.
 
@@ -71,11 +71,11 @@ lenticular images surged in popularity in the 2000s.
 
 ## Examples
 
-- [Wikipedia, Lenticular printing](https://en.wikipedia.org/wiki/Lenticular_printing): the article Nick saved. Nick's page also shows a lenticular card of a deer, photographed from two angles: once a close-up of the head, once the whole animal (no link).
-- [DP Lenticular, Microlux](https://dplenticular.com/products/microlux/): a supplier's page for a honeycomb lens sheet. Nick's page also shows a woman's portrait seen through such a lens array, blurred into honeycomb cells (no link).
-- [YouTube video](https://www.youtube.com/watch?v=f0MP6mW7BW0): a video on lenticular effects. Nick's PDF shows no picture for it, and we haven't checked its title.
-- [Instagram post](https://www.instagram.com/p/DVZtsQLjn96/): a post Nick saved with no screenshot. We don't know the account (Instagram is not readable without a login).
-- [Reddit, r/blackmagicfuckery](https://www.reddit.com/r/blackmagicfuckery/comments/1ng80h5/naked_eye_3d_card_with_shadows_oc/): from its address, a post about a naked-eye 3D card "with shadows". Nick's PDF shows no picture for it.
+- [Wikipedia, Lenticular printing](https://en.wikipedia.org/wiki/Lenticular_printing): the article bosny saved. bosny's page also shows a lenticular card of a deer, photographed from two angles: once a close-up of the head, once the whole animal (no link).
+- [DP Lenticular, Microlux](https://dplenticular.com/products/microlux/): a supplier's page for a honeycomb lens sheet. bosny's page also shows a woman's portrait seen through such a lens array, blurred into honeycomb cells (no link).
+- [YouTube video](https://www.youtube.com/watch?v=f0MP6mW7BW0): a video on lenticular effects. bosny's PDF shows no picture for it, and we haven't checked its title.
+- [Instagram post](https://www.instagram.com/p/DVZtsQLjn96/): a post bosny saved with no screenshot. We don't know the account (Instagram is not readable without a login).
+- [Reddit, r/blackmagicfuckery](https://www.reddit.com/r/blackmagicfuckery/comments/1ng80h5/naked_eye_3d_card_with_shadows_oc/): from its address, a post about a naked-eye 3D card "with shadows". bosny's PDF shows no picture for it.
 - [Brock Davis, lenticular potato chips](https://www.instagram.com/p/C69UsM7ODjE/): a video of a ridged potato chip painted with two frames, a football and a basketball. Davis's caption says it occurred to him, "staring far too long at a potato chip", that the ridges could be used to create a "lenticular effect". With a different picture on each side of the ridges it works like a [tabula scalata](tabula-scalata.md). Posted 14 May 2024.
 
 ## Software, code and papers

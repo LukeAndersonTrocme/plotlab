@@ -37,7 +37,7 @@ as ordinary **dithering** with a special threshold pattern, so normal halftone s
 draw it once the pattern exists. Bending the grooves first makes the lines curve around a
 face. (See [digital engraving](digital-engraving.md) for the rest of that method.)
 
-A pen plotter can't cut deeper, so it needs another way to widen a line. In Nick's examples
+A pen plotter can't cut deeper, so it needs another way to widen a line. In bosny's examples
 the stu.dio.bunt machine uses a soft brush pen and, as its caption says, varies
 "z-height and line width". Presumably the lower the pen goes, the more of the brush tip
 touches the paper. The inventorartist video shows a machine painting strokes of different
@@ -63,21 +63,21 @@ wide pen and the tightest spacing the darkest band can look nearly solid.
 You can set the direction of those lines today: **Fill**'s *Angle* turns all the lines,
 *Turn with darkness* turns them a little more in each darker band, and *Per-band settings*
 give one band its own angle. What you can't do yet is make the lines bend around the shapes
-in the picture, as most of the examples here do. Nick's wish for adjustable line direction
+in the picture, as most of the examples here do. bosny's wish for adjustable line direction
 is on the [flow lines](flow-lines.md) page.
 
-## Nick's notes
+## bosny's notes
 
-Nick: "Marcos Marin"
+bosny: "Marcos Marin"
 
-Nick: "InventorArtist"
+bosny: "InventorArtist"
 
-Nick: "Halftone / solve sundsbo"
+bosny: "Halftone / solve sundsbo"
 
 This last label sits on the same page as the link to the green-and-cream linocut. The
-linocut is by solas_agus_scath, not Sølve Sundsbø. Perhaps Nick meant that the stripes look
+linocut is by solas_agus_scath, not Sølve Sundsbø. Perhaps bosny meant that the stripes look
 like the striped light in some of Sundsbø's photographs; that is a guess, and a question
-for Nick.
+for bosny.
 
 His PDF also shows, with no link, a black-and-white face by Marcos Marin, with an eye at the
 centre, made of swirling white lines that swell and thin.

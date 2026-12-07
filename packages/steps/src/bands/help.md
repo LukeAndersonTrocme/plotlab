@@ -5,7 +5,7 @@ topographic map. Shapes keep their holes (a light patch inside a dark one), so t
 can fill each band with its own pattern. Or choose **Contour lines** to draw only the borders
 between levels.
 
-**Analog history:** *To be written with Nick* (topographic contour maps, isolines in
+**Analog history:** *To be written with bosny* (topographic contour maps, isolines in
 weather charts, the old R prototype's banded hatching…).
 
 **What the settings do physically:**

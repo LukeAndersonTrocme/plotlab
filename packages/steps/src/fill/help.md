@@ -5,7 +5,7 @@ get denser patterns, so the picture comes back as hatching, like an engraving or
 topographic map with shaded zones. All bands share one grid across the page, so lines in
 neighbouring bands line up.
 
-**Analog history:** *To be written with Nick* (engraving and cross-hatching, halftone
+**Analog history:** *To be written with bosny* (engraving and cross-hatching, halftone
 screens, Ben Day dots, the old R prototype's banded hatches…).
 
 **What the settings do physically:**

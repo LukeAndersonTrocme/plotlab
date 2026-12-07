@@ -42,7 +42,7 @@ gave up cross-hatching and shaded with parallel lines of varying breadth and spa
 (Wikipedia, after Joseph Strutt, 1786). The *Sudarium* of 1649 takes that to the limit: one
 line for the whole picture.
 
-The idea was copied. Nick's PDF shows an oval Christ with a crown of thorns, also in one
+The idea was copied. bosny's PDF shows an oval Christ with a crown of thorns, also in one
 spiral line, with the printed words "ALL DONE WITH A SINGLE STROKE OF THE PEN" and
 "Copyrighted 1884, by the Publishers, Knowles & Maxim". Knowles & Maxim of Pittsfield,
 Massachusetts published penmanship books in the 1880s; which book this page comes from, and
@@ -50,7 +50,7 @@ who drew it, we haven't found.
 
 ## Examples
 
-Nick's PDF shows two pictures here with no link: Mellan's *Sudarium* with its inscription,
+bosny's PDF shows two pictures here with no link: Mellan's *Sudarium* with its inscription,
 and the 1884 "single stroke of the pen" Christ. For a large copy of Mellan's engraving:
 
 - [Public Domain Review, An Iconic Line](https://publicdomainreview.org/collection/mellan-sudarium-of-saint-veronica/): Mellan's *Sudarium of Saint Veronica* with a close-up of the spiral, and the story of the swelling line.

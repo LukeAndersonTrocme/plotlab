@@ -9,7 +9,7 @@ draft: true
 <!-- GENERATED:artist-backlinks -->
 
 Sorted by name. Instagram accounts are listed by their handle. The Instagram profile links
-were built from the handles in Nick's PDF and have not been opened to check them, so a link
+were built from the handles in bosny's PDF and have not been opened to check them, so a link
 may be wrong or out of date.
 
 ## AJ Milne {#aj-milne}
@@ -19,7 +19,7 @@ Artist (site: andrewjohnmilne.com) who builds "post-cinema machines" in his Appa
 
 ## Akinori Goto {#akinori-goto}
 
-Japanese media artist who 3D prints a ring that shows a walking person when lit from the side (the clip in Nick's PDF is shared by neurax.yt). See [Zoetrope](motion-devices/zoetrope.md).
+Japanese media artist who 3D prints a ring that shows a walking person when lit from the side (the clip in bosny's PDF is shared by neurax.yt). See [Zoetrope](motion-devices/zoetrope.md).
 [Instagram post](https://www.instagram.com/p/DTQRAV1DDL_/)
 
 ## algorigraph {#algorigraph}
@@ -35,7 +35,7 @@ Pen-plotter artist; the linked card is white line patches on black, drawn with a
 
 ## Brock Davis {#brockdavis}
 
-Instagram account (brockdavis). The post Nick saved is a video of a potato chip painted as a
+Instagram account (brockdavis). The post bosny saved is a video of a potato chip painted as a
 two-picture ridged image (Davis's caption calls it a "lenticular effect"; it works like a tabula scalata), with a bird made of sour cream and onion dip. See
 [Lenticular printing](viewing-angle/lenticular-printing.md) and
 [Tabula scalata](viewing-angle/tabula-scalata.md).
@@ -45,7 +45,7 @@ two-picture ridged image (Davis's caption calls it a "lenticular effect"; it wor
 
 American painter and photographer (1940–2021) known for large portraits built cell by cell
 on a grid. Wikipedia says that, working from a gridded photograph, he filled each square with
-small painted marks. Nick marks a Wired article about the "Chuck Close filter" with "(Very
+small painted marks. bosny marks a Wired article about the "Chuck Close filter" with "(Very
 litigious)"; see [Painted cells and dabs](mosaic-and-tiling/cell-portraits.md) for what the
 article says.
 [Chuck Close on Wikipedia](https://en.wikipedia.org/wiki/Chuck_Close) ·
@@ -59,7 +59,7 @@ width and for the *Sudarium of Saint Veronica* (1649), a face drawn with one spi
 
 ## crystalvelvet {#crystalvelvet}
 
-Posts glitch art (tagged #glitchart and #processing); Nick's PDF shows a torso drawn in vertical lines pushed aside
+Posts glitch art (tagged #glitchart and #processing); bosny's PDF shows a torso drawn in vertical lines pushed aside
 by the body's shape.
 [crystalvelvet on Instagram](https://www.instagram.com/crystalvelvet/)
 
@@ -87,7 +87,7 @@ black. Reposts credit the account to David Szakaly; not checked against a primar
 
 ## dvsmethid {#dvsmethid}
 
-Instagram account; the post Nick saved shows a paper barrier-grid animation, made in a paper
+Instagram account; the post bosny saved shows a paper barrier-grid animation, made in a paper
 engineering class at SFPC. See [Barrier-grid animation](viewing-angle/barrier-grid-animation.md).
 [dvsmethid on Instagram](https://www.instagram.com/dvsmethid/)
 
@@ -99,7 +99,7 @@ face.
 
 ## eisenbergerchristian {#eisenbergerchristian}
 
-Instagram account; the post Nick saved is a video of pine cones laid in rows on a forest
+Instagram account; the post bosny saved is a video of pine cones laid in rows on a forest
 floor with a dark ant shape in them, tagged land art. Nothing more is known to us.
 [eisenbergerchristian on Instagram](https://www.instagram.com/eisenbergerchristian/)
 
@@ -118,7 +118,7 @@ in.white.rooms_, which credits the image to glitch_lab_app.
 
 ## glass_void {#glass-void}
 
-Instagram account; the glitch video in Nick's PDF shows a face in displaced horizontal light lines.
+Instagram account; the glitch video in bosny's PDF shows a face in displaced horizontal light lines.
 [glass_void on Instagram](https://www.instagram.com/glass_void/)
 
 ## graffiti_lobster {#graffiti-lobster}
@@ -129,24 +129,24 @@ credits hooddontsleep.
 
 ## Grayson Wu {#grayson-wu}
 
-Posts on Instagram as graysonnwu; the clip in Nick's PDF is a 3D-printed caustic lens. See [Light through objects](light-shadow-reflection/caustics.md).
+Posts on Instagram as graysonnwu; the clip in bosny's PDF is a 3D-printed caustic lens. See [Light through objects](light-shadow-reflection/caustics.md).
 
 ## hardm.ix {#hardmix}
 
-Instagram account; the video in Nick's PDF is an animated halftone made with Photoshop, and
+Instagram account; the video in bosny's PDF is an animated halftone made with Photoshop, and
 the caption says the name comes from a Photoshop blend mode.
 [hardm.ix on Instagram](https://www.instagram.com/hardm.ix/)
 
 ## Icy and Sot {#icy-and-sot}
 
-Instagram account icyandsot; the post Nick saved is a gallery video of a layered wire-mesh
+Instagram account icyandsot; the post bosny saved is a gallery video of a layered wire-mesh
 panel, shown at a Paris gallery in early 2022 according to the caption. We haven't identified
 the artists further.
 [icyandsot on Instagram](https://www.instagram.com/icyandsot/)
 
 ## inventorartist {#inventorartist}
 
-Instagram account; the post Nick links shows a brush machine painting a portrait in red
+Instagram account; the post bosny links shows a brush machine painting a portrait in red
 strokes of different widths.
 [inventorartist on Instagram](https://www.instagram.com/inventorartist/)
 
@@ -169,7 +169,7 @@ oranges (Düsseldorf, 2024).
 ## lego_kczd {#lego-kczd}
 
 Credited in a martysbricks caption for the design of a framed LEGO portrait that changes with
-viewing angle. Not checked against a primary source. The post Nick saved is by martysbricks.
+viewing angle. Not checked against a primary source. The post bosny saved is by martysbricks.
 [lego_kczd on Instagram](https://www.instagram.com/lego_kczd/)
 
 ## loackme {#loackme}
@@ -179,13 +179,13 @@ Instagram account; the linked post is a generative grid of striped patches, tagg
 
 ## maculanigra {#maculanigra}
 
-Screen-printing account (posts in French). Nick links its test print of an "additive" red,
+Screen-printing account (posts in French). bosny links its test print of an "additive" red,
 green and blue screen print on black paper, a process it credits to Lorenz Boegli.
 [maculanigra on Instagram](https://www.instagram.com/maculanigra/)
 
 ## Marcos Marin {#marcos-marin}
 
-Named by Nick next to a black-and-white face made of swirling white lines that swell and
+Named by bosny next to a black-and-white face made of swirling white lines that swell and
 thin. The PDF gives no link, and we haven't identified the artist further.
 
 ## Matthew Brand (Matt Brand on zintaglio.com) {#matthew-brand}
@@ -223,7 +223,7 @@ macaw in Guatire, Venezuela. We have not checked this against another source.
 
 ## Philippe Blanchard {#philippe-blanchard}
 
-Posts on Instagram as philippeblanchardart; the clip in Nick's PDF shows a patterned room or tent. See [Zoetrope](motion-devices/zoetrope.md).
+Posts on Instagram as philippeblanchardart; the clip in bosny's PDF shows a patterned room or tent. See [Zoetrope](motion-devices/zoetrope.md).
 [Instagram post](https://www.instagram.com/p/CW6am8PjZEJ/)
 
 ## Rachelle Kearns {#rachelle-kearns}
@@ -246,13 +246,13 @@ strokes over long lines. We haven't checked the exact account name.
 
 Russian chemist and photographer (1863–1944) who photographed the Russian Empire in colour
 from around 1909 to 1915, with three black-and-white exposures through red, green and blue
-filters. His glass negatives are at the Library of Congress. In Nick's PDF via a post from
+filters. His glass negatives are at the Library of Congress. In bosny's PDF via a post from
 alternativeprocesses on Instagram.
 [Library of Congress exhibit](https://www.loc.gov/exhibits/empire/)
 
 ## Sipho Mabona {#sipho-mabona}
 
-Artist whose work is reposted by 1milliondiamonds; the post in Nick's PDF is a relief with raised gold circles. See [Moiré](light-shadow-reflection/moire.md).
+Artist whose work is reposted by 1milliondiamonds; the post in bosny's PDF is a relief with raised gold circles. See [Moiré](light-shadow-reflection/moire.md).
 [siphomabona.com](https://www.siphomabona.com/)
 
 ## solas_agus_scath {#solas-agus-scath}
@@ -293,14 +293,14 @@ hatching.
 
 ## Tristan Duke {#tristan-duke}
 
-Artist and researcher who works with light. We take the author of the 2012 talk on hand-drawn abrasion holography and the Exploratorium's artist to be the same person (same name and subject; no source says so). His 2012 talk on hand-drawn abrasion holography is on Nick's list, and the Exploratorium credits him with *Aperture Lucida* (he was an artist-in-residence there, 2017 to 2019). See
+Artist and researcher who works with light. We take the author of the 2012 talk on hand-drawn abrasion holography and the Exploratorium's artist to be the same person (same name and subject; no source says so). His 2012 talk on hand-drawn abrasion holography is on bosny's list, and the Exploratorium credits him with *Aperture Lucida* (he was an artist-in-residence there, 2017 to 2019). See
 [Scratch holography](light-shadow-reflection/scratch-holography.md) and
 [Light through objects](light-shadow-reflection/caustics.md).
 [tristanduke.com](https://www.tristanduke.com/)
 
 ## Ulf Erik Hjalmar Nilsson {#ulf-nilsson}
 
-Painter, installation and performance artist based in Berlin, per his own site. Nick's PDF lists him with no note. See [Zoetrope](motion-devices/zoetrope.md).
+Painter, installation and performance artist based in Berlin, per his own site. bosny's PDF lists him with no note. See [Zoetrope](motion-devices/zoetrope.md).
 [Website](https://www.hysterik.se/)
 
 ## ulisseslocks {#ulisseslocks}
@@ -316,6 +316,6 @@ on artistic halftoning and screening.
 
 ## yosoyletali {#yosoyletali}
 
-Instagram account; the screenshot Nick kept shows a painting made of rounded dots in warm
+Instagram account; the screenshot bosny kept shows a painting made of rounded dots in warm
 browns and pinks. Nothing more is known to us.
 [yosoyletali on Instagram](https://www.instagram.com/yosoyletali/?hl=en)

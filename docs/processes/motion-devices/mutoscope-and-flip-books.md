@@ -59,7 +59,7 @@ commercial show in April 1894.
 - [AJ Milne, Holographic Kinesigraph](https://andrewjohnmilne.com/project/apparatus-11-holographic-kenisigraph/): photos of a gear-driven prototype with an outer ring of 80 images, built for RAW Gallery in Winnipeg.
 - [apui_pui, flip-book wheel](https://www.instagram.com/p/CimDTXKBa6z/): a video of a wheel of painted cards flipping past a slot at the Japan Foundation in Sydney. The caption says the cartoon "became alive and so cute but sad." Posted 17 Sep 2022.
 
-Nick's PDF also shows two old engravings with no links. One, signed Poyet, shows a cabinet with
+bosny's PDF also shows two old engravings with no links. One, signed Poyet, shows a cabinet with
 an eyepiece on top and a long film loop on rollers inside. It appears to be Edison's
 Kinetoscope. The other shows a hand-cranked viewer with a ring of cards and a viewing hood, which
 appears to be a mutoscope-type viewer. These identifications are ours, from the pictures only.

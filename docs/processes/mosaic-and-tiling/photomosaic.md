@@ -49,22 +49,22 @@ interest was partly sparked by Chuck Close (see [Painted cells and dabs](cell-po
 Robert Silvers wrote an algorithm for making them in 1995 and, per Wikipedia, "Photomosaic" is
 a registered trademark (registered 2003) of his company.
 
-## Nick's notes
+## bosny's notes
 
-Nick: "Software: AndreaMosaic"
+bosny: "Software: AndreaMosaic"
 
-Nick: "This software is relatively black-box, would love better control and the ability to control dithering"
+bosny: "This software is relatively black-box, would love better control and the ability to control dithering"
 
 This is an early feature request for plotlab. Reading it, the wish seems to be to steer how
 tiles are chosen and how colour error is spread, as in [Dithering](../tone-as-marks/dithering.md). That reading
-is ours, not Nick's.
+is ours, not bosny's.
 
 The page also shows a blue jay on a branch with red berries, rebuilt from small coloured
 tiles. The picture has no link.
 
 ## Examples
 
-- [AndreaMosaic download page](https://www.andreaplanet.com/andreamosaic/download/): where to get the free photomosaic program Nick used.
+- [AndreaMosaic download page](https://www.andreaplanet.com/andreamosaic/download/): where to get the free photomosaic program bosny used.
 
 ## Software, code and papers
 

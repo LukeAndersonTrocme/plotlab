@@ -39,7 +39,7 @@ engravers are not able to make this kind of hologram, because they burn the mate
 not leave a smooth, mirror-like groove. It also says too many grooves blur the effect, and
 the lamp should be a small bright point far from the plate.
 
-Two other papers on Nick's list work out the optics and the computer drawing of scratch
+Two other papers on bosny's list work out the optics and the computer drawing of scratch
 holograms. We found the titles, authors and links (below) but have not read them in full,
 so this page does not rely on them for any claim.
 
@@ -55,17 +55,17 @@ versions with CNC engravers and milling machines described in publications from 
 paper was published in *Applied Optics* in 2011 (arXiv:1101.0301, DOI 10.1364/AO.50.005042).
 We have not checked any earlier history.
 
-## Nick's notes
+## bosny's notes
 
-- Nick, after the HoloCraft link: "(I have this)"
+- bosny, after the HoloCraft link: "(I have this)"
 
-Nick's PDF also shows, on a later page, two clear blocks from zintaglio.com's lens page.
+bosny's PDF also shows, on a later page, two clear blocks from zintaglio.com's lens page.
 That page is about picture-forming lenses, so it sits with [caustics](caustics.md).
 
 ## Examples
 
-- [Deftware, HoloCraft](https://deftware.org/products/holocraft): the product page for the specular-hologram software, with videos of holograms made with it and of Matthew Brand's Light Grooves at the Museum of Mathematics. Nick wrote "(I have this)" under it.
-- [zintaglio, specular holography (knots)](https://www.zintaglio.com/knots.html): a grid of videos of Matt Brand's metal plates, each a knot shape seen from changing angles. Not in Nick's PDF; added as the clearest example of the process.
+- [Deftware, HoloCraft](https://deftware.org/products/holocraft): the product page for the specular-hologram software, with videos of holograms made with it and of Matthew Brand's Light Grooves at the Museum of Mathematics. bosny wrote "(I have this)" under it.
+- [zintaglio, specular holography (knots)](https://www.zintaglio.com/knots.html): a grid of videos of Matt Brand's metal plates, each a knot shape seen from changing angles. Not in bosny's PDF; added as the clearest example of the process.
 
 ## Software, code and papers
 

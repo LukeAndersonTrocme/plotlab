@@ -57,13 +57,13 @@ settled fact.
 
 ## Examples
 
-- [Wikipedia, Tabula scalata](https://en.wikipedia.org/wiki/Tabula_scalata): the article Nick saved.
-- eisenbergerchristian on Instagram, pine-cone carpet (no link in Nick's PDF, only a screenshot): a video of pine cones laid in rows on a forest floor, with a dark ant shape showing in them.
+- [Wikipedia, Tabula scalata](https://en.wikipedia.org/wiki/Tabula_scalata): the article bosny saved.
+- eisenbergerchristian on Instagram, pine-cone carpet (no link in bosny's PDF, only a screenshot): a video of pine cones laid in rows on a forest floor, with a dark ant shape showing in them.
 - [martysbricks, LEGO portrait](https://www.instagram.com/p/C6Qi527A18u/): a video of a framed LEGO picture built on ridged studs, tagged Anakin and Vader, that changes with viewing angle. The caption credits the design to lego_kczd. Posted 27 Apr 2024.
 
 The ridged potato chip painted with two pictures in [Brock Davis's post](lenticular-printing.md) works the same way, although he calls it a lenticular effect.
 
-Nick's PDF also shows an antique framed turning picture on triangular slats with a skeleton,
+bosny's PDF also shows an antique framed turning picture on triangular slats with a skeleton,
 and a set of antique ones with religious scenes (the Virgin, a Crucifixion, a Sacred Heart,
 saints, a dove). They have no links.
 

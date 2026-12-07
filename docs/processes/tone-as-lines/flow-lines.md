@@ -16,7 +16,7 @@ single line that meanders across the whole sheet, tighter in the shadows.
 
 ## How it works
 
-There are at least three ways to get there in Nick's examples.
+There are at least three ways to get there in bosny's examples.
 
 **Bent parallel lines.** Start with straight, evenly spaced lines across the picture and
 push them sideways or thicken them where the picture is dark. The François Morvillier
@@ -62,15 +62,15 @@ can't yet curve to follow the picture or a flow, which is what this page is abou
 contour lines from **Bands** do follow the picture, but they have no direction setting
 because they simply trace the grey borders.
 
-## Nick's notes
+## bosny's notes
 
-Nick: "Would be great to be able to adjust line direction, for this and other processes"
+bosny: "Would be great to be able to adjust line direction, for this and other processes"
 
-Nick: "(these are density + halftone)"
+bosny: "(these are density + halftone)"
 
-Nick: "Algorigraph"
+bosny: "Algorigraph"
 
-Nick: "Algorigraoph"
+bosny: "Algorigraoph"
 
 His PDF also shows, with no link, an algorigraph video of a face drawn by a single closed
 elastic loop. The caption calls it a setup for a live performance: "a single elastic loop

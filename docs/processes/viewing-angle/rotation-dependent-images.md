@@ -9,20 +9,20 @@ draft: true
 
 # Rotation-dependent images (Hufstedler)
 
-Here the picture changes when you turn the object, not when you move your head. Nick's page
+Here the picture changes when you turn the object, not when you move your head. bosny's page
 shows one image at turns of 0, 90, 180 and 270 degrees. Depending on the design, a given
 layer holds two, three or four different pictures, such as the Mona Lisa, the Girl with a
 Pearl Earring, a skull and a stormtrooper. This page is hedged: it is our reading of one
-page of Nick's PDF and of the maker's blog.
+page of bosny's PDF and of the maker's blog.
 
 ## How it works
 
-Our reading of Nick's page: it shows a grid of pictures, each one the same design seen at
+Our reading of bosny's page: it shows a grid of pictures, each one the same design seen at
 four turns, with captions like "0 and 90", "0 and 180", "0, 90, 180" and "All of them".
 That seems to mean which turns carry a picture in each design. We did not see the original
 posts, so this is an interpretation.
 
-Esteban Hufstedler's blog, which Nick links, has posts that make this kind of thing. In one
+Esteban Hufstedler's blog, which bosny links, has posts that make this kind of thing. In one
 (14 Nov 2020), he uses two polarizing films. Aligned films let light through; films turned
 90 degrees apart block it. The brightness follows a formula called Malus's law. By choosing
 the film direction at each point of the two sheets, he can arrange that the brightness seen
@@ -41,22 +41,22 @@ mentioned in a reply, tries lithophanes (thin 3D prints that show a picture when
 behind).
 
 One difference: Hufstedler's posts show turns of 180 degrees (polarizers) and 90-degree steps
-(the two-film post), while Nick's grid is in 90-degree steps for every design.
-We have not matched Nick's grid to a specific post, so it may be from these or from other
+(the two-film post), while bosny's grid is in 90-degree steps for every design.
+We have not matched bosny's grid to a specific post, so it may be from these or from other
 posts on the same blog. The tie to the rest of this family is loose: here the viewer
 rotates a layer, where in the other pages the viewer moves.
 
-## Nick's notes
+## bosny's notes
 
-Nick wrote only the link text "Esteban A. L. Hufstedler, Ph.D." and the four captions
+bosny wrote only the link text "Esteban A. L. Hufstedler, Ph.D." and the four captions
 "0 and 90", "0 and 180", "0, 90, 180" and "All of them" (quoted from his page).
 
 ## Examples
 
-- [Esteban A. L. Hufstedler, all posts by date](https://estebanhufstedler.com/all-posts-by-date/): the index of the blog "Extra Polynymous". Nick's page also shows the grid of rotated images described above (no link).
+- [Esteban A. L. Hufstedler, all posts by date](https://estebanhufstedler.com/all-posts-by-date/): the index of the blog "Extra Polynymous". bosny's page also shows the grid of rotated images described above (no link).
 
 ## Software, code and papers
 
 - [Hufstedler: Polarization Images](https://estebanhufstedler.com/2020/11/14/polarization-images/): two polarizer sheets that show two or four pictures when one is turned; the method uses optimization.
 - [Hufstedler: Four Images from Two Transparencies](https://estebanhufstedler.com/2020/11/18/four-images-from-two-transparencies/): two black-and-white films that show four pictures when the top one is turned, made with error diffusion.
-- [Hufstedler: All posts by date](https://estebanhufstedler.com/all-posts-by-date/): the page Nick linked.
+- [Hufstedler: All posts by date](https://estebanhufstedler.com/all-posts-by-date/): the page bosny linked.

@@ -15,7 +15,7 @@ the shadow itself draws the numbers, or a changing picture, as the sun crosses t
 
 ## How it works
 
-The best source we found is Matt Brand's Gnomon page, which is the page Nick linked for this
+The best source we found is Matt Brand's Gnomon page, which is the page bosny linked for this
 process. It is not a time-telling sundial. It is a swing-powered shade structure that
 casts animated shadows, including 3D ones, such as a skull that turns to look at you. He
 defines a gnomon as a structure that casts a meaningful shadow, like the blade of a
@@ -30,13 +30,13 @@ so any shadow is slightly blurred, and he uses that blur to mix light and shadow
 tones, "much like mixing black and white paint". He says it is related to moiré but more
 general, because it does not need either layer to be a regular pattern. See [moiré](moire.md).
 
-The YouTube short Nick linked is, from the screenshot in his PDF, a grey 3D-printed gnomon
+The YouTube short bosny linked is, from the screenshot in his PDF, a grey 3D-printed gnomon
 whose shadow shows the time as dot digits. We could not view the video, so we do not know how
 it was designed or who made it. Whether it uses the same method as Brand's is unknown.
 
-## Nick's notes
+## bosny's notes
 
-- Nick, p79 label: "Digital Sundial".
+- bosny, p79 label: "Digital Sundial".
 
 ## Examples
 

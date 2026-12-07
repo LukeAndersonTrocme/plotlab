@@ -32,16 +32,16 @@ inference, not a statement from Rozin's page.
 Like a [halftone](../tone-as-marks/index.md), it builds a picture from a coarse grid of
 elements that each carry one tone, but here the tone is set by tilt, not by dot size.
 
-## Nick's notes
+## bosny's notes
 
-- Nick, p66 label: "Daniel Rozin" (plain text, with a screenshot of the wooden mirror and no link).
+- bosny, p66 label: "Daniel Rozin" (plain text, with a screenshot of the wooden mirror and no link).
 
 ## Examples
 
-- [Daniel Rozin, Mechanical Mirrors and Wooden Mirror](https://www.smoothware.com/danny/woodenmirror.html): the artist's page for the 1999 piece, with photos and a movie. Added by us; Nick's PDF has the name and a picture only.
+- [Daniel Rozin, Mechanical Mirrors and Wooden Mirror](https://www.smoothware.com/danny/woodenmirror.html): the artist's page for the 1999 piece, with photos and a movie. Added by us; bosny's PDF has the name and a picture only.
 - [Daniel Rozin, Interactive Art](https://www.smoothware.com/): the artist's home page, listing the mirrors (Wooden, Trash, Shiny Balls, Circles, Peg).
 
-Nick's PDF shows a man standing before the wooden mirror, his image shown in the tiles.
+bosny's PDF shows a man standing before the wooden mirror, his image shown in the tiles.
 
 ## Software, code and papers
 

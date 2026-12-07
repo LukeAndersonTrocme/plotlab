@@ -54,17 +54,17 @@ is so the layers sit side by side instead of making bands. If you
 overlay two layers of lines at nearly the same angle in plotlab, you will see moiré. Used
 deliberately, that is a way to get the effect in this page.
 
-## Nick's notes
+## bosny's notes
 
-- Nick, p80 label: "Moiré holography" (under the zintaglio genii link).
-- Question for Nick: why this one? (the dense black-and-white line field on p69, where the line direction changes by region. It has no caption or link, and we read it as moiré only by guess. Was it something else, such as line-width tone?)
+- bosny, p80 label: "Moiré holography" (under the zintaglio genii link).
+- Question for bosny: why this one? (the dense black-and-white line field on p69, where the line direction changes by region. It has no caption or link, and we read it as moiré only by guess. Was it something else, such as line-width tone?)
 
 ## Examples
 
 - [1milliondiamonds (repost), Sipho Mabona piece](https://www.instagram.com/p/CCZ71jXpDia/): a canvas with raised gold circles inside one another, tagged "Great siphomabona piece, minimalart", 8 Jul 2020. Whether it is moiré is our reading, not the caption's; we only say the rings may interfere visually as you move.
-- [zintaglio, Bottle Genii (moiré holography)](https://www.zintaglio.com/genii.html): Matt Brand's tower of perforated-steel panels showing 3D portraits by moiré, with build notes. Nick labelled it "Moiré holography".
+- [zintaglio, Bottle Genii (moiré holography)](https://www.zintaglio.com/genii.html): Matt Brand's tower of perforated-steel panels showing 3D portraits by moiré, with build notes. bosny labelled it "Moiré holography".
 
-Nick's PDF also shows a yellow and blue 3D render of a device with a striped face image in
+bosny's PDF also shows a yellow and blue 3D render of a device with a striped face image in
 the middle; it has no link, and we guess it comes from the same zintaglio page.
 
 ## Software, code and papers

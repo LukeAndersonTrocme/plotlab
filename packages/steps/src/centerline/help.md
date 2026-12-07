@@ -4,7 +4,7 @@
 make strokes. A thick letter becomes a single line down its middle, the way you'd write it
 with a pen instead of filling it in.
 
-**Analog history:** *To be written with Nick* (single-line fonts for engraving, Hershey fonts,
+**Analog history:** *To be written with bosny* (single-line fonts for engraving, Hershey fonts,
 technical-pen lettering…).
 
 **What the sliders do physically:**

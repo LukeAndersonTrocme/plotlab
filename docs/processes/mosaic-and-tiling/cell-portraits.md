@@ -12,7 +12,7 @@ draft: true
 Take a photograph, lay a grid over it, and fill every square with one small mark: a ring, a
 blob, a loop of paint. Up close you see a field of separate dabs. Step back and they merge into a
 face. It is like a pixelated image, except that every pixel is made by hand and no two match.
-Nick's examples are Chuck Close's grid portraits, a peony printed as soft round dabs, and a
+bosny's examples are Chuck Close's grid portraits, a peony printed as soft round dabs, and a
 painting of rounded pebble-like dots.
 
 ## How it works
@@ -36,8 +36,8 @@ Both are our readings of the screenshots.
 
 ## Chuck Close and the "Chuck Close filter"
 
-Nick's page 92 has a Chuck Close self-portrait print made of grid cells, each a small coloured
-loop, and a link to a Wired article, which Nick marks "(Very litigious)". What the article
+bosny's page 92 has a Chuck Close self-portrait print made of grid cells, each a small coloured
+loop, and a link to a Wired article, which bosny marks "(Very litigious)". What the article
 reports, in 2012:
 
 - Digital artist Scott Blake, of Omaha, Nebraska, made a website he called the "Chuck Close
@@ -69,17 +69,17 @@ No single step does this. The nearest are:
 
 What plotlab can't do yet is replace each cell with an irregular ring or dab. It also doesn't
 colour cells, so it makes tone, not a colour mosaic like Close's. Its help pages leave the
-analog history of both steps "to be written with Nick".
+analog history of both steps "to be written with bosny".
 
-## Nick's notes
+## bosny's notes
 
-Nick: "(Very litigious)" (on the Wired article about the Chuck Close filter).
+bosny: "(Very litigious)" (on the Wired article about the Chuck Close filter).
 
 ## Examples
 
 - [rachelle_kearns on Instagram, pink peony print](https://www.instagram.com/p/C8pQx9apSAR/): a print of a peony painted as soft round dabs of colour on a staged table; a shop announcement (posted 25 June 2024).
 - [Wired, "How the Artist Who Built the 'Chuck Close Filter' Got Slammed by Chuck Close"](https://www.wired.com/2012/07/artist-who-builds-chuck-close-filter-gets-slammed-by-chuck-close/): the 2012 article about Scott Blake's filter and Close's objection.
-- [yosoyletali on Instagram, profile](https://www.instagram.com/yosoyletali/?hl=en): the profile Nick links; the screenshot under it is a video of a painting made of rounded dots in warm browns and pinks (posted 12 December 2025).
+- [yosoyletali on Instagram, profile](https://www.instagram.com/yosoyletali/?hl=en): the profile bosny links; the screenshot under it is a video of a painting made of rounded dots in warm browns and pinks (posted 12 December 2025).
 
 ## Software, code and papers
 

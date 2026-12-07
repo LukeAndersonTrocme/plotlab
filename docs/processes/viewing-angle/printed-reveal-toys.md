@@ -8,7 +8,7 @@ draft: true
 
 # 3D-printed reveal toys
 
-Nick saved two small 3D-printed objects where something hidden shows when you look at it the
+bosny saved two small 3D-printed objects where something hidden shows when you look at it the
 right way. One is a white grid with green pegs of different heights, held in a hand. The
 other is a green card printed in a way that lets text appear when it is held against a light.
 The sources do not name the technique, so this page is cautious.
@@ -33,9 +33,9 @@ work in general, but the post states only that the text shows in the grid, so th
 inference. The caption says the printing software was made by two other accounts and gives a
 link to the shop page (Print-in-Place_Fun on Cults3D) for details.
 
-## Nick's notes
+## bosny's notes
 
-On the page where the first video link is written, Nick's heading above it reads "Moiré
+On the page where the first video link is written, bosny's heading above it reads "Moiré
 holography". It's unclear whether it applies to this link (the link's date seems to match the
 picture on the following page), so we quote it without tying it to either.
 
@@ -43,7 +43,7 @@ picture on the following page), so we quote it without tying it to either.
 
 - [stressfulslimes, 3D-printed peg grid](https://www.instagram.com/p/B84LHnPHz94/): a repost video of a hand holding a white 3D-printed grid with green pegs of graded height. Caption credits emfurre on TikTok via ifyouhigh. No technique is named. Posted 22 Feb 2020.
 - [Cults3D, Print-in-Place_Fun](https://cults3d.com/en/users/Print-in-Place_Fun/3d-models): the model shop whose link the next post gives for more details. We couldn't open it.
-- 3d_printall on Instagram (a screenshot in Nick's PDF, no post link): a video of a green 3D-printed card held against a light, with text visible in the grid. The caption says it is "a funny way to print your business card in any dimensions, both with text and images", names the printer as a Bambu Lab X1C and points to the Cults3D link above. Posted 23 Nov 2023.
+- 3d_printall on Instagram (a screenshot in bosny's PDF, no post link): a video of a green 3D-printed card held against a light, with text visible in the grid. The caption says it is "a funny way to print your business card in any dimensions, both with text and images", names the printer as a Bambu Lab X1C and points to the Cults3D link above. Posted 23 Nov 2023.
 
 ## Software, code and papers
 

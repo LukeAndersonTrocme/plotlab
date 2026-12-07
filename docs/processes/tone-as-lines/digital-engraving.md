@@ -44,7 +44,7 @@ until a flat grey prints as a flat grey.
 
 The paper also does colour, one engraving per colour channel (red, green, blue). Giving
 the green channel lines in the other direction from red and blue produces a colour
-cross-hatch. Nick's PDF
+cross-hatch. bosny's PDF
 shows the paper's colour example, a boy's portrait in coloured engraving lines.
 
 ## History
@@ -66,9 +66,9 @@ On line direction today: **Fill**'s *Angle*, *Turn with darkness*, *Cycle direct
 *Per-band settings* set the direction per grey band. There's no way yet to draw border
 curves on the picture and bend the lines between them, which is the heart of this method.
 
-## Nick's notes
+## bosny's notes
 
-Nick: "Articles:"
+bosny: "Articles:"
 
 The PDF shows, with no link, two pages from the paper: one with Fig. 6 (a sculpture head
 engraved in wavy parallel lines) and Fig. 7 (cross-hatching and mezzotint, the "bigger" and
@@ -76,7 +76,7 @@ engraved in wavy parallel lines) and Fig. 7 (cross-hatching and mezzotint, the "
 
 ## Examples
 
-- [Victor Ostromoukhov, publications and abstracts](https://perso.liris.cnrs.fr/victor.ostromoukhov/publications/publications_abstracts.html): his publication list, the link Nick gives; *Digital Facial Engraving* and the related papers on artistic halftoning are there, with PDFs.
+- [Victor Ostromoukhov, publications and abstracts](https://perso.liris.cnrs.fr/victor.ostromoukhov/publications/publications_abstracts.html): his publication list, the link bosny gives; *Digital Facial Engraving* and the related papers on artistic halftoning are there, with PDFs.
 
 ## Software, code and papers
 

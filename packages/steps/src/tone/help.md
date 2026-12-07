@@ -3,7 +3,7 @@
 **What it does:** turns the picture into one layer that says how much ink each spot gets:
 black = full ink, white = bare paper. Steps after it (Levels, Pixelate…) work on this layer.
 
-**Analog history:** *To be written with Nick* (a grey scale on a process camera, density
+**Analog history:** *To be written with bosny* (a grey scale on a process camera, density
 readings on film…).
 
 **What the sliders do physically:**

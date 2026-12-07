@@ -54,26 +54,26 @@ pen tap, or as a small circle for dots bigger than the pen. Two presets start fr
 *Stipple portrait* (`stipple`) and *One-line stipple (TSP)* (`tsp-line`), which joins the
 dots into one line with **Stroke order**'s single-stroke mode. The step is experimental.
 
-It makes still pictures only. Nick's "animated fixed stippling" (below), where the dots stay
+It makes still pictures only. bosny's "animated fixed stippling" (below), where the dots stay
 put while the picture moves, is not something plotlab does.
 
 ![Mona Lisa with the Stipple portrait preset in plotlab](../img/stippling-stipple.png)
 
 *Made with plotlab: Stipple portrait preset, with Darkest spacing 0.9 mm, Contrast 2 and a 0.5 mm pen so the dots show at this size. The Mona Lisa is a public-domain painting.*
 
-## Nick's notes
+## bosny's notes
 
-Nick: "Software: StippleGen"
+bosny: "Software: StippleGen"
 
-Nick: "Animated fixed stippling"
+bosny: "Animated fixed stippling"
 
-Nick: "Code:"
+bosny: "Code:"
 
 His PDF also shows, with no link, the Mona Lisa's face as a field of black dots, denser in
 the shadows. Next to the imager link there is a Mona Lisa drawn as a dense maze of one
 wandering line, darker where the line is tighter. That looks like the TSP-art method from the
 imager page, but the page itself uses other pictures, so the Mona Lisa version may be
-Nick's own run of the code or come from somewhere else.
+bosny's own run of the code or come from somewhere else.
 
 ## Examples
 

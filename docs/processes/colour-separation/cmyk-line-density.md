@@ -46,7 +46,7 @@ tucked in at 0°, 15° from cyan. Either way yellow gets the tightest spot. We b
 palest ink is put there because its pattern is the hardest to see, but we haven't found a
 source that says so.
 
-**Other ways to lay the lines.** The lines don't have to be straight hatching. Nick's example
+**Other ways to lay the lines.** The lines don't have to be straight hatching. bosny's example
 from spongenuity draws a portrait with an AxiDraw using flow-field lines, long curves that
 follow a pattern across the picture (see [contour and flow lines](../tone-as-lines/flow-lines.md));
 the caption counts 51,520 lines and over 14 hours of drawing, and tags it #cmyk. Victor
@@ -66,7 +66,7 @@ The *Black generation* slider on Separate CMYK decides how much of the shared da
 the black pen instead of the three colours. At 0 the darks are built from cyan, magenta and
 yellow lines crossing; at 1 every grey is black alone.
 
-Nick's unlinked test (below) looks like this chain with **Pixelate** added before the
+bosny's unlinked test (below) looks like this chain with **Pixelate** added before the
 hatching, so each square cell gets one density per ink. The flow-field version is out of
 reach today: Fill draws straight hatching or dots, not curves that follow a flow.
 
@@ -74,9 +74,9 @@ reach today: Fill draws straight hatching or dots, not curves that follow a flow
 
 *Made with plotlab: CMYK print preset. The Mona Lisa is a public-domain painting.*
 
-## Nick's notes
+## bosny's notes
 
-Nick: "CMYK Line Density"
+bosny: "CMYK Line Density"
 
 His PDF shows, with no link, a young man's portrait (the same photo as on the line density
 grid page) cut into square cells, each filled with hatching in cyan, magenta, yellow and
@@ -84,7 +84,7 @@ black at different angles.
 
 ## Examples
 
-- [spongenuity on Instagram](https://www.instagram.com/spongenuity/): the profile Nick links; his screenshot shows "Flow Field Portrait No.7", an AxiDraw plotting a woman's profile in coloured flow-field lines. The caption: "Made with Axidraw, Staedtler Triplus Roller & Processing. 51,520 individual lines. 14hrs 9mins of drawing." Posted 6 February 2020.
+- [spongenuity on Instagram](https://www.instagram.com/spongenuity/): the profile bosny links; his screenshot shows "Flow Field Portrait No.7", an AxiDraw plotting a woman's profile in coloured flow-field lines. The caption: "Made with Axidraw, Staedtler Triplus Roller & Processing. 51,520 individual lines. 14hrs 9mins of drawing." Posted 6 February 2020.
 
 ## Software, code and papers
 

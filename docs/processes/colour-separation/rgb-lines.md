@@ -32,7 +32,7 @@ red gets a lot of red ink and none of the others. A spot that should be black ge
 the paper does it.
 
 **Making the ink act like light.** Printing light colours on black needs special pigments.
-The printer in Nick's first example names the trick. Swiss screen printer Lorenz Boegli prints
+The printer in bosny's first example names the trick. Swiss screen printer Lorenz Boegli prints
 with iridescent pigments based on the mineral mica. The Swiss National Library explains that
 the colour comes from light bending in these transparent pigments, which look almost
 colourless on white paper; in the ink they reflect only red, green or blue light, and the
@@ -43,7 +43,7 @@ and white. maculanigra's caption says a white can be added to bring out the ligh
 inverted equivalent of black" in a CMYK print. Creative Review adds that the process is
 patented with Merck and that Boegli calls himself "the black paper printer".
 
-**Lines instead of dots.** Boegli's prints use fine dots. The other two pictures in Nick's
+**Lines instead of dots.** Boegli's prints use fine dots. The other two pictures in bosny's
 PDF use lines. In the Mona Lisa test, the picture seems to be cut into blocks, and each block
 holds a run of thin vertical red, green and blue stripes; where the picture is dark the
 stripes drop out and the black shows. It looks a lot like a screen seen under a magnifier.
@@ -65,9 +65,9 @@ picture into blocks like the Mona Lisa test, and the *Ink density* step has an *
 setting for light ink on dark paper, but it makes a single layer, not three. So an RGB
 print on black paper can't be set up in plotlab today.
 
-## Nick's notes
+## bosny's notes
 
-Nick: "Pixelated line rgb"
+bosny: "Pixelated line rgb"
 
 His PDF also shows, with no link, the colour Mona Lisa, then the same picture as vertical
 red, green and blue lines on black, pixelated in blocks (probably made from it). A third

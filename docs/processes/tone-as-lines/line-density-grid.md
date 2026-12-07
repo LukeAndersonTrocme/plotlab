@@ -49,15 +49,15 @@ point the lines along a flow. On line direction today: in **Fill** you can set t
 make it *Turn with darkness*, give one band its own angle, or cycle directions band by band.
 All cells of the same grey get the same direction.
 
-## Nick's notes
+## bosny's notes
 
-Nick: "Line density grid"
+bosny: "Line density grid"
 
-Nick: "same direction"
+bosny: "same direction"
 
 His PDF also shows, with no link, a young man's portrait as a grid of square cells, each
 filled with hatching of a different density and angle. The same photo is used again later
-in the PDF, so it may be Nick's own test.
+in the PDF, so it may be bosny's own test.
 
 ## Examples
 

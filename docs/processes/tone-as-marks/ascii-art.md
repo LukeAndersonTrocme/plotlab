@@ -42,10 +42,10 @@ bulletin boards in the late 1970s and 1980s, and in email, where images could no
 The name comes from ASCII, the standard set of 95 printable characters, though people use
 "ASCII art" loosely for any picture made of text.
 
-## Nick's notes
+## bosny's notes
 
-There is no text on this page of Nick's PDF. It shows a portrait typed in a fixed-width
-font, with dense `#`, `W` and `@` in the darks. It is probably the Mona Lisa, Nick's test
+There is no text on this page of bosny's PDF. It shows a portrait typed in a fixed-width
+font, with dense `#`, `W` and `@` in the darks. It is probably the Mona Lisa, bosny's test
 image, but it is hard to be sure at that size. There is no link.
 
 ## Software, code and papers

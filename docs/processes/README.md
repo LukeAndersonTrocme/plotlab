@@ -17,7 +17,7 @@ docs/processes/
   index.md           the home page
   artists.md         one section per artist
   sources.md         every source, collected from the pages
-  editing.md         how to edit, for Nick
+  editing.md         how to edit, for bosny
   img/               pictures used by the pages
   <family>/          one folder per family of processes
     index.md         the family page: a short intro plus an automatic list
@@ -50,7 +50,7 @@ draft: true
 | `related` | Other processes worth reading next. A list of slugs, in square brackets. |
 | `plotlab` | The id of the plotlab step that does this process. Leave it out if there is none. |
 | `artists` | Artist ids (the `{#id}` on `artists.md`). The page is then listed under that artist. |
-| `draft` | `true` until Nick has read the explanation. A note shows at the top while it is `true`. |
+| `draft` | `true` until bosny has read the explanation. A note shows at the top while it is `true`. |
 
 A slug is the file name without `.md`. `tone-as-marks/stippling.md` has the slug
 `stippling`. Slugs must be unique across the whole wiki, so two pages can never share a

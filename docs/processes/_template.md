@@ -5,7 +5,7 @@ summary: One short sentence for the lists.
 related: []                # slugs of other pages, e.g. [dithering, reaction-diffusion]
 plotlab:                   # id of the plotlab step that does this, or delete the line
 artists: []                # ids from artists.md, e.g. [dvdp]
-draft: true                # delete this line once Nick has read the page
+draft: true                # delete this line once bosny has read the page
 ---
 
 <!-- Copy this file, rename it (lowercase, dashes, ends in .md), fill it in, delete the
@@ -27,7 +27,7 @@ draft: true                # delete this line once Nick has read the page
      `plotlab:` is set above. It may also appear without it, to describe a partial fit or
      to say plainly that plotlab can't do it. -->
 
-## Nick's notes
+## bosny's notes
 
 <!-- His notes from the PDF, quoted, and anything he adds. Delete this section if there
      are none yet. -->

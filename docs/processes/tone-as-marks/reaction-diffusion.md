@@ -62,9 +62,9 @@ line. The step is experimental and slow (it runs when you press **Run**).
 
 *Made with plotlab: Turing pattern preset, with Feature size 2 mm and a 0.4 mm pen so more of the face shows. The Mona Lisa is a public-domain painting.*
 
-## Nick's notes
+## bosny's notes
 
-Nick: "Softwares: TexTuring / Orion Lawlor Code"
+bosny: "Softwares: TexTuring / Orion Lawlor Code"
 
 His PDF also shows, with no link, the Mona Lisa as a black-and-white Turing pattern: spots
 in the lights and maze-like stripes in the mid-tones.
@@ -77,7 +77,7 @@ in the lights and maze-like stripes in the mid-tones.
 ## Software, code and papers
 
 - [Ivan Murit, TexTuring](https://ivan-murit.fr/project.php?w=texturing): free reaction–diffusion dithering program; explains its settings and growing time. Source on [GitHub](https://github.com/ivangrozny/TexTuring).
-- [Orion Lawlor, CS 480 lecture (2009)](https://www.cs.uaf.edu/2009/spring/cs480/lecture/01_22_intro.html): the page Nick links, with the photograph toned by reaction–diffusion.
+- [Orion Lawlor, CS 480 lecture (2009)](https://www.cs.uaf.edu/2009/spring/cs480/lecture/01_22_intro.html): the page bosny links, with the photograph toned by reaction–diffusion.
 - [Orion Lawlor, Reaction-Diffusion Textures (2003)](https://www.cs.uaf.edu/~olawlor/projects/2003/rd/): the equations, the parameter map, and growth varied by a photograph. Cites Turk (1991) and Turing (1952).
 - [Wikipedia: Turing pattern](https://en.wikipedia.org/wiki/Turing_pattern): how two reacting, spreading substances make spots and stripes from a nearly even start.
 - [John E. Pearson, Complex Patterns in a Simple System (Science, 1993)](https://www.science.org/doi/10.1126/science.261.5118.189): the Gray–Scott patterns plotlab uses.

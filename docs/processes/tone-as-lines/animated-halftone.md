@@ -12,7 +12,7 @@ draft: true
 A still picture, usually a face, is turned into a **halftone**: a pattern of shapes that
 are bigger or thicker where the picture is dark. Then the pattern moves. The shapes grow,
 turn or flow from frame to frame, while the face they add up to stays where it is. In
-Nick's examples the shapes are fractal crosses, bracket-like cells, or the veins of a leaf.
+bosny's examples the shapes are fractal crosses, bracket-like cells, or the veins of a leaf.
 
 ## How it works
 
@@ -28,7 +28,7 @@ To animate it, you change the screen from frame to frame and redo the comparison
 picture stays the same, so the overall light and dark stay put, but the marks that make
 them change shape.
 
-hardm.ix explains this version in the caption of the video in Nick's PDF: the screen was
+hardm.ix explains this version in the caption of the video in bosny's PDF: the screen was
 made "using photoshop stack mode to average a bunch of moving frames together", and the
 account is named after a favourite Photoshop blend mode. That is presumably **Hard Mix**. Adobe's
 help says Hard Mix adds the two layers' values and turns each pixel fully on or fully off
@@ -45,15 +45,15 @@ width (see [spiral engraving](spiral-engraving.md)).
 None of these posts give full code or settings, so the details above are a reading of the
 captions, not a tested recipe.
 
-## Nick's notes
+## bosny's notes
 
-Nick: "Tayviss animated halftone"
+bosny: "Tayviss animated halftone"
 
-Question for Nick: why this one?
+Question for bosny: why this one?
 
 That question is about digitalartform, the leaf-vein face on the same page as hardm.ix.
 digitalartform's own site has a post, "Skeleton Leaf Portraits" (15 July 2020), described as
-"Another creative halftone using my 2009 technique". The face in Nick's PDF looks like one
+"Another creative halftone using my 2009 technique". The face in bosny's PDF looks like one
 of those, but we haven't matched the exact picture. digitalartform also teaches halftones
 with the Hard Mix blend mode, and hardm.ix is named after a blend mode, which may be why the
 two sit together; whether they are the same person isn't stated anywhere we read.
@@ -61,8 +61,8 @@ two sit together; whether they are the same person isn't stated anywhere we read
 ## Examples
 
 - [tayviss, Jesus Christ halftoned with fractal crosses](https://www.instagram.com/p/CXh7-pNsXAz/): a video of a navy-blue face of Christ made of fractal cross-shaped cells; the caption cites Mellan's single-spiral engraving. Posted 15 December 2021.
-- [hardm.ix on Instagram](https://www.instagram.com/hardm.ix/): the account behind the black-and-white skull video in Nick's PDF, a halftone of bracket-shaped cells that change over time (that post is not linked in the PDF; it was posted 9 September 2023).
-- [digitalartform (Joseph Francis)](https://digitalartform.com/): his site. Under the link Nick shows a woman's face drawn in the vein network of a skeleton leaf, white on black.
+- [hardm.ix on Instagram](https://www.instagram.com/hardm.ix/): the account behind the black-and-white skull video in bosny's PDF, a halftone of bracket-shaped cells that change over time (that post is not linked in the PDF; it was posted 9 September 2023).
+- [digitalartform (Joseph Francis)](https://digitalartform.com/): his site. Under the link bosny shows a woman's face drawn in the vein network of a skeleton leaf, white on black.
 
 ## Software, code and papers
 

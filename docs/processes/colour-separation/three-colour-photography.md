@@ -39,7 +39,7 @@ which don't stretch like film. Prokudin-Gorsky's camera took all three on one na
 plate, in quick sequence, one above the other (Library of Congress). Anything that moved
 during the sequence is in a different place on each plate. Put
 together, it gets coloured "fringes", or three separate coloured ghosts if it moved across
-the scene (Wikipedia). The Emir of Bukhara portrait in Nick's PDF shows these fringes.
+the scene (Wikipedia). The Emir of Bukhara portrait in bosny's PDF shows these fringes.
 
 **Today.** The Library of Congress scans the glass plates, cuts each plate into its three
 pictures as grey layers, labels them red, green and blue, and lines them up into one colour
@@ -71,7 +71,7 @@ they rebuild the colour subtractively, which is the third way above. plotlab kee
 lined up exactly, so it doesn't make the fringes of a moving subject unless the picture already
 has them.
 
-## Nick's notes
+## bosny's notes
 
 His PDF shows, with no link, a post from alternativeprocesses on Instagram: Prokudin-Gorsky's
 colour portrait of the Emir of Bukhara, with coloured fringes where the three pictures don't

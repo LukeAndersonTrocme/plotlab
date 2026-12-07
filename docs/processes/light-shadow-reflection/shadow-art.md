@@ -30,9 +30,9 @@ together to reveal a face. He calls the technique "Shadow Pointillism".
 For lines instead of blocks, see [line relief](../tone-as-lines/line-relief.md), which
 makes tone from the height of ridges.
 
-## Nick's notes
+## bosny's notes
 
-- Nick's PDF also includes a house-interior post (houseonwillowhill) under this heading. Question for Nick: why this one? (a bedroom wall of stepped, reeded wooden panels beside a white textured oval. Is it about relief patterns, or the shadows they cast?)
+- bosny's PDF also includes a house-interior post (houseonwillowhill) under this heading. Question for bosny: why this one? (a bedroom wall of stepped, reeded wooden panels beside a white textured oval. Is it about relief patterns, or the shadows they cast?)
 
 ## Examples
 

@@ -61,9 +61,9 @@ still need bridging by hand.
 
 *Made with plotlab: Threshold step alone, at its default level of 50 (no preset; one ink, one cut). The Mona Lisa is a public-domain painting.*
 
-## Nick's notes
+## bosny's notes
 
-Nick: "Single-layer stencil"
+bosny: "Single-layer stencil"
 
 The picture on this page of his PDF is a solid black silhouette of a head and shoulders (the
 Mona Lisa's outline). There is no link.
