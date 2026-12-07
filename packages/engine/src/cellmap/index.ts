@@ -6,3 +6,4 @@ export * from "./order.ts";
 export * from "./kernels.ts";
 export * from "./diffuse.ts";
 export * from "./voronoi.ts";
+export * from "./rasterise.ts";
