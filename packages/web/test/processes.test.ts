@@ -183,6 +183,93 @@ describe("draftNote", () => {
   });
 });
 
+describe("checked pages", () => {
+  const STAMP = "✓ Checked by [bosny](https://www.bosnyart.com) on 12 December 2026.";
+  it("longDate writes the English long date", () => {
+    expect(p.longDate("2026-12-12")).toBe("12 December 2026");
+    expect(p.longDate("2026-01-05")).toBe("5 January 2026");
+  });
+  it("accepts a string date and a Date object, and rejects other values", () => {
+    expect(p.checkedDate(mk("a.md", { checked: "2026-12-12" }))).toBe("2026-12-12");
+    expect(p.checkedDate(mk("a.md", { checked: new Date("2026-12-12T00:00:00Z") }))).toBe("2026-12-12");
+    expect(p.isChecked(mk("a.md", { checked: "2026-12-12" }))).toBe(true);
+    for (const bad of ["yes", true, "2026-13-45", "12 December", 5, null]) {
+      expect(p.checkedDate(mk("a.md", { checked: bad }))).toBeNull();
+      expect(p.isChecked(mk("a.md", { checked: bad }))).toBe(false);
+    }
+    expect(p.isChecked(mk("a.md", {}))).toBe(false);
+  });
+  it("draftNote shows the stamp and no draft note, even with draft: true", () => {
+    const note = p.draftNote(mk("a.md", { draft: true, checked: "2026-12-12" }));
+    expect(note).toContain("::: checked");
+    expect(note).toContain(STAMP);
+    expect(note).not.toContain("::: draft");
+    expect(p.draftNote(mk("a.md", { checked: new Date("2026-12-12T00:00:00Z") }))).toContain(STAMP);
+  });
+  it("an unreadable checked value leaves the draft note", () => {
+    expect(p.draftNote(mk("a.md", { draft: true, checked: "yes" }))).toContain("::: draft");
+  });
+});
+
+describe("navLinks", () => {
+  const SUGGEST = "https://github.com/LukeAndersonTrocme/plotlab/issues/new?template=wiki-suggestion.yml";
+  it("an unchecked draft page has Suggest and the checked link, with encoded values", () => {
+    const nav = p.navLinks(mk("tone/a.md", { title: "Stipple", draft: true }));
+    expect(nav).toContain(`[Suggest an edit](${SUGGEST}&title=Suggestion%3A%20Stipple&page=tone%2Fa.md)`);
+    expect(nav).toContain("[bosny: mark as checked](https://github.com/LukeAndersonTrocme/plotlab/issues/new?template=wiki-checked.yml&title=Checked%3A%20Stipple&page=tone%2Fa.md)");
+    expect(nav).toContain("[Home](../index.html)");
+  });
+  it("a checked page, and a page without a draft flag, have Suggest but no checked link", () => {
+    for (const data of [{ title: "A", draft: true, checked: "2026-12-12" }, { title: "A" }]) {
+      const nav = p.navLinks(mk("a.md", data));
+      expect(nav).toContain("Suggest an edit");
+      expect(nav).not.toContain("mark as checked");
+    }
+  });
+  it("encodes a title like A & B #1 (and brackets and parentheses)", () => {
+    const nav = p.navLinks(mk("a.md", { title: "A & B #1 (x) [y]", draft: true }));
+    expect(nav).toContain("title=Suggestion%3A%20A%20%26%20B%20%231%20%28x%29%20%5By%5D");
+    expect(nav).not.toMatch(/title=[^&)]*[ #]/);
+  });
+});
+
+describe("generated, progress and checkmarks", () => {
+  const home = mk("index.md", { title: "Home" }, "<!-- GENERATED:progress -->");
+  const done = mk("tone/a.md", { title: "A", draft: true, checked: "2026-12-12" });
+  const todo = mk("tone/b.md", { title: "B", draft: true });
+  const plain = mk("tone/c.md", { title: "C" });
+  const fam = mk("tone/index.md", { title: "Tone" }, "<!-- GENERATED:family-list -->");
+  it("counts checked of checked-or-draft pages", () => {
+    expect(p.generated(home, [home, done, todo, plain]).trim()).toBe("1 of 2 pages checked by bosny.");
+  });
+  it("puts a checkmark after checked pages only", () => {
+    const out = p.generated(fam, [fam, done, todo, plain]);
+    expect(out).toContain("[A](a.md) ✓");
+    expect(out).not.toContain("[B](b.md) ✓");
+    expect(out).not.toContain("[C](c.md) ✓");
+  });
+});
+
+describe.skipIf(!hasPandoc)("build, checked warning", () => {
+  it("warns when checked is not a date, and the page shows the draft note", () => {
+    const root = tree({ "a.md": fm("title: A\ndraft: true\nchecked: yes") });
+    const out = mkdtempSync(join(tmpdir(), "processes-out-"));
+    const warn = console.warn;
+    const log = console.log;
+    console.warn = () => {};
+    console.log = () => {};
+    let result;
+    try {
+      result = p.build({ root, out });
+    } finally {
+      console.warn = warn;
+      console.log = log;
+    }
+    expect(result.warnings.join("\n")).toContain("a.md: checked is not a date");
+    expect(readFileSync(join(out, "a.html"), "utf8")).toContain("checked it yet");
+  });
+});
+
 describe("generated", () => {
   const home = mk("index.md", { title: "Home" }, "<!-- GENERATED:families -->");
   const fam = mk("tone/index.md", { title: "Tone as marks", summary: "Tone from dots." }, "<!-- GENERATED:family-list -->");

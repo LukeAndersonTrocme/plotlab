@@ -24,6 +24,9 @@ th { border-bottom: 2px solid #999; }
 .draft { background: #fff6dd; border-left: 4px solid #d9a100; padding: 0.5rem 1rem; margin: 1rem 0;
   font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; font-size: 0.95rem; }
 .draft p { margin: 0; }
+.checked { background: #e8f5e9; border-left: 4px solid #2e7d32; padding: 0.5rem 1rem; margin: 1rem 0;
+  font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; font-size: 0.95rem; }
+.checked p { margin: 0; }
 .footer { font: 0.85rem -apple-system, "Helvetica Neue", Arial, sans-serif; color: #666;
   border-top: 1px solid #ddd; margin-top: 3rem; padding-top: 0.6rem; }
 .footer p { margin: 0; }

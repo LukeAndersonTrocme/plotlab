@@ -51,13 +51,14 @@ draft: true
 | `plotlab` | The id of the plotlab step that does this process. Leave it out if there is none. |
 | `artists` | Artist ids (the `{#id}` on `artists.md`). The page is then listed under that artist. |
 | `draft` | `true` until bosny has read the explanation. A note shows at the top while it is `true`. |
+| `checked` | The date bosny signed the page off, as `YYYY-MM-DD`. The page then shows "Checked by bosny" instead of the draft note, and the home page counts it. The "bosny: mark as checked" button writes it (and removes `draft`); you rarely type it by hand. A value that is not a date gives a build warning. |
 
 A slug is the file name without `.md`. `tone-as-marks/stippling.md` has the slug
 `stippling`. Slugs must be unique across the whole wiki, so two pages can never share a
 file name, even in different folders. You can name a page in `related` from any family.
 
 Do not write the "Related" box yourself. The build makes it from `family` and `related`.
-The same goes for the draft note.
+The same goes for the draft note and the checked stamp.
 
 ## Links
 

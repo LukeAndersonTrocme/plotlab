@@ -12,6 +12,30 @@ later the wiki shows your change.
 Nothing you do can break the wiki for good. GitHub keeps every earlier version of every
 page, so any mistake can be undone (see [If you make a mistake](#if-you-make-a-mistake)).
 
+## The two buttons
+
+Every page has two buttons in the bar at the top. You don't need to edit anything to use
+them.
+
+**Suggest an edit.** Press it when you spot something wrong or missing. GitHub opens a small
+form with the page already filled in. Type what should change (the new wording, a link, or
+just a description of the problem), then press **Submit new issue**. Luke then folds your
+suggestion into the page. Suggestions are public: anyone can read them on GitHub, together
+with your username.
+
+<!-- SCREENSHOT: a wiki page with the "Suggest an edit" and "bosny: mark as checked" links in the top bar circled -->
+
+**bosny: mark as checked.** Press it once you have read a page and you are happy with it. It
+opens a form with the page filled in and a box for an optional note. Press **Submit new
+issue**. A few minutes later the page shows "Checked by bosny" with the date, the "hasn't
+checked it yet" note goes away, and the home page counts one more checked page. Only your
+account can do this. The stamp is public too. The button only shows on pages that haven't
+been checked yet.
+
+<!-- SCREENSHOT: the "Mark a wiki page as checked" form with the page filled in and the "Submit new issue" button visible -->
+
+The sections below are for changing a page yourself, which you can still always do.
+
 ## Before you start
 
 1. Make a free account at [github.com](https://github.com). Choose a username you like. You
@@ -163,12 +187,14 @@ draft: true
 | `plotlab` | The plotlab step that does this process. Leave the line out if there isn't one. Ask Luke if unsure. |
 | `artists` | The artists to link, as ids from the [Artists](artists.md) page (the part in braces after the name). |
 | `draft` | When it says `draft: true`, the page shows a note: "bosny hasn't checked it yet." |
+| `checked` | The date you signed the page off, like `2026-12-12`. The page then shows "Checked by bosny" instead of the draft note. The **bosny: mark as checked** button sets it for you. |
 
 ### Marking a page as checked
 
-When you have read a page and you are happy with it, delete the line `draft: true`. Delete
-the whole line. The note at the top then disappears. Leaving the line in means "bosny
-hasn't checked this yet".
+The easy way is the **bosny: mark as checked** button at the top of the page (see
+[The two buttons](#the-two-buttons)). You can also do it by hand: delete the line `draft: true`
+and write `checked: 2026-12-12` (today's date) in its place. Delete the whole `draft` line. The note at the top then turns into the
+"Checked by bosny" stamp. Leaving `draft: true` in means "bosny hasn't checked this yet".
 
 ### Keep these rules
 

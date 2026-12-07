@@ -6,6 +6,7 @@ related: []                # slugs of other pages, e.g. [dithering, reaction-dif
 plotlab:                   # id of the plotlab step that does this, or delete the line
 artists: []                # ids from artists.md, e.g. [dvdp]
 draft: true                # delete this line once bosny has read the page
+# checked: 2026-12-12      # set by the "bosny: mark as checked" button; replaces draft
 ---
 
 <!-- Copy this file, rename it (lowercase, dashes, ends in .md), fill it in, delete the

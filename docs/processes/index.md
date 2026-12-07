@@ -10,6 +10,8 @@ Started by [bosny](https://www.bosnyart.com) ([Instagram](https://www.instagram.
 The wiki is built from his research collection and his own notes on how these processes work.
 Claude drafted the explanations from the sources on each page, and Luke edited them.
 
+<!-- GENERATED:progress -->
+
 The collection is reorganised into one page per process. Each page says how the process works in plain words, who uses it, and how close plotlab gets.
 
 The pages marked as drafts were written by Claude from the sources listed on each page.

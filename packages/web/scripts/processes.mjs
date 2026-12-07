@@ -83,7 +83,7 @@ const hrefTo = (from, to) => posix.relative(dirOf(from), to.path);
 const isFamilyIndex = (page) => page.slug === "index" && page.path.includes("/");
 const familyIndexOf = (family, pages) => pages.find((p) => isFamilyIndex(p) && p.family === family);
 const byTitle = (a, b) => titleOf(a).localeCompare(titleOf(b));
-const line = (page, from) => `- [${titleOf(page)}](${hrefTo(from, page)})${page.data.summary ? `: ${page.data.summary}` : ""}`;
+const line = (page, from) => `- [${titleOf(page)}](${hrefTo(from, page)})${isChecked(page) ? " ✓" : ""}${page.data.summary ? `: ${page.data.summary}` : ""}`;
 
 /** Relative .md links become .html; links to pages that don't exist become plain text. */
 export function rewriteLinks(body, page, pages) {
@@ -131,7 +131,43 @@ export function nameWarnings(page) {
   return /\bNick\b/.test(page.raw ?? page.body ?? "") ? [`${page.path}: says "Nick"; the public name is bosny`] : [];
 }
 
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/** The date bosny signed off, as YYYY-MM-DD, or null when `checked` is missing or not a real date.
+ *  YAML 1.2 reads an unquoted date as a string; a Date object is accepted too. */
+export function checkedDate(page) {
+  const v = page.data.checked;
+  let iso = null;
+  if (v instanceof Date) iso = Number.isNaN(v.getTime()) ? null : v.toISOString().slice(0, 10);
+  else if (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v)) iso = v;
+  if (!iso) return null;
+  const d = new Date(`${iso}T00:00:00Z`);
+  return Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== iso ? null : iso;
+}
+export const isChecked = (page) => checkedDate(page) !== null;
+
+/** "2026-12-12" -> "12 December 2026". */
+export function longDate(iso) {
+  const [y, m, d] = iso.split("-").map(Number);
+  return `${d} ${MONTHS[m - 1]} ${y}`;
+}
+
+const ISSUE_BASE = "https://github.com/LukeAndersonTrocme/plotlab/issues/new";
+// encodeURIComponent leaves ( ) alone, which would end a Markdown link early.
+const enc = (v) => encodeURIComponent(v).replace(/[()]/g, (c) => (c === "(" ? "%28" : "%29"));
+const issueUrl = (template, prefix, page) => `${ISSUE_BASE}?template=${template}&title=${enc(`${prefix}: ${titleOf(page)}`)}&page=${enc(page.path)}`;
+
+/** The top line of links. The "mark as checked" link only shows on unchecked drafts. */
+export function navLinks(page) {
+  const up = "../".repeat(page.path.split("/").length - 1);
+  const links = [`[Home](${up}index.html)`, `[Artists](${up}artists.html)`, `[Sources](${up}sources.html)`, `[Edit this page](${EDIT_BASE}${page.path})`, `[Suggest an edit](${issueUrl("wiki-suggestion.yml", "Suggestion", page)})`];
+  if (page.data.draft === true && !isChecked(page)) links.push(`[bosny: mark as checked](${issueUrl("wiki-checked.yml", "Checked", page)})`);
+  return `::: nav\n${links.join(" · ")}\n:::\n`;
+}
+
 export function draftNote(page) {
+  const date = checkedDate(page);
+  if (date) return `::: checked\n✓ Checked by [bosny](https://www.bosnyart.com) on ${longDate(date)}.\n:::\n`;
   if (page.data.draft !== true && !page.draftHint) return "";
   const hasSources = page.body.split("\n").some((l) => l.trim() === SOURCES_HEADING);
   return `::: draft\n${hasSources ? DRAFT_TEXT : DRAFT_TEXT_PLAIN}\n:::\n`;
@@ -175,6 +211,11 @@ export function generated(page, pages) {
   if (body.includes("<!-- GENERATED:family-list -->")) {
     const mine = pages.filter((p) => p !== page && p.family === page.family && !isFamilyIndex(p)).sort(byTitle);
     body = body.replace("<!-- GENERATED:family-list -->", () => mine.map((p) => line(p, page)).join("\n"));
+  }
+  if (body.includes("<!-- GENERATED:progress -->")) {
+    const done = pages.filter(isChecked).length;
+    const total = pages.filter((p) => p.data.draft === true || isChecked(p)).length;
+    body = body.replace("<!-- GENERATED:progress -->", () => `${done} of ${total} pages checked by bosny.`);
   }
   if (body.includes("<!-- GENERATED:artist-backlinks -->")) {
     body = body.replace("<!-- GENERATED:artist-backlinks -->", () => "");
@@ -221,6 +262,7 @@ export function build({ root, out }) {
     if (seen.has(page.slug) && page.slug !== "index") warnings.push(`${page.path}: slug ${page.slug} is also used by ${seen.get(page.slug)}`);
     seen.set(page.slug, page.path);
     warnings.push(...nameWarnings(page));
+    if (page.data.checked !== undefined && !isChecked(page)) warnings.push(`${page.path}: checked is not a date (use checked: YYYY-MM-DD); the page counts as not checked`);
   }
   mkdirSync(out, { recursive: true });
   for (const page of pages) {
@@ -230,7 +272,7 @@ export function build({ root, out }) {
     const rewritten = rewriteLinks(assembled, page, pages);
     warnings.push(...rewritten.warnings);
     const up = "../".repeat(page.path.split("/").length - 1);
-    const nav = `::: nav\n[Home](${up}index.html) · [Artists](${up}artists.html) · [Sources](${up}sources.html) · [Edit this page](${EDIT_BASE}${page.path})\n:::\n`;
+    const nav = navLinks(page);
     const md = `${nav}\n${rewritten.body}\n\n::: footer\n${FOOTER}\n:::\n`;
     const file = join(out, page.path.replace(/\.md$/, ".html"));
     mkdirSync(dirname(file), { recursive: true });
