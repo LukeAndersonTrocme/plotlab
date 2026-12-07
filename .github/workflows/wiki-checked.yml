@@ -6,9 +6,6 @@ permissions:
   contents: write
   issues: write
   actions: write
-concurrency:
-  group: wiki-checked
-  cancel-in-progress: false
 env:
   # Accounts allowed to stamp pages (comma-separated, exact match).
   CHECKERS: bosny
@@ -62,15 +59,18 @@ jobs:
             const m = fs.readFileSync(`docs/processes/${page}`, "utf8").match(/^title:[ \t]*(.+?)[ \t]*$/m);
             if (m) title = m[1].replace(/^(["'])(.*)\1$/, "$2");
           }
-          const out = [`valid=${ok}`];
+          const raw = page.replace(/[`\r\n]/g, "").slice(0, 100);
+          const out = [`valid=${ok}`, `raw=${raw}`];
           if (ok) out.push(`page=${page}`, `title=${title.replace(/[\r\n]/g, " ")}`);
           fs.appendFileSync(process.env.GITHUB_OUTPUT, out.join("\n") + "\n");
           JS
 
       - name: Say the page was not found
         if: steps.who.outputs.allowed == 'true' && steps.page.outputs.valid != 'true'
+        env:
+          RAW: ${{ steps.page.outputs.raw }}
         run: |
-          gh issue comment "$ISSUE" --body "I could not find that page, so nothing was stamped. Please use the *bosny: mark as checked* link on the page itself. Luke will look at this one."
+          gh issue comment "$ISSUE" --body "I could not find the page \`$RAW\`, so nothing was stamped. Please use the *bosny: mark as checked* link on the page itself. Luke will look at this one."
 
       - name: Stamp the page
         id: stamp
@@ -91,8 +91,11 @@ jobs:
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
           git add "docs/processes/$PAGE"
           git commit -m "docs(processes): bosny checked $PAGE (#$ISSUE)"
-          git pull --rebase origin main
-          git push origin HEAD:main
+          for i in 1 2 3; do
+            git pull --rebase origin main && git push origin HEAD:main && ok=1 && break
+            sleep $((i * 5))
+          done
+          [ "${ok:-}" = 1 ]
 
       - name: Redeploy the site
         if: steps.stamp.outputs.result == 'changed'
