@@ -62,7 +62,7 @@ describe("addMenu: the steps a '+' offers", () => {
   it("with no steps after it, anything that takes what the chain has", () => {
     const r = recipe(["tone"]);
     expect(offered(r, 1)).toEqual(["bands", "cells", "centerline", "levels", "pixelate", "stipple"]);
-    expect(offered(recipe([]), 0)).toEqual(["cmyk", "dither", "reaction", "threshold", "tone"]);
+    expect(offered(recipe([]), 0)).toEqual(["cell-dither", "cmyk", "dither", "reaction", "threshold", "tone"]);
   });
 
   it("offers exactly the steps insertStep accepts at that gap, and every one keeps the chain valid", () => {

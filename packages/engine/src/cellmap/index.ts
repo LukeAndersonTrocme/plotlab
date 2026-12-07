@@ -7,3 +7,4 @@ export * from "./kernels.ts";
 export * from "./diffuse.ts";
 export * from "./voronoi.ts";
 export * from "./rasterise.ts";
+export * from "./dither.ts";

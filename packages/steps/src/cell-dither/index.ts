@@ -1,0 +1,115 @@
+import { cellDitherMono, defineStep, luminance, ownerRaster, seedParam, type CellDitherOptions, type CellFamily, type Layers, type OffsetKernelName, type ParamValues } from "@plotlab/engine";
+import { help } from "../help.generated.ts";
+
+const FAMILIES = ["square", "hex", "triangle", "voronoi"];
+
+export const cellDither = defineStep({
+  id: "cell-dither",
+  version: 1,
+  title: "Cell dither",
+  summary: "Dither the image over cells of any shape (squares, hexagons, triangles or irregular Voronoi tiles): each cell becomes full ink or bare paper.",
+  experimental: true,
+  input: "image",
+  output: "layers",
+  cost: "on-demand",
+  params: {
+    family: {
+      type: "enum",
+      label: "Cell shape",
+      help: "The shape every cell has. Squares are the classic dither grid; hexagons and triangles tile the paper regularly; irregular (Voronoi) tiles look like a mosaic of uneven stones.",
+      options: [
+        { value: "square", label: "Squares" },
+        { value: "hex", label: "Hexagons" },
+        { value: "triangle", label: "Triangles" },
+        { value: "voronoi", label: "Irregular (Voronoi)" },
+      ],
+      default: "hex",
+    },
+    cellMm: {
+      type: "number",
+      label: "Cell size",
+      help: "The side of a square with the same area as one cell, so every shape at the same size has about the same number of cells. Very small sizes on a big picture are refused.",
+      min: 0.2,
+      max: 20,
+      step: 0.1,
+      default: 1,
+      unit: "mm",
+    },
+    relax: {
+      type: "number",
+      label: "Evenness",
+      help: "How much the irregular tiles are smoothed towards equal sizes. 0 leaves them wild; higher numbers make them more even and more like hexagons.",
+      min: 0,
+      max: 30,
+      step: 1,
+      default: 8,
+      unit: "",
+      visibleWhen: { param: "family", equals: ["voronoi"] },
+    },
+    seed: { ...seedParam(), visibleWhen: { param: "family", equals: ["voronoi"] } },
+    squareKernel: {
+      type: "enum",
+      label: "How error is passed on",
+      help: "Floyd–Steinberg and Atkinson are the classic recipes for square pixels. 'By shape' works out the neighbours from the cells' touching edges, as the other shapes do.",
+      options: [
+        { value: "floyd-steinberg", label: "Floyd–Steinberg" },
+        { value: "atkinson", label: "Atkinson" },
+        { value: "geometric", label: "By shape" },
+      ],
+      default: "floyd-steinberg",
+      visibleWhen: { param: "family", equals: ["square"] },
+    },
+    spread: {
+      type: "number",
+      label: "Error passed on",
+      help: "How much of each cell's rounding error is handed on to its neighbours. 100% keeps the tones most faithful; less gives cleaner, higher-contrast highlights and shadows.",
+      min: 50,
+      max: 100,
+      step: 1,
+      default: 100,
+      unit: "%",
+      visibleWhen: { param: "family", equals: ["hex", "triangle", "voronoi"] },
+    },
+    angle: {
+      type: "number",
+      label: "Scan direction",
+      help: "The direction the dither sweeps across the picture. 0 works along rows from the left. It changes the grain slightly, not the tones.",
+      min: 0,
+      max: 180,
+      step: 1,
+      default: 0,
+      unit: "deg",
+    },
+    serpentine: { type: "boolean", label: "Serpentine scan", help: "Sweep alternate rows in opposite directions, which breaks up diagonal worm patterns.", default: true },
+    invert: { type: "boolean", label: "Invert", help: "Put ink on the light areas instead of the dark ones.", default: false },
+  },
+  help: help["cell-dither"] ?? "",
+  run(img, p): Layers {
+    const { width: w, height: h } = img;
+    const lum = luminance(img);
+    const inkDensity = new Float64Array(w * h);
+    for (let i = 0; i < inkDensity.length; i++) inkDensity[i] = p.invert ? lum[i]! : 1 - lum[i]!;
+    const grid = { width: w, height: h, frame: img.frame };
+    const { map, assignment } = cellDitherMono(inkDensity, grid, cellDitherOptions(p));
+    const owner = ownerRaster(map, grid);
+    // A 1-bit tone layer: 1 = ink, 0 = paper (ADR 0009). Pixels no cell covers stay paper.
+    const data = new Float32Array(w * h);
+    for (let i = 0; i < data.length; i++) data[i] = owner[i]! >= 0 ? assignment[owner[i]!]! : 0;
+    return { kind: "layers", width: w, height: h, frame: img.frame, layers: [{ id: "cell-dither", name: "Cell dither", values: { kind: "tone", data } }] };
+  },
+});
+
+/** Step parameters as engine options (shared with the command line). */
+export function cellDitherOptions(p: ParamValues<typeof cellDither.params>): CellDitherOptions {
+  const family = FAMILIES.includes(p.family) ? (p.family as CellFamily) : "hex";
+  return {
+    family,
+    cellMm: p.cellMm,
+    relax: p.relax,
+    seed: p.seed,
+    kernel: p.squareKernel as "geometric" | OffsetKernelName,
+    spread: p.spread / 100,
+    angleDeg: p.angle,
+    serpentine: p.serpentine,
+  };
+}
