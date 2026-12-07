@@ -22,6 +22,8 @@ still to be argued over with Nick. Change a term here first, then rename it ever
 | **Color mosaic** | Discrete opaque color areas, relying on optical mixing | mosaic, color bitmap | palette reduction, clustering |
 | **Screen angle** | Rotation of a layer's halftone/hatch grid; controls moiré | screen angle | grid rotation |
 | **Dither** | Spreading dots to fake intermediate tones with 1-bit | dither, halftone-ish | error diffusion / ordered threshold |
+| **Cell map** | The cells a picture is cut into for Cell dither, with which cells touch | cells, tiles, tesserae | polygons + adjacency |
+| **Cell dither** | Dithering where each cell, of any shape, is full ink or bare paper | shaped dither, mosaic dither | error diffusion over a cell map |
 | **Halftone** | A regular grid of dots/lines whose size encodes tone | halftone | fixed-resolution tone encoding |
 | **Reaction-diffusion** | Turing-pattern transform of an image | Turing pattern | reaction-diffusion system |
 | **Geometry** (UI: **Lines**) | Vector paths and polygons derived from layers | vector, lines | spatial features (sf/GeoJSON) |
