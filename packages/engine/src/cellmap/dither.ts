@@ -3,6 +3,7 @@ import type { Frame } from "../types.ts";
 import { diffuse, diffusePriority, monoQuantise } from "./diffuse.ts";
 import { hexGrid, squareGrid, triangleGrid } from "./grids.ts";
 import { geometricKernel, offsetKernel, type OffsetKernelName } from "./kernels.ts";
+import { CellIndex } from "./nearest.ts";
 import { hilbertOrder, scanOrder } from "./order.ts";
 import { sampleCells } from "./rasterise.ts";
 import type { CellMap } from "./types.ts";
@@ -27,6 +28,8 @@ export interface CellDitherOptions {
   serpentine: boolean;
   /** "scan" follows `angleDeg` and `serpentine`; the others ignore them and the offset kernels. */
   order: CellOrder;
+  /** Geometric kernel only: scale each neighbour's share of the error by its area. */
+  shareByArea: boolean;
 }
 
 export const MAX_CELLS = 250_000;
@@ -47,27 +50,39 @@ export function makeCellMap(frame: Frame, o: CellDitherOptions): CellMap {
   }
 }
 
+/**
+ * Whether these options use the geometric kernel (every family but square, squares "By shape", and the
+ * Hilbert and priority orders). Only geometric runs use the nearest-cells fallback; the offset kernels
+ * (Floyd–Steinberg, Atkinson) keep their classic edge losses.
+ */
+export function usesGeometricKernel(o: Pick<CellDitherOptions, "family" | "kernel" | "order">): boolean {
+  return o.order !== "scan" || o.family !== "square" || o.kernel === "geometric";
+}
+
 /** Dither ink densities (0..1, one per pixel of `grid`) over cells: 1 = full ink, 0 = bare paper per cell. */
 export function cellDitherMono(ink: ArrayLike<number>, grid: Grid, o: CellDitherOptions): { map: CellMap; target: Float64Array; assignment: Int32Array } {
   const map = makeCellMap(grid.frame, o);
   const target = sampleCells(map, ink, 1, grid);
+  const square = o.family === "square";
   if (o.order === "hilbert" || o.order === "priority") {
     // No scan direction to lean towards, and offset kernels assume rows: every family passes error on by shape.
-    const kernel = geometricKernel(map, 0, { forwardBias: 0, strength: o.family === "square" ? 1 : o.spread });
-    const start = Float64Array.from(target);
+    const kernel = geometricKernel(map, 0, { forwardBias: 0, strength: square ? 1 : o.spread, areaWeighted: o.shareByArea });
+    const start = Float64Array.from(target), opts = { fallback: new CellIndex(map) };
     const assignment = o.order === "hilbert"
-      ? diffuse(map, start, 1, hilbertOrder(map, o.cellMm), kernel, monoQuantise)
-      : diffusePriority(map, start, kernel, monoQuantise, o.seed);
+      ? diffuse(map, start, 1, hilbertOrder(map, o.cellMm), kernel, monoQuantise, opts)
+      : diffusePriority(map, start, kernel, monoQuantise, o.seed, opts);
     return { map, target, assignment };
   }
   // Offset kernels assume rows scanned left to right, so squares always scan at angle 0 and, with
   // "By shape", pass on all the error: a rotated scan would drop error onto cells already visited.
-  const square = o.family === "square";
   const angleDeg = square ? 0 : o.angleDeg;
   const scan = scanOrder(map, { angleDeg, bandMm: map.rowPitchMm ?? o.cellMm, serpentine: o.serpentine });
-  const kernel = square && o.kernel !== "geometric"
-    ? offsetKernel(map, o.kernel)
-    : geometricKernel(map, angleDeg, { strength: square ? 1 : o.spread });
-  const assignment = diffuse(map, Float64Array.from(target), 1, scan, kernel, monoQuantise);
+  if (square && o.kernel !== "geometric") {
+    // Offset kernels get no fallback, so square + Floyd–Steinberg stays identical to Dither, edge losses included.
+    const assignment = diffuse(map, Float64Array.from(target), 1, scan, offsetKernel(map, o.kernel), monoQuantise);
+    return { map, target, assignment };
+  }
+  const kernel = geometricKernel(map, angleDeg, { strength: square ? 1 : o.spread, areaWeighted: o.shareByArea });
+  const assignment = diffuse(map, Float64Array.from(target), 1, scan, kernel, monoQuantise, { fallback: new CellIndex(map) });
   return { map, target, assignment };
 }

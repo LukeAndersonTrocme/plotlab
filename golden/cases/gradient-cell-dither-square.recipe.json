@@ -6,7 +6,7 @@
   "layout": { "fit": "fit", "marginMm": 0, "position": [0.5, 0.5] },
   "inks": [{ "id": "black", "name": "Black", "color": "#111111", "mix": "multiply", "widthMm": 0.4 }],
   "machine": "generic",
-  "steps": [{ "step": "cell-dither", "version": 1, "params": { "family": "square", "cellMm": 3 } }],
+  "steps": [{ "step": "cell-dither", "version": 2, "params": { "family": "square", "cellMm": 3 } }],
   "export": "png",
   "fixture": "gradient.png"
 }

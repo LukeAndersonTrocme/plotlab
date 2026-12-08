@@ -33,6 +33,16 @@ describe("cellDitherJson", () => {
     expect(j.kernelConstants.forwardBias).toBe(0);
     expect(cellDitherJson(grey(20, 10, 0.5), { family: "square", cellMm: 2, order: "hilbert" }).kernelConstants.forwardBias).toBe(0);
   });
+  it("says whether the nearest-cells fallback was on, and mirrors shareByArea in the kernel constants", () => {
+    expect(cellDitherJson(grey(20, 10, 0.5), { family: "hex", cellMm: 2 }).fallback).toBe(true);
+    expect(cellDitherJson(grey(20, 10, 0.5), { family: "square", cellMm: 2, squareKernel: "floyd-steinberg" }).fallback).toBe(false);
+    expect(cellDitherJson(grey(20, 10, 0.5), { family: "square", cellMm: 2, squareKernel: "atkinson" }).fallback).toBe(false);
+    expect(cellDitherJson(grey(20, 10, 0.5), { family: "square", cellMm: 2, squareKernel: "geometric" }).fallback).toBe(true);
+    expect(cellDitherJson(grey(20, 10, 0.5), { family: "square", cellMm: 2, order: "hilbert" }).fallback).toBe(true);
+    expect(cellDitherJson(grey(20, 10, 0.5), { family: "voronoi", cellMm: 2, shareByArea: true }).kernelConstants.areaWeighted).toBe(true);
+    expect(cellDitherJson(grey(20, 10, 0.5), { family: "voronoi", cellMm: 2 }).kernelConstants.areaWeighted).toBe(false);
+    expect(cellDitherJson(grey(20, 10, 0.5), { family: "hex", cellMm: 2 }).version).toBe(2);
+  });
   it("--width-mm scales the frame", () => {
     const j = cellDitherJson(grey(20, 10, 0.5), { family: "hex", cellMm: 2 }, 100);
     expect(j.frame).toEqual({ xMm: 0, yMm: 0, widthMm: 100, heightMm: 50 });

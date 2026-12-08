@@ -1,10 +1,10 @@
-import { describe, expect, it } from "vitest";
-import { cellDitherMono, diffuse, geometricKernel, hexGrid, makeCellMap, monoQuantise, sampleCells, scanOrder, triangleGrid, type CellDitherOptions, type CellFamily } from "../src/index.ts";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { CellIndex, cellDitherMono, diffuse, geometricKernel, hexGrid, makeCellMap, monoQuantise, sampleCells, scanOrder, triangleGrid, type CellDitherOptions, type CellFamily } from "../src/index.ts";
 
 const frame = { xMm: 0, yMm: 0, widthMm: 60, heightMm: 60 };
 const grid = { width: 60, height: 60, frame };
 const flat = (t: number) => new Float64Array(60 * 60).fill(t);
-const base: CellDitherOptions = { family: "square", cellMm: 1, relax: 8, seed: 1, kernel: "geometric", spread: 1, angleDeg: 0, serpentine: true, order: "scan" };
+const base: CellDitherOptions = { family: "square", cellMm: 1, relax: 8, seed: 1, kernel: "geometric", spread: 1, angleDeg: 0, serpentine: true, order: "scan", shareByArea: false };
 
 /** Area-weighted mean ink of the assignment. */
 function meanInk(t: number, o: CellDitherOptions): number {
@@ -81,7 +81,7 @@ describe("scan bands follow the row pitch", () => {
   it("hex bands follow the map's row pitch, not the cell size", () => {
     // cellMm 3 gives a hex row pitch of 1.5 s, about 2.79 mm. Banding by cellMm merges some rows; by rowPitchMm never.
     const ink = new Float64Array(3600).fill(0.5);
-    const o: CellDitherOptions = { family: "hex", cellMm: 3, relax: 0, seed: 1, kernel: "geometric", spread: 1, angleDeg: 0, serpentine: true, order: "scan" };
+    const o: CellDitherOptions = { family: "hex", cellMm: 3, relax: 0, seed: 1, kernel: "geometric", spread: 1, angleDeg: 0, serpentine: true, order: "scan", shareByArea: false };
     const { map, assignment } = cellDitherMono(ink, grid, o);
     const run = (bandMm: number) => Array.from(diffuse(map, sampleCells(map, ink, 1, grid), 1,
       scanOrder(map, { angleDeg: 0, bandMm, serpentine: true }), geometricKernel(map, 0, { strength: 1 }), monoQuantise));
@@ -94,5 +94,28 @@ describe("makeCellMap refuses too many cells", () => {
   it("writes the count and the limit the same way", () => {
     const big = { xMm: 0, yMm: 0, widthMm: 1000, heightMm: 1000 };
     expect(() => makeCellMap(big, { ...base, cellMm: 1 })).toThrow(/about 1 000 000 cells .* the most is 250 000\./);
+  });
+});
+
+describe("nearest-cells fallback", () => {
+  afterEach(() => vi.restoreAllMocks());
+  // The last cell visited never has an unvisited neighbour, so any run given a fallback asks it at least once.
+  const lookups = (o: CellDitherOptions) => {
+    const spy = vi.spyOn(CellIndex.prototype, "nearestUnvisited");
+    cellDitherMono(flat(0.3), grid, o);
+    return spy.mock.calls.length;
+  };
+  for (const kernel of ["floyd-steinberg", "atkinson"] as const) {
+    it(`square + ${kernel} never uses it`, () => expect(lookups({ ...base, kernel })).toBe(0));
+  }
+  it("geometric kernels use it: other families, squares by shape, and every non-scan order", () => {
+    expect(lookups({ ...base, family: "hex" })).toBeGreaterThan(0);
+    expect(lookups({ ...base, kernel: "geometric" })).toBeGreaterThan(0);
+    for (const order of ["hilbert", "priority"] as const) expect(lookups({ ...base, kernel: "floyd-steinberg", order }), order).toBeGreaterThan(0);
+  });
+  it("shareByArea changes Voronoi output", () => {
+    const o = { ...base, family: "voronoi" as const, cellMm: 3, relax: 0 };
+    const ramp = Float64Array.from({ length: 60 * 60 }, (_, k) => (k % 60) / 59);
+    expect(cellDitherMono(ramp, grid, { ...o, shareByArea: true }).assignment).not.toEqual(cellDitherMono(ramp, grid, o).assignment);
   });
 });

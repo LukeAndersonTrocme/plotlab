@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { applyStep, defaultParams, type Image, type Ink, type Layers, type StepContext } from "@plotlab/engine";
+import { applyStep, cellDitherMono, defaultParams, diffuse, geometricKernel, monoQuantise, resolveParams, scanOrder, type Image, type Ink, type Layers, type StepContext } from "@plotlab/engine";
 import { cellDither, dither } from "../src/index.ts";
+import { cellDitherInk, cellDitherOptions } from "../src/cell-dither/index.ts";
 
 const ink: Ink = { id: "k", name: "k", color: "#000", mix: "multiply", widthMm: 0.5 };
 const ctx: StepContext = { paper: { widthMm: 100, heightMm: 100 }, target: { kind: "raster", dpi: 300 }, inks: [ink], inkFor: () => ink, passOrder: "light-to-dark" };
@@ -124,5 +125,38 @@ describe("cell-dither", () => {
       const b = await run(img, { family: "square", order, cellMm: 2, squareKernel: "geometric" });
       expect(a).toEqual(b);
     }
+  });
+  it("is version 2", () => expect(cellDither.version).toBe(2));
+
+  it("hex output changes only slightly from version 1", () => {
+    // Hex flat 0.3 on 40×40 mm, default settings. Version 1 is the same scan and kernel with no nearest-cells fallback.
+    const img = inkImage(40, 40, () => 0.3, { xMm: 0, yMm: 0, widthMm: 40, heightMm: 40 });
+    const o = cellDitherOptions(resolveParams(cellDither.params, { family: "hex" }).values);
+    const grid = { width: 40, height: 40, frame: img.frame };
+    const ink = cellDitherInk(img, false);
+    const { map, target, assignment: v2 } = cellDitherMono(ink, grid, o);
+    const scan = scanOrder(map, { angleDeg: o.angleDeg, bandMm: map.rowPitchMm ?? o.cellMm, serpentine: o.serpentine });
+    const v1 = diffuse(map, target, 1, scan, geometricKernel(map, o.angleDeg, { strength: o.spread }), monoQuantise);
+    // Area-weighted tone of each assignment. Changes can cascade, so no cell count is asserted.
+    const tone = (a: Int32Array) => {
+      let inked = 0, area = 0;
+      for (let i = 0; i < map.areas.length; i++) { inked += map.areas[i]! * a[i]!; area += map.areas[i]!; }
+      return inked / area;
+    };
+    expect(Math.abs(tone(v2) - tone(v1)), `v1 ${tone(v1)} v2 ${tone(v2)}`).toBeLessThan(0.002);
+  });
+
+  it("shareByArea reaches the kernel", async () => {
+    const img = inkImage(40, 40, (x) => x / 39);
+    const a = await run(img, { family: "voronoi", relax: 0, shareByArea: false });
+    expect(await run(img, { family: "voronoi", relax: 0, shareByArea: true })).not.toEqual(a);
+  });
+
+  it("version-1 params still resolve, with shareByArea off", () => {
+    const v1 = { family: "hex", cellMm: 1, relax: 8, seed: 1, squareKernel: "floyd-steinberg", spread: 100, angle: 0, order: "scan", serpentine: true, invert: false };
+    const { values, issues } = resolveParams(cellDither.params, v1);
+    expect(issues).toEqual([]);
+    expect(values.shareByArea).toBe(false);
+    expect(cellDitherOptions(values).shareByArea).toBe(false);
   });
 });

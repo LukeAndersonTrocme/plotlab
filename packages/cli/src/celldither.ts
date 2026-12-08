@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { cellDitherMono, encodePng, GEOMETRIC_DEFAULTS, ownerRaster, resolveParams, type CellMap, type Frame, type Position, type RawImage } from "@plotlab/engine";
+import { cellDitherMono, encodePng, GEOMETRIC_DEFAULTS, ownerRaster, resolveParams, usesGeometricKernel, type CellMap, type Frame, type GeometricOptions, type Position, type RawImage } from "@plotlab/engine";
 import { cellDither, cellDitherInk, cellDitherOptions } from "@plotlab/steps";
 import { readSource } from "./io.ts";
 
@@ -15,7 +15,9 @@ export interface CellDitherJson {
   frame: Frame;
   params: Record<string, unknown>;
   /** The geometric kernel's constants as used, with the strength actually applied (squares always use 1). */
-  kernelConstants: { vertexContact: number; forwardBias: number; strength: number; areaWeighted: boolean };
+  kernelConstants: GeometricOptions;
+  /** Whether error with no touching unvisited cell went to the nearest unvisited cells (geometric kernel runs only). */
+  fallback: boolean;
   /** Short git hash of the code that made this file, else the package version, else "unknown". */
   codeVersion: string;
   cells: Array<{ polygon: Position[]; centroid: Position; area: number; target: number; ink: 0 | 1; neighbours: number[] }>;
@@ -78,7 +80,7 @@ function cellDitherRun(img: RawImage, rawParams: Record<string, unknown>, widthM
     counts[v === 1 ? "1" : "0"]++;
     return { polygon, centroid: map.centroids[i]!, area: map.areas[i]!, target: target[i]!, ink: v as 0 | 1, neighbours: map.neighbours[i]!.map((n) => n.j) };
   });
-  const json: CellDitherJson = { step: "cell-dither", version: cellDither.version, frame, params: { ...values }, kernelConstants: { ...GEOMETRIC_DEFAULTS, forwardBias: options.order === "scan" ? GEOMETRIC_DEFAULTS.forwardBias : 0, strength: options.family === "square" ? 1 : options.spread }, codeVersion: codeVersion(), cells, counts, render: null };
+  const json: CellDitherJson = { step: "cell-dither", version: cellDither.version, frame, params: { ...values }, kernelConstants: { ...GEOMETRIC_DEFAULTS, forwardBias: options.order === "scan" ? GEOMETRIC_DEFAULTS.forwardBias : 0, strength: options.family === "square" ? 1 : options.spread, areaWeighted: options.shareByArea }, fallback: usesGeometricKernel(options), codeVersion: codeVersion(), cells, counts, render: null };
   return { json, map, assignment };
 }
 

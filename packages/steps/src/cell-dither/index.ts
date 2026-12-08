@@ -6,7 +6,7 @@ const ORDERS = ["scan", "hilbert", "priority"];
 
 export const cellDither = defineStep({
   id: "cell-dither",
-  version: 1,
+  version: 2,
   title: "Cell dither",
   summary: "Dither the image over cells of any shape (squares, hexagons, triangles or irregular Voronoi tiles): each cell becomes full ink or bare paper.",
   experimental: true,
@@ -93,6 +93,7 @@ export const cellDither = defineStep({
       ],
       default: "scan",
     },
+    shareByArea: { type: "boolean", label: "Share error by cell area", help: "Give bigger neighbours a bigger share of each cell's error, so small cells stop collecting most of the dots in light areas. Helps tilings whose cells differ a little in size; can make very mixed sizes grainier.", default: false },
     serpentine: { type: "boolean", label: "Serpentine scan", help: "Sweep alternate rows in opposite directions, which breaks up diagonal worm patterns. Only for the 'Rows' visit order.", default: true },
     invert: { type: "boolean", label: "Invert", help: "Put ink on the light areas instead of the dark ones.", default: false },
   },
@@ -132,5 +133,6 @@ export function cellDitherOptions(p: ParamValues<typeof cellDither.params>): Cel
     angleDeg: p.angle,
     serpentine: p.serpentine,
     order,
+    shareByArea: p.shareByArea,
   };
 }

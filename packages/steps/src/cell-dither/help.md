@@ -44,6 +44,22 @@ screens…)
   Serpentine scan and the square recipes do not apply to them. Measurements comparing the
   orders are still in progress, so treat them as experiments. The seed breaks ties in "Most
   certain first".
+- **Share error by cell area:** gives bigger neighbours a bigger share of each cell's
+  error, so small cells stop collecting most of the dots in light areas. It helps when cells
+  differ a little in size, as irregular tiles do; with very mixed sizes it can make the grain
+  coarser. It does nothing for squares with Floyd–Steinberg or Atkinson.
 - **Serpentine scan:** sweeps alternate rows in opposite directions, which breaks up the
   diagonal "worms" a one-way scan leaves. Only for the "Rows" visit order.
 - **Invert:** put ink on the light areas instead (light ink on dark paper).
+
+**Limits:** some things cells cannot do, whatever the settings.
+- Cells too big for the distance you view from can't show a grey: they no longer
+  blur together, so you see separate black and white cells instead of a tone.
+- A big cell surrounded only by much smaller ones prints as a block: it is all ink or all
+  paper, a solid patch among fine grain.
+- With "Rows", cells in the same row that don't touch can make bands across the picture.
+  "Hilbert curve" or "Most certain first" avoid it.
+- Small cells tend to take the dots in light areas and the gaps in dark ones. "Share error
+  by cell area" softens this.
+- A cell that touches nothing passes its error to the nearest cells instead, so the tone
+  around it stays right, but it prints a little lighter or darker itself.
