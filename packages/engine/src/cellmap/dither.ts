@@ -85,7 +85,7 @@ export function cellDitherMonoOnMap(ink: ArrayLike<number>, grid: Grid, map: Cel
   if (o.order === "hilbert" || o.order === "priority") {
     // No scan direction to lean towards, and offset kernels assume rows: every family passes error on by shape.
     const kernel = geometricKernel(map, 0, { forwardBias: 0, strength: square ? 1 : o.spread, areaWeighted: o.shareByArea });
-    const start = Float64Array.from(target), opts = { fallback: new CellIndex(map) };
+    const start = Float64Array.from(target), opts = { fallback: new CellIndex(map), fallbackStrength: square ? 1 : o.spread };
     const assignment = o.order === "hilbert"
       ? diffuse(map, start, 1, hilbertOrder(map, cellMm), kernel, monoQuantise, opts)
       : diffusePriority(map, start, kernel, monoQuantise, o.seed, opts);
@@ -101,6 +101,6 @@ export function cellDitherMonoOnMap(ink: ArrayLike<number>, grid: Grid, map: Cel
     return { map, target, assignment };
   }
   const kernel = geometricKernel(map, angleDeg, { strength: square ? 1 : o.spread, areaWeighted: o.shareByArea });
-  const assignment = diffuse(map, Float64Array.from(target), 1, scan, kernel, monoQuantise, { fallback: new CellIndex(map) });
+  const assignment = diffuse(map, Float64Array.from(target), 1, scan, kernel, monoQuantise, { fallback: new CellIndex(map), fallbackStrength: square ? 1 : o.spread });
   return { map, target, assignment };
 }

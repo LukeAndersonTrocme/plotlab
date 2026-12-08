@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { applyStep, cellDitherMono, defaultParams, diffuse, geometricKernel, monoQuantise, resolveParams, scanOrder, type Image, type Ink, type Layers, type StepContext } from "@plotlab/engine";
-import { cellDither, dither } from "../src/index.ts";
+import { applyStep, cellDitherMono, loadRecipe, defaultParams, diffuse, geometricKernel, monoQuantise, resolveParams, scanOrder, type Image, type Ink, type Layers, type StepContext } from "@plotlab/engine";
+import { cellDither, createRegistry, dither } from "../src/index.ts";
 import { cellDitherInk, cellDitherOptions } from "../src/cell-dither/index.ts";
 
 const ink: Ink = { id: "k", name: "k", color: "#000", mix: "multiply", widthMm: 0.5 };
@@ -158,5 +158,21 @@ describe("cell-dither", () => {
     expect(issues).toEqual([]);
     expect(values.shareByArea).toBe(false);
     expect(cellDitherOptions(values).shareByArea).toBe(false);
+  });
+
+  it("a version-1 recipe (no shareByArea) loads with a warning and runs", async () => {
+    const raw = {
+      schemaVersion: 2, input: "image", target: { kind: "raster", dpi: 150 }, paper: { widthMm: 100, heightMm: 100 },
+      inks: [{ id: "k", name: "k", color: "#000", mix: "multiply", widthMm: 0.5 }],
+      steps: [{ step: "cell-dither", version: 1, params: { family: "hex", cellMm: 2, relax: 8, seed: 1, squareKernel: "floyd-steinberg", spread: 100, angle: 0, order: "scan", serpentine: true, invert: false } }],
+    };
+    const { recipe, warnings } = loadRecipe(raw, createRegistry());
+    const step = recipe.steps[0]!;
+    expect(step.version).toBe(2);
+    expect(step.params.shareByArea).toBe(false);
+    expect(warnings.some((w) => w.index === 0 && w.message.includes("cell-dither") && w.message.includes("v1"))).toBe(true);
+    const out = await run(inkImage(24, 24, (x) => x / 23), step.params as Record<string, unknown>);
+    expect([...out].every((v) => v === 0 || v === 1)).toBe(true);
+    expect(out.some((v) => v === 1)).toBe(true);
   });
 });

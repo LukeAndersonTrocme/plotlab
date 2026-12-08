@@ -118,6 +118,46 @@ describe("mass is conserved per fallback step", () => {
   });
 });
 
+describe("fallback honours the error strength", () => {
+  /** Runs `run` with a spying index; returns |Σ aⱼΔvⱼ − f·err·aᵢ| for every hand-off, found by diffing values between visits. */
+  function handOffErrors(f: number, run: (m: CellMap, values: Float64Array, quant: typeof monoQuantise, opts: { fallback: CellIndex; fallbackStrength: number }) => void): number[] {
+    const m = islands(), n = m.polygons.length, base = new CellIndex(m);
+    let calls = 0;
+    const spy = Object.assign(Object.create(base) as CellIndex, {
+      nearestUnvisited(i: number, visited: Uint8Array, kk: number) { calls++; return base.nearestUnvisited(i, visited, kk); },
+    });
+    const values = Float64Array.from({ length: n }, (_, i) => 0.1 + 0.6 * ((i * 37) % 11) / 10);
+    let seen = 0, last: { i: number; err: number; before: Float64Array } | null = null;
+    const checks: number[] = [];
+    const quant: typeof monoQuantise = (v, at, chosen) => {
+      if (last && calls > seen) {
+        let moved = 0;
+        for (let j = 0; j < n; j++) moved += m.areas[j]! * (v[j]! - last.before[j]!);
+        checks.push(Math.abs(moved - f * last.err * m.areas[last.i]!));
+        seen = calls;
+      }
+      const idx = monoQuantise(v, at, chosen);
+      last = { i: at, err: v[at]! - chosen[0]!, before: Float64Array.from(v) };
+      return idx;
+    };
+    run(m, values, quant, { fallback: spy, fallbackStrength: f });
+    return checks;
+  }
+  it("diffuse at spread 50% moves exactly half the mass", () => {
+    const checks = handOffErrors(0.5, (m, v, q, opts) => void diffuse(m, v, 1, scan(m), kernelFor(m), q, opts));
+    expect(checks.length).toBeGreaterThan(800);
+    for (const c of checks) expect(c).toBeLessThan(1e-12);
+  });
+  it("diffusePriority fallback path conserves mass, at full and half strength", () => {
+    for (const f of [1, 0.5]) {
+      // diffusePriority picks its own order, so the quantiser's `at` is the visited cell.
+      const checks = handOffErrors(f, (m, v, q, opts) => void diffusePriority(m, v, kernelFor(m), q, 1, opts));
+      expect(checks.length).toBeGreaterThan(800);
+      for (const c of checks) expect(c).toBeLessThan(1e-12);
+    }
+  });
+});
+
 describe("last cell drops, nothing hangs", () => {
   const sq = (x: number): Position[] => [[x, 0], [x + 1, 0], [x + 1, 1], [x, 1]];
   for (const cells of [1, 2]) {

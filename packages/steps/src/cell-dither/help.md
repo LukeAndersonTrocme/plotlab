@@ -47,7 +47,8 @@ screens…)
 - **Share error by cell area:** gives bigger neighbours a bigger share of each cell's
   error, so small cells stop collecting most of the dots in light areas. It helps when cells
   differ a little in size, as irregular tiles do; with very mixed sizes it can make the grain
-  coarser. It does nothing for squares with Floyd–Steinberg or Atkinson.
+  coarser. Squares, hexagons and triangles are all the same size except where the picture's
+  edge cuts them, so it mainly matters for irregular tiles (Voronoi, custom cells).
 - **Serpentine scan:** sweeps alternate rows in opposite directions, which breaks up the
   diagonal "worms" a one-way scan leaves. Only for the "Rows" visit order.
 - **Invert:** put ink on the light areas instead (light ink on dark paper).
@@ -62,4 +63,5 @@ screens…)
 - Small cells tend to take the dots in light areas and the gaps in dark ones. "Share error
   by cell area" softens this.
 - A cell that touches nothing passes its error to the nearest cells instead, so the tone
-  around it stays right, but it prints a little lighter or darker itself.
+  around it stays right. The cell itself doesn't hold a grey: it prints as plain paper in
+  light areas and solid ink in dark ones, and the cells around it make up the tone.
