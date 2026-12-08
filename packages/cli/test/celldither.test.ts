@@ -62,6 +62,9 @@ describe("codeVersionFrom", () => {
   it("adds -dirty when tracked files have changes", () => {
     expect(codeVersionFrom(git(" M x.ts\n"))).toBe("abc1234-dirty");
   });
+  it("treats a failed status check as dirty", () => {
+    expect(codeVersionFrom((args) => (args[0] === "rev-parse" ? "abc1234" : undefined))).toBe("abc1234-dirty");
+  });
   it("asks git to ignore untracked files", () => {
     const seen: string[][] = [];
     codeVersionFrom((args) => (seen.push(args), args[0] === "rev-parse" ? "abc1234" : ""));

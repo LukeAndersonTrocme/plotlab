@@ -23,13 +23,17 @@ export interface CellDitherJson {
 }
 
 /**
- * Best effort: git hash of the checkout, with "-dirty" when tracked files have uncommitted changes,
+ * Best effort: git hash of the checkout, with "-dirty" when tracked files have uncommitted changes or git status fails,
  * else the CLI package version. `run` returns a git command's stdout, or undefined if it failed. Never throws.
  */
 export function codeVersionFrom(run: (args: string[]) => string | undefined): string {
   try {
     const hash = run(["rev-parse", "--short", "HEAD"])?.trim();
-    if (hash) return run(["status", "--porcelain", "--untracked-files=no"])?.trim() ? `${hash}-dirty` : hash;
+    if (hash) {
+      // A failed status check is not proof of a clean tree, so it counts as dirty.
+      const status = run(["status", "--porcelain", "--untracked-files=no"]);
+      return status === undefined || status.trim() ? `${hash}-dirty` : hash;
+    }
   } catch {
     // fall through to the package version
   }

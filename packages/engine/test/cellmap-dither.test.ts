@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cellDitherMono, diffuse, geometricKernel, hexGrid, monoQuantise, sampleCells, makeCellMap, scanOrder, triangleGrid, type CellDitherOptions, type CellFamily } from "../src/index.ts";
+import { cellDitherMono, diffuse, geometricKernel, hexGrid, makeCellMap, monoQuantise, sampleCells, scanOrder, triangleGrid, type CellDitherOptions, type CellFamily } from "../src/index.ts";
 
 const frame = { xMm: 0, yMm: 0, widthMm: 60, heightMm: 60 };
 const grid = { width: 60, height: 60, frame };
