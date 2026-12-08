@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { budgetOnlyChange, describeEntry, enterAt, loadRecipe, sourceLabel, sourceStage, type AnyStep, type ExportFormat, type Recipe, type Source, type StageKind } from "@plotlab/engine";
 import { budgetCheck } from "@plotlab/machines";
-import { createRegistry } from "@plotlab/steps";
+import { createRegistry, presets } from "@plotlab/steps";
 import { defaultRecipe } from "./defaults.ts";
 import { HelpPanel } from "./Help.tsx";
 import { PagePanel } from "./PagePanel.tsx";
@@ -38,6 +38,7 @@ import { registerKeeper } from "./prune.ts";
 import { attachThumbnail, checkpointLabel, createCheckpoint, restoreSafely } from "./checkpoints.ts";
 import { galleryItems, pickPreset, type GalleryItem } from "./gallery.ts";
 import { focusOf, shortcut } from "./keys.ts";
+import { presetFromUrl } from "./presetUrl.ts";
 import { PresetGallery, type GalleryThumb } from "./PresetGallery.tsx";
 import { openImage, readView, SAMPLE_NAME, saveView, startSession } from "./session.ts";
 import { defaultLocalStorage, openLibrary, type Checkpoint, type Library, type ProjectStore, type Source as StoredSource } from "./storage/index.ts";
@@ -190,6 +191,17 @@ function Editor(props: { hidden: boolean }) {
       runner.dispose();
     };
   }, [runner]);
+
+  // A link like /plotlab/?preset=<id> opens that preset once the project is up; the parameter is then dropped from the URL.
+  const urlPresetDone = useRef(false);
+  useEffect(() => {
+    if (!ready || urlPresetDone.current) return;
+    urlPresetDone.current = true;
+    const { id, unknown, rest } = presetFromUrl(window.location.search, presets.map((p) => p.id));
+    if (id) void choosePreset(id);
+    else if (unknown !== null) setNotice(`No preset called "${unknown}".`);
+    if (id || unknown !== null) window.history.replaceState(null, "", window.location.pathname + rest + window.location.hash);
+  }, [ready]);
 
   // Autosave what's committed (not every mid-drag preview) into the open project.
   useEffect(() => {
