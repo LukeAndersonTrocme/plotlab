@@ -1,14 +1,17 @@
 import type { Grid } from "../step.ts";
 import type { Frame } from "../types.ts";
-import { diffuse, monoQuantise } from "./diffuse.ts";
+import { diffuse, diffusePriority, monoQuantise } from "./diffuse.ts";
 import { hexGrid, squareGrid, triangleGrid } from "./grids.ts";
 import { geometricKernel, offsetKernel, type OffsetKernelName } from "./kernels.ts";
-import { scanOrder } from "./order.ts";
+import { hilbertOrder, scanOrder } from "./order.ts";
 import { sampleCells } from "./rasterise.ts";
 import type { CellMap } from "./types.ts";
 import { voronoiCells } from "./voronoi.ts";
 
 export type CellFamily = "square" | "hex" | "triangle" | "voronoi";
+
+/** The order cells are visited in: sweeping rows, along a Hilbert curve, or the most certain cells first. */
+export type CellOrder = "scan" | "hilbert" | "priority";
 
 export interface CellDitherOptions {
   family: CellFamily;
@@ -22,6 +25,8 @@ export interface CellDitherOptions {
   spread: number;
   angleDeg: number;
   serpentine: boolean;
+  /** "scan" follows `angleDeg` and `serpentine`; the others ignore them and the offset kernels. */
+  order: CellOrder;
 }
 
 export const MAX_CELLS = 250_000;
@@ -46,6 +51,15 @@ export function makeCellMap(frame: Frame, o: CellDitherOptions): CellMap {
 export function cellDitherMono(ink: ArrayLike<number>, grid: Grid, o: CellDitherOptions): { map: CellMap; target: Float64Array; assignment: Int32Array } {
   const map = makeCellMap(grid.frame, o);
   const target = sampleCells(map, ink, 1, grid);
+  if (o.order === "hilbert" || o.order === "priority") {
+    // No scan direction to lean towards, and offset kernels assume rows: every family passes error on by shape.
+    const kernel = geometricKernel(map, 0, { forwardBias: 0, strength: o.family === "square" ? 1 : o.spread });
+    const start = Float64Array.from(target);
+    const assignment = o.order === "hilbert"
+      ? diffuse(map, start, 1, hilbertOrder(map, o.cellMm), kernel, monoQuantise)
+      : diffusePriority(map, start, kernel, monoQuantise, o.seed);
+    return { map, target, assignment };
+  }
   // Offset kernels assume rows scanned left to right, so squares always scan at angle 0 and, with
   // "By shape", pass on all the error: a rotated scan would drop error onto cells already visited.
   const square = o.family === "square";

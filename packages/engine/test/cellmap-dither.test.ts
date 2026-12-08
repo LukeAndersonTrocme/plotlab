@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { cellDitherMono, hexGrid, makeCellMap, scanOrder, triangleGrid, type CellDitherOptions, type CellFamily } from "../src/index.ts";
+import { cellDitherMono, diffuse, geometricKernel, hexGrid, makeCellMap, monoQuantise, sampleCells, scanOrder, triangleGrid, type CellDitherOptions, type CellFamily } from "../src/index.ts";
 
 const frame = { xMm: 0, yMm: 0, widthMm: 60, heightMm: 60 };
 const grid = { width: 60, height: 60, frame };
 const flat = (t: number) => new Float64Array(60 * 60).fill(t);
-const base: CellDitherOptions = { family: "square", cellMm: 1, relax: 8, seed: 1, kernel: "geometric", spread: 1, angleDeg: 0, serpentine: true };
+const base: CellDitherOptions = { family: "square", cellMm: 1, relax: 8, seed: 1, kernel: "geometric", spread: 1, angleDeg: 0, serpentine: true, order: "scan" };
 
 /** Area-weighted mean ink of the assignment. */
 function meanInk(t: number, o: CellDitherOptions): number {
@@ -77,6 +77,16 @@ describe("scan bands follow the row pitch", () => {
     // 61 x 61 mm hex frame: every scan band holds cells of one lattice row only.
     const { map } = cellDitherMono(flat(0.5), grid, { ...base, family: "hex" });
     expect(map.rowPitchMm).toBeCloseTo(1.5 * Math.sqrt(2 / (3 * Math.sqrt(3))), 12);
+  });
+  it("hex bands follow the map's row pitch, not the cell size", () => {
+    // cellMm 3 gives a hex row pitch of 1.5 s, about 2.79 mm. Banding by cellMm merges some rows; by rowPitchMm never.
+    const ink = new Float64Array(3600).fill(0.5);
+    const o: CellDitherOptions = { family: "hex", cellMm: 3, relax: 0, seed: 1, kernel: "geometric", spread: 1, angleDeg: 0, serpentine: true, order: "scan" };
+    const { map, assignment } = cellDitherMono(ink, grid, o);
+    const run = (bandMm: number) => Array.from(diffuse(map, sampleCells(map, ink, 1, grid), 1,
+      scanOrder(map, { angleDeg: 0, bandMm, serpentine: true }), geometricKernel(map, 0, { strength: 1 }), monoQuantise));
+    expect(Array.from(assignment)).toEqual(run(map.rowPitchMm!));
+    expect(Array.from(assignment)).not.toEqual(run(3)); // proves the test can tell them apart
   });
 });
 

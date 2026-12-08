@@ -22,8 +22,8 @@ screens…)
   on a big picture are refused (the limit is 250 000 cells).
 - **Evenness (irregular only):** how far the tiles are smoothed towards equal sizes. 0 is
   wild; higher is more regular.
-- **Seed (irregular only):** a different seed gives a different arrangement of tiles. The
-  same seed always gives the same one.
+- **Seed:** for irregular tiles, a different seed gives a different arrangement. For
+  "Most certain first", it breaks ties. The same seed always gives the same result.
 - **How error is passed on (squares only):** Floyd–Steinberg gives fine organic grain;
   Atkinson passes on only part of the error for cleaner highlights and shadows; "By shape"
   works from the cells' shared edges, like the other shapes.
@@ -32,6 +32,18 @@ screens…)
 - **Scan direction (hexagons, triangles, irregular):** the way the dither sweeps across the
   picture. It changes the grain, not the tones. Squares always scan along rows, left to
   right, so they have no scan direction.
+- **Visit order:** the order the cells are dithered in. "Rows" sweeps across the picture,
+  as above. "Hilbert curve" visits the cells along a space-filling curve that wanders
+  through the picture in small loops. This is only a visit order; it is not Riemersma's
+  error queue. "Most certain first" dithers the clearest light and dark cells first and
+  leaves the in-between ones to absorb the error, following Li and Mould, who process the
+  pixels closest to black or white first. In this order a cell often comes up after all the
+  cells around it; it then passes its error to the nearest cells not yet done. (Li and
+  Mould instead carry it to the next pixel processed, wherever that is; ours keeps it
+  local.) Both of these pass error on by shape, even for squares, so Scan direction,
+  Serpentine scan and the square recipes do not apply to them. Measurements comparing the
+  orders are still in progress, so treat them as experiments. The seed breaks ties in "Most
+  certain first".
 - **Serpentine scan:** sweeps alternate rows in opposite directions, which breaks up the
-  diagonal "worms" a one-way scan leaves.
+  diagonal "worms" a one-way scan leaves. Only for the "Rows" visit order.
 - **Invert:** put ink on the light areas instead (light ink on dark paper).
