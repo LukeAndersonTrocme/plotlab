@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Frame, Position } from "../src/index.ts";
-import { buildCellMap, diffuse, geometricKernel, hexGrid, monoQuantise, scanOrder, squareGrid, triangleGrid } from "../src/cellmap/index.ts";
+import { buildCellMap, diffuse, GEOMETRIC_DEFAULTS, geometricKernel, hexGrid, monoQuantise, scanOrder, squareGrid, triangleGrid } from "../src/cellmap/index.ts";
 import type { CellMap } from "../src/cellmap/index.ts";
 
 const F: Frame = { xMm: 0, yMm: 0, widthMm: 60, heightMm: 60 };
@@ -53,6 +53,23 @@ describe("geometricKernel", () => {
     const taps = geometricKernel(m, 0, { strength: 0.75 }).taps(i, false, visited);
     expect(taps.reduce((s, t) => s + t.w, 0)).toBeCloseTo(0.75, 12);
     expect(taps.some((t) => visited[t.j])).toBe(false);
+  });
+  it("areaWeighted equalises value change", () => {
+    // Cell 0 touches cells 1 (area 1) and 2 (area 3) with equal contact and distance.
+    const m: CellMap = {
+      frame: F, polygons: [[], [], []], centroids: [[0, 0], [1, 0], [-1, 0]], areas: Float64Array.of(2, 1, 3),
+      neighbours: [[{ j: 1, sharedMm: 1, vertexOnly: false }, { j: 2, sharedMm: 1, vertexOnly: false }], [], []],
+    };
+    const visited = new Uint8Array(3);
+    const plain = geometricKernel(m, 0, { forwardBias: 0 }).taps(0, false, visited);
+    expect(plain.map((t) => t.w)).toEqual([0.5, 0.5]);
+    const taps = geometricKernel(m, 0, { forwardBias: 0, areaWeighted: true }).taps(0, false, visited);
+    expect(taps.map((t) => t.w)).toEqual([0.25, 0.75]);
+    const e = 0.6, dv = taps.map((t) => (e * m.areas[0]! * t.w) / m.areas[t.j]!);
+    expect(dv[0]).toBeCloseTo(dv[1]!, 12);
+  });
+  it("default leaves areaWeighted off", () => {
+    expect(GEOMETRIC_DEFAULTS).toEqual({ vertexContact: 0.25, forwardBias: 0.5, strength: 1, areaWeighted: false });
   });
   it("favours the cell ahead over the cell behind-below on squares", () => {
     const m = squareGrid({ xMm: 0, yMm: 0, widthMm: 5, heightMm: 5 }, 1);

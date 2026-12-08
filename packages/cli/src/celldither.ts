@@ -15,7 +15,7 @@ export interface CellDitherJson {
   frame: Frame;
   params: Record<string, unknown>;
   /** The geometric kernel's constants as used, with the strength actually applied (squares always use 1). */
-  kernelConstants: { vertexContact: number; forwardBias: number; strength: number };
+  kernelConstants: { vertexContact: number; forwardBias: number; strength: number; areaWeighted: boolean };
   /** Short git hash of the code that made this file, else the package version, else "unknown". */
   codeVersion: string;
   cells: Array<{ polygon: Position[]; centroid: Position; area: number; target: number; ink: 0 | 1; neighbours: number[] }>;

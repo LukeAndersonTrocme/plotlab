@@ -36,17 +36,19 @@ export interface GeometricOptions {
   forwardBias: number;
   /** Total share of the error passed on (1 = all of it). */
   strength: number;
+  /** Multiply each weight by the receiving cell's area, so every receiver's value changes by the same amount. */
+  areaWeighted: boolean;
 }
 
-export const GEOMETRIC_DEFAULTS: GeometricOptions = { vertexContact: 0.25, forwardBias: 0.5, strength: 1 };
+export const GEOMETRIC_DEFAULTS: GeometricOptions = { vertexContact: 0.25, forwardBias: 0.5, strength: 1, areaWeighted: false };
 
 /**
  * A kernel for any cell shape: each unvisited neighbour gets a weight from the length it shares
  * with the cell (corner touches count as `vertexContact`·√area), shrunk by distance and tilted
- * towards the scan direction `angleDeg` (mirrored on reversed cells). Weights sum to `strength`.
+ * towards the scan direction `angleDeg` (mirrored on reversed cells). With `areaWeighted`, weights are also scaled by the receiver's area. Weights sum to `strength`.
  */
 export function geometricKernel(map: CellMap, angleDeg: number, o: Partial<GeometricOptions> = {}): Kernel {
-  const { vertexContact, forwardBias, strength } = { ...GEOMETRIC_DEFAULTS, ...o };
+  const { vertexContact, forwardBias, strength, areaWeighted } = { ...GEOMETRIC_DEFAULTS, ...o };
   const ax = Math.cos((angleDeg * Math.PI) / 180), ay = Math.sin((angleDeg * Math.PI) / 180);
   return {
     taps(i, reversed, visited) {
@@ -56,7 +58,7 @@ export function geometricKernel(map: CellMap, angleDeg: number, o: Partial<Geome
         if (visited[n.j]) continue;
         const cj = map.centroids[n.j]!, dx = cj[0] - ci[0], dy = cj[1] - ci[1], r = Math.hypot(dx, dy);
         const len = n.vertexOnly ? vertexContact * Math.sqrt(Math.min(map.areas[i]!, map.areas[n.j]!)) : n.sharedMm;
-        const raw = Math.max(0, (len / r) * (1 + (forwardBias * sign * (dx * ax + dy * ay)) / r));
+        const raw = Math.max(0, (len / r) * (1 + (forwardBias * sign * (dx * ax + dy * ay)) / r)) * (areaWeighted ? map.areas[n.j]! : 1);
         out.push({ j: n.j, w: raw });
         total += raw;
       }
