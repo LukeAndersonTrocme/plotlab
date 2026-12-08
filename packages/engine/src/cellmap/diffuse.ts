@@ -52,7 +52,10 @@ function passError(map: CellMap, v: Float64Array, channels: number, i: number, c
  * Returns a palette index per cell; `values` (one per cell) is not modified.
  */
 export function diffusePriority(map: CellMap, values: Float64Array, kernel: Kernel, quantise: Quantise, seed: number): Int32Array {
-  const n = map.polygons.length, v = Float64Array.from(values), out = new Int32Array(n);
+  const n = map.polygons.length;
+  if (values.length !== n) throw new Error(`diffusePriority: ${values.length} values for ${n} cells`);
+  for (let i = 0; i < n; i++) if (!Number.isFinite(values[i])) throw new Error(`diffusePriority: value ${values[i]} at cell ${i} is not finite`);
+  const v = Float64Array.from(values), out = new Int32Array(n);
   const visited = new Uint8Array(n), chosen = new Float64Array(1), rng = createRng(seed);
   const rank = new Float64Array(n);
   for (let i = 0; i < n; i++) rank[i] = rng();

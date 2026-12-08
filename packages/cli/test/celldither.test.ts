@@ -80,8 +80,9 @@ describe("celldither --render", () => {
     const png = readFileSync(join(dir, "a.png"));
     const w = png.readUInt32BE(16), h = png.readUInt32BE(20);
     const j = JSON.parse(readFileSync(join(dir, "a.json"), "utf8"));
-    expect(j.render).toEqual({ path: join(dir, "a.png"), ppmm: 5, width: w, height: h });
+    expect(j.render).toEqual({ path: join(dir, "a.png"), ppmm: 5, width: w, height: h, pxMm: [60 / w, j.frame.heightMm / h] });
     expect(w).toBe(300);
+    expect(h).toBe(Math.round(22.5 * 5)); // gradient.png is 128×48 px, so 60 mm wide is 22.5 mm tall
     expect(png[24]).toBe(8);
     expect(png[25]).toBe(0);
   });
@@ -92,6 +93,16 @@ describe("celldither --render", () => {
       expect(r.status).toBe(1);
       expect(r.stderr).toContain(`"${v}"`);
     }
+  });
+  it("rejects --ppmm without --render", () => {
+    const dir = tmp();
+    const r = run(["celldither", "golden/fixtures/gradient.png", "-o", join(dir, "a.json"), "--ppmm", "5"]);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain("--ppmm only applies with --render");
+  });
+  it("rejects a ppmm that rounds the render to zero pixels", () => {
+    const frame = { xMm: 0, yMm: 0, widthMm: 20, heightMm: 2 };
+    expect(() => renderCells(squareGrid(frame, 1), new Array(40).fill(0), frame, 0.2)).toThrow("--ppmm 0.2 makes the render 4×0 px; use a larger --ppmm");
   });
   it("has render null without --render", () => {
     expect(cellDitherJson(grey(20, 10, 0.5), { family: "hex", cellMm: 2 }).render).toBeNull();

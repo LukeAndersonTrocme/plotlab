@@ -111,6 +111,12 @@ describe("cell-dither", () => {
     });
   }
 
+  it("hilbert and priority each differ from scan on hexagons", async () => {
+    const img = inkImage(48, 32, (x) => x / 47);
+    const scan = await run(img, { family: "hex", order: "scan" });
+    for (const order of ["hilbert", "priority"]) expect(await run(img, { family: "hex", order }), order).not.toEqual(scan);
+  });
+
   it("squares ignore squareKernel when order is not scan", async () => {
     const img = inkImage(40, 40, (x) => x / 39);
     for (const order of ["hilbert", "priority"]) {

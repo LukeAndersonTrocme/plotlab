@@ -85,7 +85,7 @@ export const cellDither = defineStep({
     order: {
       type: "enum",
       label: "Visit order",
-      help: "The order the cells are dithered in. 'Rows' sweeps across the picture. 'Hilbert curve' wanders through it in small loops. 'Most certain first' does the clearest light and dark cells first and leaves the in-between ones to absorb their error. The last two pass error on by shape, even for squares.",
+      help: "The order the cells are dithered in. 'Rows' sweeps across the picture. 'Hilbert curve' wanders through it in small loops. 'Most certain first' does the clearest light and dark cells first and leaves the in-between ones to absorb their error. The last two pass error on by shape, even for squares, and ignore Scan direction and Serpentine scan.",
       options: [
         { value: "scan", label: "Rows" },
         { value: "hilbert", label: "Hilbert curve" },
@@ -93,7 +93,7 @@ export const cellDither = defineStep({
       ],
       default: "scan",
     },
-    serpentine: { type: "boolean", label: "Serpentine scan", help: "Sweep alternate rows in opposite directions, which breaks up diagonal worm patterns.", default: true },
+    serpentine: { type: "boolean", label: "Serpentine scan", help: "Sweep alternate rows in opposite directions, which breaks up diagonal worm patterns. Only for the 'Rows' visit order.", default: true },
     invert: { type: "boolean", label: "Invert", help: "Put ink on the light areas instead of the dark ones.", default: false },
   },
   help: help["cell-dither"] ?? "",

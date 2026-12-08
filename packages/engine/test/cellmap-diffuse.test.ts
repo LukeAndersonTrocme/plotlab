@@ -96,6 +96,12 @@ describe("diffusePriority", () => {
     expect([...out]).toEqual([0, 0, 0, 1]);
   });
 
+  it("refuses values of the wrong length or not finite", () => {
+    const m = squareGrid(frameAt0(3, 1), 1), k = kernelFor(m);
+    expect(() => diffusePriority(m, Float64Array.from([0.5, 0.5]), k, monoQuantise, 1)).toThrow("2 values for 3 cells");
+    expect(() => diffusePriority(m, Float64Array.from([0.5, NaN, 0.5]), k, monoQuantise, 1)).toThrow("value NaN at cell 1 is not finite");
+  });
+
   it("black stays black, white stays white", () => {
     const m = hexGrid(frameAt0(20, 20), 1), k = kernelFor(m);
     expect([...diffusePriority(m, flat(m, 0), k, monoQuantise, 1)].every((x) => x === 0)).toBe(true);

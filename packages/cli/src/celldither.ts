@@ -20,8 +20,11 @@ export interface CellDitherJson {
   codeVersion: string;
   cells: Array<{ polygon: Position[]; centroid: Position; area: number; target: number; ink: 0 | 1; neighbours: number[] }>;
   counts: { "0": number; "1": number };
-  /** The PNG painted by `--render`, or null when none was asked for. */
-  render: { path: string; ppmm: number; width: number; height: number } | null;
+  /**
+   * The PNG painted by `--render`, or null when none was asked for. `pxMm` is one pixel's actual width and
+   * height in mm; it can differ slightly from 1/ppmm because width and height are rounded to whole pixels.
+   */
+  render: { path: string; ppmm: number; width: number; height: number; pxMm: [number, number] } | null;
 }
 
 /**
@@ -89,6 +92,7 @@ export const MAX_PPMM = 64;
 export function renderCells(map: CellMap, assignment: ArrayLike<number>, frame: Frame, ppmm: number): { width: number; height: number; data: Uint8Array } {
   const width = Math.round(frame.widthMm * ppmm);
   const height = Math.round(frame.heightMm * ppmm);
+  if (width < 1 || height < 1) throw new Error(`--ppmm ${ppmm} makes the render ${width}×${height} px; use a larger --ppmm`);
   const owner = ownerRaster(map, { width, height, frame });
   const data = new Uint8Array(width * height);
   for (let k = 0; k < data.length; k++) {
@@ -142,7 +146,7 @@ export function celldither(args: string[], usage: string): number {
   if (values.render) {
     const px = renderCells(map, assignment, json.frame, ppmm);
     writeFileSync(values.render, encodePng({ width: px.width, height: px.height, format: "gray", data: px.data }, ppmm * 25.4));
-    json.render = { path: values.render, ppmm, width: px.width, height: px.height };
+    json.render = { path: values.render, ppmm, width: px.width, height: px.height, pxMm: [json.frame.widthMm / px.width, json.frame.heightMm / px.height] };
   }
   writeFileSync(values.out, JSON.stringify(json) + "\n");
   process.stdout.write(`${values.out}  ${json.cells.length} cells  ink ${json.counts["1"]}, paper ${json.counts["0"]}\n`);
