@@ -1,5 +1,12 @@
 import { createRng } from "../rng.ts";
+import { CellIndex } from "./nearest.ts";
 import type { CellMap, Kernel, Quantise, ScanOrder, Tap } from "./types.ts";
+
+/** Opt-in: error with no touching unvisited cell goes to the nearest unvisited cells by centroid distance. */
+export interface DiffuseOptions { fallback?: CellIndex }
+
+/** How many nearest cells share a fallback hand-off. */
+const FALLBACK_CELLS = 6;
 
 /** Ink (index 1) when the running value reaches one half, else paper (index 0). */
 export const monoQuantise: Quantise = (v, at, chosen) => {
@@ -11,18 +18,33 @@ export const monoQuantise: Quantise = (v, at, chosen) => {
 /**
  * Error diffusion over cells: visit in scan order, quantise, and pass the error on to unvisited
  * tap cells. Error mass is conserved (scaled by area ratio when cell areas differ).
- * Returns a palette index per cell; `values` (cells × channels) is not modified.
+ * With `opts.fallback`, a cell none of whose taps is unvisited sends its error to the 6 nearest unvisited
+ * cells instead of dropping it. Returns a palette index per cell; `values` (cells × channels) is not modified.
  */
-export function diffuse(map: CellMap, values: Float64Array, channels: number, scan: ScanOrder, kernel: Kernel, quantise: Quantise): Int32Array {
+export function diffuse(map: CellMap, values: Float64Array, channels: number, scan: ScanOrder, kernel: Kernel, quantise: Quantise, opts: DiffuseOptions = {}): Int32Array {
   const v = Float64Array.from(values), out = new Int32Array(map.polygons.length);
   const visited = new Uint8Array(out.length), chosen = new Float64Array(channels);
   for (const i of scan.order) {
     const at = i * channels, index = quantise(v, at, chosen);
     out[i] = index;
     visited[i] = 1;
-    passError(map, v, channels, i, chosen, kernel.taps(i, scan.reversed[i] === 1, visited), visited);
+    const taps = kernel.taps(i, scan.reversed[i] === 1, visited);
+    if (opts.fallback && !taps.some(({ j }) => !visited[j])) {
+      const near = nearestTaps(map, opts.fallback, i, visited);
+      if (near.length > 0) { passError(map, v, channels, i, chosen, near, visited); continue; }
+    }
+    passError(map, v, channels, i, chosen, taps, visited);
   }
   return out;
+}
+
+/** The nearest unvisited cells to cell i as taps weighted 1/r, summing to 1. Empty when none remain. */
+function nearestTaps(map: CellMap, index: CellIndex, i: number, visited: Uint8Array): Tap[] {
+  const near = index.nearestUnvisited(i, visited, FALLBACK_CELLS), [px, py] = map.centroids[i]!;
+  const raw = near.map((j) => 1 / Math.max(Math.hypot(map.centroids[j]![0] - px, map.centroids[j]![1] - py), 1e-9));
+  let sum = 0;
+  for (const w of raw) sum += w;
+  return near.map((j, t) => ({ j, w: raw[t]! / sum }));
 }
 
 /**
@@ -49,9 +71,11 @@ function passError(map: CellMap, v: Float64Array, channels: number, i: number, c
  * is often visited after all its neighbours; its error then goes to the nearest cells not yet visited
  * (see `passToNearestUnvisited`), where Li & Mould carry it to the next pixel processed. Values are not
  * clamped, so error mass is conserved exactly, except for the last cell's error, which has nowhere to go.
+ * With `opts.fallback`, error the ring search cannot place (it finds no unvisited cell through `neighbours`,
+ * e.g. isolated islands) goes to the 6 nearest unvisited cells by centroid distance.
  * Returns a palette index per cell; `values` (one per cell) is not modified.
  */
-export function diffusePriority(map: CellMap, values: Float64Array, kernel: Kernel, quantise: Quantise, seed: number): Int32Array {
+export function diffusePriority(map: CellMap, values: Float64Array, kernel: Kernel, quantise: Quantise, seed: number, opts: DiffuseOptions = {}): Int32Array {
   const n = map.polygons.length;
   if (values.length !== n) throw new Error(`diffusePriority: ${values.length} values for ${n} cells`);
   for (let i = 0; i < n; i++) if (!Number.isFinite(values[i])) throw new Error(`diffusePriority: value ${values[i]} at cell ${i} is not finite`);
@@ -71,7 +95,7 @@ export function diffusePriority(map: CellMap, values: Float64Array, kernel: Kern
     const taps = kernel.taps(i, false, visited).filter(({ j }) => !visited[j]);
     const changed = taps.length > 0
       ? (passError(map, v, 1, i, chosen, taps, visited), taps.map(({ j }) => j))
-      : passToNearestUnvisited(map, v, i, v[i]! - chosen[0]!, visited);
+      : passToNearestUnvisited(map, v, i, v[i]! - chosen[0]!, visited, opts.fallback);
     for (const j of changed) heap.push(j, keyOf(j));
   }
   return out;
@@ -83,7 +107,7 @@ export function diffusePriority(map: CellMap, values: Float64Array, kernel: Kern
  * err·aᵢ/A with A = Σ_{j∈R} aⱼ, so Σ aⱼ·(err·aᵢ/A) = err·aᵢ and mass is conserved. Returns the cells
  * changed (none when err is zero or no unvisited cell is reachable).
  */
-function passToNearestUnvisited(map: CellMap, v: Float64Array, i: number, err: number, visited: Uint8Array): number[] {
+function passToNearestUnvisited(map: CellMap, v: Float64Array, i: number, err: number, visited: Uint8Array, fallback?: CellIndex): number[] {
   if (err === 0) return [];
   const seen = new Set([i]);
   for (let ring = [i]; ring.length > 0;) {
@@ -99,7 +123,11 @@ function passToNearestUnvisited(map: CellMap, v: Float64Array, i: number, err: n
     }
     ring = next;
   }
-  return [];
+  if (!fallback) return [];
+  const near = nearestTaps(map, fallback, i, visited);
+  const ai = map.areas[i]!;
+  for (const { j, w } of near) v[j]! += ai === map.areas[j]! ? err * w : (err * ai * w) / map.areas[j]!;
+  return near.map(({ j }) => j);
 }
 
 /** Binary heap of (cell, key) with a custom "a comes before b" test; stale entries are left for the caller to skip. */
