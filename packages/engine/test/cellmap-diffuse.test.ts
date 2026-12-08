@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Frame } from "../src/index.ts";
-import { scanOrder, squareGrid } from "../src/cellmap/index.ts";
+import type { CellMap, Kernel } from "../src/cellmap/index.ts";
+import { diffusePriority, geometricKernel, hexGrid, monoQuantise, scanOrder, squareGrid, voronoiCells } from "../src/cellmap/index.ts";
 
 const frameAt0 = (w: number, h: number): Frame => ({ xMm: 0, yMm: 0, widthMm: w, heightMm: h });
 
@@ -30,5 +31,53 @@ describe("scanOrder", () => {
   });
   it("90° scans columns, right column first (the bands turn with the scan)", () => {
     expect([...scanOrder(squareGrid(frameAt0(2, 2), 1), { angleDeg: 90, bandMm: 1, serpentine: false }).order]).toEqual([1, 3, 0, 2]);
+  });
+});
+
+describe("diffusePriority", () => {
+  const kernelFor = (m: CellMap) => geometricKernel(m, 0, { forwardBias: 0, strength: 1 });
+  const flat = (m: CellMap, t: number) => new Float64Array(m.polygons.length).fill(t);
+
+  it("visits the most decided cell first", () => {
+    const m = squareGrid(frameAt0(3, 1), 1), inner = kernelFor(m), seen: number[] = [];
+    const recording: Kernel = { taps: (i, reversed, visited) => (seen.push(i), inner.taps(i, reversed, visited)) };
+    diffusePriority(m, Float64Array.from([0.5, 0.95, 0.4]), recording, monoQuantise, 1);
+    // Cell 1 (0.95) goes first and passes −0.05 half each way: cell 0 → 0.475, cell 2 → 0.375, so cell 2 is next.
+    expect(seen).toEqual([1, 2, 0]);
+  });
+
+  it("deterministic per seed on a flat patch", () => {
+    const m = hexGrid(frameAt0(30, 30), 1), v = flat(m, 0.5), k = kernelFor(m);
+    const a = diffusePriority(m, v, k, monoQuantise, 1);
+    expect(diffusePriority(m, v, k, monoQuantise, 1)).toEqual(a);
+    expect(diffusePriority(m, v, k, monoQuantise, 2)).not.toEqual(a);
+  });
+
+  it("does not modify values", () => {
+    const m = hexGrid(frameAt0(10, 10), 1), v = flat(m, 0.3);
+    diffusePriority(m, v, kernelFor(m), monoQuantise, 1);
+    expect(v).toEqual(flat(m, 0.3));
+  });
+
+  it("conserves tone on a flat patch", () => {
+    const F = frameAt0(60, 60);
+    for (const m of [hexGrid(F, 1), voronoiCells(F, 1, { relax: 8, seed: 1 })]) {
+      for (const t of [0.25, 0.5]) {
+        const out = diffusePriority(m, flat(m, t), kernelFor(m), monoQuantise, 1);
+        let ink = 0, area = 0;
+        m.centroids.forEach(([x, y], i) => {
+          if (Math.min(x, y, 60 - x, 60 - y) < 5) return;
+          ink += out[i]! * m.areas[i]!;
+          area += m.areas[i]!;
+        });
+        expect(Math.abs(ink / area - t)).toBeLessThan(0.01);
+      }
+    }
+  });
+
+  it("black stays black, white stays white", () => {
+    const m = hexGrid(frameAt0(20, 20), 1), k = kernelFor(m);
+    expect([...diffusePriority(m, flat(m, 0), k, monoQuantise, 1)].every((x) => x === 0)).toBe(true);
+    expect([...diffusePriority(m, flat(m, 1), k, monoQuantise, 1)].every((x) => x === 1)).toBe(true);
   });
 });
