@@ -27,6 +27,12 @@ describe("cellDitherJson", () => {
     expect(j.codeVersion.length).toBeGreaterThan(0);
     expect(cellDitherJson(grey(20, 10, 0.5), { family: "square", cellMm: 2, spread: 80 }).kernelConstants.strength).toBe(1);
   });
+  it("reports forwardBias 0 for the hilbert and priority orders", () => {
+    const j = cellDitherJson(grey(20, 10, 0.5), { family: "hex", cellMm: 2, order: "priority" });
+    expect(j.params.order).toBe("priority");
+    expect(j.kernelConstants.forwardBias).toBe(0);
+    expect(cellDitherJson(grey(20, 10, 0.5), { family: "square", cellMm: 2, order: "hilbert" }).kernelConstants.forwardBias).toBe(0);
+  });
   it("--width-mm scales the frame", () => {
     const j = cellDitherJson(grey(20, 10, 0.5), { family: "hex", cellMm: 2 }, 100);
     expect(j.frame).toEqual({ xMm: 0, yMm: 0, widthMm: 100, heightMm: 50 });

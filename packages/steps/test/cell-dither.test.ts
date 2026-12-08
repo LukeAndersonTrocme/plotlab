@@ -90,4 +90,33 @@ describe("cell-dither", () => {
     expect(await run(img, { family: "voronoi", seed: 1 })).toEqual(a);
     expect(await run(img, { family: "voronoi", seed: 2 })).not.toEqual(a);
   });
+
+  it("order defaults to scan and leaves output unchanged", async () => {
+    const img = inkImage(48, 32, (x) => x / 47);
+    for (const family of families) {
+      expect(await run(img, { family, order: "scan" })).toEqual(await run(img, { family }));
+    }
+  });
+
+  for (const order of ["hilbert", "priority"]) {
+    it(`${order} gives valid 1-bit layers in every family`, async () => {
+      const img = inkImage(40, 40, () => 0.3, { xMm: 0, yMm: 0, widthMm: 40, heightMm: 40 });
+      for (const family of families) {
+        const d = await run(img, { family, order, cellMm: 2 });
+        expect([...d].every((v) => v === 0 || v === 1), `${family} ${order}`).toBe(true);
+        let n = 0, count = 0;
+        for (let y = 8; y < 32; y++) for (let x = 8; x < 32; x++) { n += d[y * 40 + x]!; count++; }
+        expect(Math.abs(n / count - 0.3), `${family} ${order} ink ${n / count}`).toBeLessThan(0.03);
+      }
+    });
+  }
+
+  it("squares ignore squareKernel when order is not scan", async () => {
+    const img = inkImage(40, 40, (x) => x / 39);
+    for (const order of ["hilbert", "priority"]) {
+      const a = await run(img, { family: "square", order, cellMm: 2, squareKernel: "floyd-steinberg" });
+      const b = await run(img, { family: "square", order, cellMm: 2, squareKernel: "geometric" });
+      expect(a).toEqual(b);
+    }
+  });
 });

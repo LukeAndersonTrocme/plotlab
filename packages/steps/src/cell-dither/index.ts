@@ -1,7 +1,8 @@
-import { cellDitherMono, defineStep, luminance, type RawImage, ownerRaster, seedParam, type CellDitherOptions, type CellFamily, type Layers, type OffsetKernelName, type ParamValues } from "@plotlab/engine";
+import { cellDitherMono, defineStep, luminance, type RawImage, ownerRaster, seedParam, type CellDitherOptions, type CellFamily, type CellOrder, type Layers, type OffsetKernelName, type ParamValues } from "@plotlab/engine";
 import { help } from "../help.generated.ts";
 
 const FAMILIES = ["square", "hex", "triangle", "voronoi"];
+const ORDERS = ["scan", "hilbert", "priority"];
 
 export const cellDither = defineStep({
   id: "cell-dither",
@@ -46,7 +47,7 @@ export const cellDither = defineStep({
       unit: "",
       visibleWhen: { param: "family", equals: ["voronoi"] },
     },
-    seed: { ...seedParam(), visibleWhen: { param: "family", equals: ["voronoi"] } },
+    seed: { ...seedParam(), help: "Voronoi: a different seed gives a different arrangement of tiles. Most certain first: it breaks ties between equally certain cells. The same seed always gives the same result." },
     squareKernel: {
       type: "enum",
       label: "How error is passed on",
@@ -81,6 +82,17 @@ export const cellDither = defineStep({
       unit: "deg",
       visibleWhen: { param: "family", equals: ["hex", "triangle", "voronoi"] },
     },
+    order: {
+      type: "enum",
+      label: "Visit order",
+      help: "The order the cells are dithered in. 'Rows' sweeps across the picture. 'Hilbert curve' wanders through it in small loops. 'Most certain first' does the clearest light and dark cells first and leaves the in-between ones to absorb their error. The last two pass error on by shape, even for squares.",
+      options: [
+        { value: "scan", label: "Rows" },
+        { value: "hilbert", label: "Hilbert curve" },
+        { value: "priority", label: "Most certain first" },
+      ],
+      default: "scan",
+    },
     serpentine: { type: "boolean", label: "Serpentine scan", help: "Sweep alternate rows in opposite directions, which breaks up diagonal worm patterns.", default: true },
     invert: { type: "boolean", label: "Invert", help: "Put ink on the light areas instead of the dark ones.", default: false },
   },
@@ -109,6 +121,7 @@ export function cellDitherInk(img: RawImage, invert: boolean): Float64Array {
 /** Step parameters as engine options (shared with the command line). */
 export function cellDitherOptions(p: ParamValues<typeof cellDither.params>): CellDitherOptions {
   const family = FAMILIES.includes(p.family) ? (p.family as CellFamily) : "hex";
+  const order = ORDERS.includes(p.order) ? (p.order as CellOrder) : "scan";
   return {
     family,
     cellMm: p.cellMm,
@@ -118,5 +131,6 @@ export function cellDitherOptions(p: ParamValues<typeof cellDither.params>): Cel
     spread: p.spread / 100,
     angleDeg: p.angle,
     serpentine: p.serpentine,
+    order,
   };
 }

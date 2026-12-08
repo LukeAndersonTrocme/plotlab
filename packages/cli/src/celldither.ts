@@ -69,7 +69,7 @@ export function cellDitherJson(img: RawImage, rawParams: Record<string, unknown>
     counts[v === 1 ? "1" : "0"]++;
     return { polygon, centroid: map.centroids[i]!, area: map.areas[i]!, target: target[i]!, ink: v as 0 | 1, neighbours: map.neighbours[i]!.map((n) => n.j) };
   });
-  return { step: "cell-dither", version: cellDither.version, frame, params: { ...values }, kernelConstants: { ...GEOMETRIC_DEFAULTS, strength: options.family === "square" ? 1 : options.spread }, codeVersion: codeVersion(), cells, counts };
+  return { step: "cell-dither", version: cellDither.version, frame, params: { ...values }, kernelConstants: { ...GEOMETRIC_DEFAULTS, forwardBias: options.order === "scan" ? GEOMETRIC_DEFAULTS.forwardBias : 0, strength: options.family === "square" ? 1 : options.spread }, codeVersion: codeVersion(), cells, counts };
 }
 
 function parseValue(s: string): unknown {
