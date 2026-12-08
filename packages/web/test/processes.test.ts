@@ -537,6 +537,10 @@ describe("tryBox", () => {
   it("is empty without presets", () => {
     expect(p.tryBox(page("tone/a.md", {}), titles)).toEqual({ md: "", warnings: [] });
   });
+  it("escapes Markdown characters in titles", () => {
+    const r = p.tryBox(page("tone/a.md", { presets: ["x"] }), new Map([["x", "A*b_c [d] `e` \\f"]]));
+    expect(r.md).toContain("[A\\*b\\_c \\[d\\] \\`e\\` \\\\f](");
+  });
   it("survives rewriteLinks untouched", () => {
     const pg = page("tone/a.md", { presets: ["stipple"] });
     const r = p.tryBox(pg, titles);

@@ -199,8 +199,8 @@ function Editor(props: { hidden: boolean }) {
     if (!ready || urlPresetDone.current) return;
     urlPresetDone.current = true;
     const { id, unknown, rest } = presetFromUrl(window.location.search, presets.map((p) => p.id));
-    if (id) void choosePreset(id);
-    else if (unknown !== null) setNotice(`No preset called "${unknown}".`);
+    if (id) void choosePreset(id, true);
+    else if (unknown !== null) setNotice((n) => (n ? `${n}\nNo preset called "${unknown}".` : `No preset called "${unknown}".`));
     if (id || unknown !== null) window.history.replaceState(null, "", window.location.pathname + rest + window.location.hash);
   }, [ready]);
 
@@ -334,7 +334,8 @@ function Editor(props: { hidden: boolean }) {
     runner.closeGallery();
   };
   /** Picking a preset saves the current settings as a checkpoint first, then replaces the steps. */
-  const choosePreset = async (id: string) => {
+  const choosePreset = async (id: string, keepNotice = false) => {
+    const say = (m: string) => setNotice((n) => (keepNotice && n ? `${n}\n${m}` : m));
     const before = recipeRef.current;
     closeGallery();
     try {
@@ -347,9 +348,9 @@ function Editor(props: { hidden: boolean }) {
       }
       setDirty(false);
       apply(r.recipe, false);
-      setNotice(r.message);
+      say(r.message);
     } catch (e) {
-      setNotice(`Couldn't save your settings as a checkpoint first, so the preset wasn't applied: ${errText(e)}`);
+      say(`Couldn't save your settings as a checkpoint first, so the preset wasn't applied: ${errText(e)}`);
     }
   };
 

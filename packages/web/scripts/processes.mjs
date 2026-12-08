@@ -158,7 +158,7 @@ export function tryBox(page, titles) {
       warnings.push(`${page.path}: presets id ${id} is not a plotlab preset`);
       continue;
     }
-    links.push(`[${title.replace(/[[\]]/g, "\\$&")}](${up}?preset=${encodeURIComponent(id)})`);
+    links.push(`[${title.replace(/[\\*_[\]`]/g, "\\$&")}](${up}?preset=${encodeURIComponent(id)})`);
   }
   if (links.length === 0) return { md: "", warnings };
   return { md: `::: try\nTry it in plotlab: ${links.join(" · ")}\n:::\n`, warnings };

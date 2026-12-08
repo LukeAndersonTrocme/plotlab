@@ -1,3 +1,5 @@
+// NOTE: the map is derived from wiki content (titles and `plotlab:` tags). The deploy workflow
+// regenerates it before testing, so wiki edits on main never block a deploy.
 // Generates packages/web/src/wikiLinks.generated.ts: for each plotlab step id, the processes
 // wiki pages that tag it with `plotlab:`. The help panel links to them.
 //

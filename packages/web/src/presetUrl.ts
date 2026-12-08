@@ -5,6 +5,6 @@ export function presetFromUrl(search: string, ids: readonly string[]): { id: str
   params.delete("preset");
   const q = params.toString();
   const rest = q ? `?${q}` : "";
-  if (asked === null) return { id: null, unknown: null, rest };
+  if (asked === null || asked === "") return { id: null, unknown: null, rest };
   return ids.includes(asked) ? { id: asked, unknown: null, rest } : { id: null, unknown: asked, rest };
 }
