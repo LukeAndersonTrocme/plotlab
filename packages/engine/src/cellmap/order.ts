@@ -29,3 +29,41 @@ export function scanOrder(map: CellMap, o: { angleDeg: number; bandMm: number; s
   if (o.serpentine) for (let i = 0; i < n; i++) reversed[i] = band[i]! % 2 === 1 ? 1 : 0;
   return { order, reversed };
 }
+
+/** Hilbert index of cell (x, y) on a 2^k × 2^k lattice (standard iterative xy2d). Plain doubles: d reaches 2^30 at k = 15. */
+function hilbertIndex(k: number, px: number, py: number): number {
+  let x = px, y = py, d = 0;
+  const n = 2 ** k;
+  for (let s = n / 2; s >= 1; s /= 2) {
+    const rx = (x & s) > 0 ? 1 : 0, ry = (y & s) > 0 ? 1 : 0;
+    d += s * s * ((3 * rx) ^ ry);
+    if (ry === 0) {
+      if (rx === 1) { x = n - 1 - x; y = n - 1 - y; }
+      const t = x; x = y; y = t;
+    }
+  }
+  return d;
+}
+
+/**
+ * Hilbert visit order: cells are visited along a Hilbert curve laid over the square of side
+ * max(frame width, height) anchored at the frame's top-left corner, at least two curve cells per tile side.
+ * This is a visit order only (error still goes to unvisited neighbours through the kernel);
+ * it is not Riemersma's error queue. `reversed` is all 0.
+ */
+export function hilbertOrder(map: CellMap, cellMm: number): ScanOrder {
+  const n = map.polygons.length, { xMm, yMm, widthMm, heightMm } = map.frame;
+  const S = Math.max(widthMm, heightMm);
+  let k = 0;
+  while (k < 15 && 2 ** k < (2 * S) / cellMm) k++;
+  const side = 2 ** k, max = side - 1;
+  const q = (v: number) => Math.min(max, Math.max(0, Math.floor((v / S) * side)));
+  const d = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    const [x, y] = map.centroids[i]!;
+    d[i] = hilbertIndex(k, q(x - xMm), q(y - yMm));
+  }
+  const order = Int32Array.from({ length: n }, (_, i) => i);
+  order.sort((a, b) => d[a]! - d[b]! || a - b);
+  return { order, reversed: new Uint8Array(n) };
+}
