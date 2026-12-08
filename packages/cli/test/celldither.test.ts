@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import type { RawImage } from "@plotlab/engine";
-import { cellDitherJson } from "../src/celldither.ts";
+import { cellDitherJson, codeVersionFrom } from "../src/celldither.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const main = join(root, "packages", "cli", "src", "main.ts");
@@ -51,5 +51,20 @@ describe("plotlab celldither", () => {
     const r = run(["celldither", "golden/fixtures/drawing.svg", "-o", join(tmpdir(), "x.json")]);
     expect(r.status).toBe(1);
     expect(r.stderr).toContain("celldither needs a raster image");
+  });
+});
+
+describe("codeVersionFrom", () => {
+  const git = (status: string) => (args: string[]) => (args[0] === "rev-parse" ? "abc1234\n" : args[0] === "status" ? status : undefined);
+  it("is the bare hash for a clean checkout", () => {
+    expect(codeVersionFrom(git(""))).toBe("abc1234");
+  });
+  it("adds -dirty when tracked files have changes", () => {
+    expect(codeVersionFrom(git(" M x.ts\n"))).toBe("abc1234-dirty");
+  });
+  it("asks git to ignore untracked files", () => {
+    const seen: string[][] = [];
+    codeVersionFrom((args) => (seen.push(args), args[0] === "rev-parse" ? "abc1234" : ""));
+    expect(seen).toContainEqual(["status", "--porcelain", "--untracked-files=no"]);
   });
 });

@@ -22,19 +22,33 @@ export interface CellDitherJson {
   counts: { "0": number; "1": number };
 }
 
-/** Best effort: git hash of the checkout this CLI runs from, else the CLI package version. Never throws. */
-function codeVersion(): string {
+/**
+ * Best effort: git hash of the checkout, with "-dirty" when tracked files have uncommitted changes,
+ * else the CLI package version. `run` returns a git command's stdout, or undefined if it failed. Never throws.
+ */
+export function codeVersionFrom(run: (args: string[]) => string | undefined): string {
   try {
-    const hash = execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: dirname(fileURLToPath(import.meta.url)), encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
-    if (hash) return hash;
+    const hash = run(["rev-parse", "--short", "HEAD"])?.trim();
+    if (hash) return run(["status", "--porcelain", "--untracked-files=no"])?.trim() ? `${hash}-dirty` : hash;
   } catch {
-    // not a git checkout, or git is missing
+    // fall through to the package version
   }
   try {
     return (createRequire(import.meta.url)("../package.json") as { version?: string }).version ?? "unknown";
   } catch {
     return "unknown";
   }
+}
+
+function codeVersion(): string {
+  const cwd = dirname(fileURLToPath(import.meta.url));
+  return codeVersionFrom((args) => {
+    try {
+      return execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+    } catch {
+      return undefined; // not a git checkout, or git is missing
+    }
+  });
 }
 
 /** Run the cell-dither step's engine on an image and describe every cell. `widthMm` defaults to the pixel width (1 px = 1 mm). */
