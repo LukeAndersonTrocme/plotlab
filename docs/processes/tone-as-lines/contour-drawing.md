@@ -2,6 +2,8 @@
 title: Contour drawing
 family: tone-as-lines
 summary: A picture drawn as lines along the edges and across the forms, from a plain outline to dense lines that wrap round the shape.
+plotlab: [centerline, bands]
+presets: [centerline, contours]
 related: [flow-lines, stencil, cmyk-line-density, line-density-grid]
 artists: [mike-lyon, tri-shiba]
 draft: true

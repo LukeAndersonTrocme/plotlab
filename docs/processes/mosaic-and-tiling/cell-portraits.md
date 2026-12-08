@@ -2,6 +2,7 @@
 title: Painted cells and dabs
 family: mosaic-and-tiling
 summary: A portrait broken into a grid, with a small hand-made mark of colour standing in for each pixel.
+presets: [vector-mosaic, pixel-bands]
 related: [pixel-grid, photomosaic, material-mosaics, mechanical-mirrors]
 artists: [rachelle-kearns, chuck-close, yosoyletali]
 draft: true

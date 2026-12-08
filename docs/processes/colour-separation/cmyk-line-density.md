@@ -4,6 +4,7 @@ family: colour-separation
 summary: A colour picture plotted in cyan, magenta, yellow and black lines, each ink hatched at its own angle and spaced by how much of that ink the spot needs.
 related: [line-density-grid, rgb-lines, digital-engraving, flow-lines, moire]
 plotlab: cmyk
+presets: [cmyk-print]
 artists: [spongenuity]
 draft: true
 ---

@@ -4,6 +4,7 @@ family: tone-as-marks
 summary: Spots, mazes and holes grown like an animal's coat, following the picture's tones.
 related: [stippling, dithering, flow-lines]
 plotlab: reaction
+presets: [turing]
 artists: []
 draft: true
 ---

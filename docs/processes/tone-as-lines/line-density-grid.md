@@ -2,6 +2,7 @@
 title: Line density grid
 family: tone-as-lines
 summary: The picture cut into square patches, each filled with short lines whose spacing and direction set its tone.
+presets: [pixel-bands]
 related: [digital-engraving, cmyk-line-density, pixel-grid, flow-lines]
 artists: [timo-lenton, andrewjamesart, ulisseslocks, loackme]
 draft: true
