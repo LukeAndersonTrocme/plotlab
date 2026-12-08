@@ -2,6 +2,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { presets } from "@plotlab/steps";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error plain .mjs script, no types
 import * as p from "../scripts/processes.mjs";
@@ -502,5 +503,81 @@ describe.skipIf(!hasPandoc)("footer", () => {
       expect(html).toContain("started by");
       expect(html).toContain("https://www.bosnyart.com");
     }
+  });
+});
+
+describe("presetTitles and stepIds", () => {
+  const stepsSrc = join(__dirname, "../../steps/src");
+  it("presetTitles matches the presets export (drift guard)", () => {
+    const parsed = p.presetTitles(readFileSync(join(stepsSrc, "presets.ts"), "utf8"));
+    expect([...parsed.entries()]).toEqual(presets.map((x) => [x.id, x.title]));
+  });
+  it("stepIds lists the step folders with a help.md", () => {
+    const ids = p.stepIds(stepsSrc);
+    expect(ids.has("stipple")).toBe(true);
+    expect(ids.has("nope")).toBe(false);
+  });
+});
+
+describe("tryBox", () => {
+  const titles = new Map([["stipple", "Stipple portrait"], ["tsp-line", "One-line stipple (TSP)"]]);
+  const page = (path: string, data: Record<string, unknown>) => ({ path, slug: path.replace(/^.*\//, "").replace(/\.md$/, ""), data, body: "" });
+  it("links each preset by title, depth from the page path", () => {
+    const r = p.tryBox(page("tone/a.md", { presets: ["stipple", "tsp-line"] }), titles);
+    expect(r.warnings).toEqual([]);
+    expect(r.md).toContain("::: try");
+    expect(r.md).toContain("Try it in plotlab: [Stipple portrait](../../?preset=stipple) · [One-line stipple (TSP)](../../?preset=tsp-line)");
+    expect(p.tryBox(page("index.md", { presets: "stipple" }), titles).md).toContain("(../?preset=stipple)");
+  });
+  it("warns on an unknown preset and gives no link for it", () => {
+    const r = p.tryBox(page("tone/a.md", { presets: ["nope"] }), titles);
+    expect(r.md).toBe("");
+    expect(r.warnings).toEqual(["tone/a.md: presets id nope is not a plotlab preset"]);
+  });
+  it("is empty without presets", () => {
+    expect(p.tryBox(page("tone/a.md", {}), titles)).toEqual({ md: "", warnings: [] });
+  });
+  it("escapes Markdown characters in titles", () => {
+    const r = p.tryBox(page("tone/a.md", { presets: ["x"] }), new Map([["x", "A*b_c [d] `e` \\f"]]));
+    expect(r.md).toContain("[A\\*b\\_c \\[d\\] \\`e\\` \\\\f](");
+  });
+  it("survives rewriteLinks untouched", () => {
+    const pg = page("tone/a.md", { presets: ["stipple"] });
+    const r = p.tryBox(pg, titles);
+    expect(p.rewriteLinks(r.md, pg, [pg]).body).toBe(r.md);
+  });
+});
+
+describe.skipIf(!hasPandoc)("build, try box", () => {
+  const run = (files: Record<string, string>) => {
+    const root = tree({ "index.md": fm("title: Home"), ...files });
+    const out = mkdtempSync(join(tmpdir(), "processes-out-"));
+    const log = console.log;
+    const warn = console.warn;
+    const seen: string[] = [];
+    console.log = () => {};
+    console.warn = (m: string) => seen.push(m);
+    try {
+      p.build({ root, out });
+    } finally {
+      console.log = log;
+      console.warn = warn;
+    }
+    return { out, seen };
+  };
+  it("puts the box before the Related box", () => {
+    const { out, seen } = run({
+      "tone/index.md": fm("title: Tone"),
+      "tone/a.md": fm("title: A\nfamily: tone\nplotlab: stipple\npresets: [stipple]"),
+    });
+    const html = readFileSync(join(out, "tone/a.html"), "utf8");
+    expect(html).toContain('href="../../?preset=stipple"');
+    expect(html.indexOf("Try it in plotlab")).toBeLessThan(html.indexOf('class="related"'));
+    expect(seen).toEqual([]);
+  });
+  it("warns on an unknown step id in a plotlab list", () => {
+    const { seen } = run({ "tone/a.md": fm("title: A\nplotlab: [stipple, nope]") });
+    expect(seen.some((w) => w.includes("tone/a.md") && w.includes("nope"))).toBe(true);
+    expect(seen.some((w) => w.includes("stipple is"))).toBe(false);
   });
 });

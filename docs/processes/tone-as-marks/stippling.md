@@ -4,6 +4,7 @@ family: tone-as-marks
 summary: Tone drawn with many dots, packed close in the darks and spread out in the lights.
 related: [dithering, reaction-diffusion, low-poly, material-mosaics, flow-lines]
 plotlab: stipple
+presets: [stipple, tsp-line]
 artists: [dvdp]
 draft: true
 ---

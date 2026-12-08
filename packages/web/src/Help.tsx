@@ -38,13 +38,27 @@ export function renderMarkdown(md: string): string {
   return out.join("\n");
 }
 
-export function HelpPanel(props: { markdown: string; onClose: () => void }) {
+export function HelpPanel(props: { markdown: string; onClose: () => void; links?: { title: string; path: string }[] }) {
   return (
     <aside className="help" role="dialog">
       <button className="close" onClick={props.onClose} aria-label="Close help">
         ×
       </button>
       <div dangerouslySetInnerHTML={{ __html: renderMarkdown(props.markdown) }} />
+      {props.links && props.links.length > 0 && (
+        <div className="wiki-links">
+          <h4>In the processes wiki:</h4>
+          <ul>
+            {props.links.map((l) => (
+              <li key={l.path}>
+                <a href={`${import.meta.env.BASE_URL}processes/${l.path}`} target="_blank" rel="noopener">
+                  {l.title}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </aside>
   );
 }

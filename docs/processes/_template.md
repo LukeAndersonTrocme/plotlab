@@ -3,7 +3,8 @@ title: Name of the process
 family:                    # leave empty: the folder this file lives in is used
 summary: One short sentence for the lists.
 related: []                # slugs of other pages, e.g. [dithering, reaction-diffusion]
-plotlab:                   # id of the plotlab step that does this, or delete the line
+plotlab:                   # id (or [list]) of the plotlab step that does this, or delete the line
+presets: []                # ids of plotlab presets to link as "Try it in plotlab", e.g. [stipple]
 artists: []                # ids from artists.md, e.g. [dvdp]
 draft: true                # delete this line once bosny has read the page
 # checked: 2026-12-12      # set by the "bosny: mark as checked" button; replaces draft

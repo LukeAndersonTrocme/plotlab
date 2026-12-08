@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { budgetOnlyChange, describeEntry, enterAt, loadRecipe, sourceLabel, sourceStage, type AnyStep, type ExportFormat, type Recipe, type Source, type StageKind } from "@plotlab/engine";
 import { budgetCheck } from "@plotlab/machines";
-import { createRegistry } from "@plotlab/steps";
+import { createRegistry, presets } from "@plotlab/steps";
 import { defaultRecipe } from "./defaults.ts";
 import { HelpPanel } from "./Help.tsx";
+import { wikiLinks } from "./wikiLinks.generated.ts";
 import { PagePanel } from "./PagePanel.tsx";
 import { PassStrip, PlotPanel, usePlayback } from "./PlotPanel.tsx";
 import { fitSolo, framePlot, passBoxes, soloPlot } from "./plotmode.ts";
@@ -38,6 +39,7 @@ import { registerKeeper } from "./prune.ts";
 import { attachThumbnail, checkpointLabel, createCheckpoint, restoreSafely } from "./checkpoints.ts";
 import { galleryItems, pickPreset, type GalleryItem } from "./gallery.ts";
 import { focusOf, shortcut } from "./keys.ts";
+import { presetFromUrl } from "./presetUrl.ts";
 import { PresetGallery, type GalleryThumb } from "./PresetGallery.tsx";
 import { openImage, readView, SAMPLE_NAME, saveView, startSession } from "./session.ts";
 import { defaultLocalStorage, openLibrary, type Checkpoint, type Library, type ProjectStore, type Source as StoredSource } from "./storage/index.ts";
@@ -191,6 +193,17 @@ function Editor(props: { hidden: boolean }) {
     };
   }, [runner]);
 
+  // A link like /plotlab/?preset=<id> opens that preset once the project is up; the parameter is then dropped from the URL.
+  const urlPresetDone = useRef(false);
+  useEffect(() => {
+    if (!ready || urlPresetDone.current) return;
+    urlPresetDone.current = true;
+    const { id, unknown, rest } = presetFromUrl(window.location.search, presets.map((p) => p.id));
+    if (id) void choosePreset(id, true);
+    else if (unknown !== null) setNotice((n) => (n ? `${n}\nNo preset called "${unknown}".` : `No preset called "${unknown}".`));
+    if (id || unknown !== null) window.history.replaceState(null, "", window.location.pathname + rest + window.location.hash);
+  }, [ready]);
+
   // Autosave what's committed (not every mid-drag preview) into the open project.
   useEffect(() => {
     void project?.setRecipe({ recipe: history.base, savedAt: Date.now() }).catch((e) => setNotice(`Couldn't autosave: ${errText(e)}`));
@@ -321,7 +334,8 @@ function Editor(props: { hidden: boolean }) {
     runner.closeGallery();
   };
   /** Picking a preset saves the current settings as a checkpoint first, then replaces the steps. */
-  const choosePreset = async (id: string) => {
+  const choosePreset = async (id: string, keepNotice = false) => {
+    const say = (m: string) => setNotice((n) => (keepNotice && n ? `${n}\n${m}` : m));
     const before = recipeRef.current;
     closeGallery();
     try {
@@ -334,9 +348,9 @@ function Editor(props: { hidden: boolean }) {
       }
       setDirty(false);
       apply(r.recipe, false);
-      setNotice(r.message);
+      say(r.message);
     } catch (e) {
-      setNotice(`Couldn't save your settings as a checkpoint first, so the preset wasn't applied: ${errText(e)}`);
+      say(`Couldn't save your settings as a checkpoint first, so the preset wasn't applied: ${errText(e)}`);
     }
   };
 
@@ -1068,7 +1082,7 @@ function Editor(props: { hidden: boolean }) {
         </div>
       )}
       {gallery && <PresetGallery items={gallery} thumbs={galleryThumbs} onPick={(id) => void choosePreset(id)} onClose={closeGallery} />}
-      {help && <HelpPanel markdown={help.help} onClose={() => setHelp(null)} />}
+      {help && <HelpPanel markdown={help.help} links={wikiLinks[help.id]} onClose={() => setHelp(null)} />}
     </div>
   );
 }
