@@ -59,10 +59,10 @@ describe("diffusePriority", () => {
     expect(v).toEqual(flat(m, 0.3));
   });
 
-  it("conserves tone on a flat patch", () => {
+  it("holds tone on flat greys, light and dark included", () => {
     const F = frameAt0(60, 60);
-    for (const m of [hexGrid(F, 1), voronoiCells(F, 1, { relax: 8, seed: 1 })]) {
-      for (const t of [0.25, 0.5]) {
+    for (const m of [hexGrid(F, 1), squareGrid(F, 1), voronoiCells(F, 1, { relax: 8, seed: 1 })]) {
+      for (const t of [0.05, 0.25, 0.95]) {
         const out = diffusePriority(m, flat(m, t), kernelFor(m), monoQuantise, 1);
         let ink = 0, area = 0;
         m.centroids.forEach(([x, y], i) => {
@@ -70,9 +70,30 @@ describe("diffusePriority", () => {
           ink += out[i]! * m.areas[i]!;
           area += m.areas[i]!;
         });
-        expect(Math.abs(ink / area - t)).toBeLessThan(0.01);
+        expect(Math.abs(ink / area - t), `${m.polygons.length} cells, tone ${t}`).toBeLessThan(0.01);
       }
     }
+  });
+
+  it("a ramp gives strictly increasing ink across the frame", () => {
+    const m = hexGrid(frameAt0(120, 20), 1);
+    const out = diffusePriority(m, Float64Array.from(m.centroids, ([x]) => x / 120), kernelFor(m), monoQuantise, 1);
+    const ink = new Float64Array(6), area = new Float64Array(6);
+    m.centroids.forEach(([x], i) => {
+      const b = Math.min(5, Math.floor(x / 20));
+      ink[b]! += out[i]! * m.areas[i]!;
+      area[b]! += m.areas[i]!;
+    });
+    const means = [...ink].map((s, b) => s / area[b]!);
+    for (let b = 1; b < 6; b++) expect(means[b], means.join(" ")).toBeGreaterThan(means[b - 1]!);
+  });
+
+  it("a cell whose neighbours are all visited passes its error to the ring beyond", () => {
+    // 4×1 row. Cells 0 and 2 (value 0, most decided) go first and have no error. Cell 1 (0.3) then has
+    // only visited neighbours, so its +0.3 goes to cell 3, the nearest unvisited cell: 0.45 + 0.3 → ink.
+    const m = squareGrid(frameAt0(4, 1), 1);
+    const out = diffusePriority(m, Float64Array.from([0, 0.3, 0, 0.45]), kernelFor(m), monoQuantise, 1);
+    expect([...out]).toEqual([0, 0, 0, 1]);
   });
 
   it("black stays black, white stays white", () => {

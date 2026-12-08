@@ -37,7 +37,9 @@ screens…)
   through the picture in small loops. This is only a visit order; it is not Riemersma's
   error queue. "Most certain first" dithers the clearest light and dark cells first and
   leaves the in-between ones to absorb the error, following Li and Mould's "most certain
-  first" idea. Both of these pass error on by shape, even for squares, so Scan direction
+  first" idea. In this order a cell often comes up after all the cells around it; it then
+  passes its error to the nearest cells not yet done. (Li and Mould instead carry it to the
+  next pixel processed, wherever that is; ours keeps it local.) Both of these pass error on by shape, even for squares, so Scan direction
   and the square recipes do not apply to them. Measurements comparing the orders are still
   in progress, so treat them as experiments. The seed breaks ties in "Most certain first".
 - **Serpentine scan:** sweeps alternate rows in opposite directions, which breaks up the

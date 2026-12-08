@@ -45,8 +45,10 @@ function passError(map: CellMap, v: Float64Array, channels: number, i: number, c
  * Mono error diffusion in "most decided first" order (Li & Mould 2010, dynamic priority): repeatedly
  * visit the unvisited cell whose current value (target plus error received so far) is farthest from ½,
  * quantise it, and pass its error on as `diffuse` does. Ties go to a random rank per cell drawn from
- * `seed` (scan-order ties leave patterns on flat greys), then to the lower index. Unlike Li & Mould,
- * values are not clamped and no residual is carried, so error mass is conserved exactly.
+ * `seed` (scan-order ties leave patterns on flat greys), then to the lower index. In this order a cell
+ * is often visited after all its neighbours; its error then goes to the nearest cells not yet visited
+ * (see `passToNearestUnvisited`), where Li & Mould carry it to the next pixel processed. Values are not
+ * clamped, so error mass is conserved exactly, except for the last cell's error, which has nowhere to go.
  * Returns a palette index per cell; `values` (one per cell) is not modified.
  */
 export function diffusePriority(map: CellMap, values: Float64Array, kernel: Kernel, quantise: Quantise, seed: number): Int32Array {
@@ -63,11 +65,38 @@ export function diffusePriority(map: CellMap, values: Float64Array, kernel: Kern
     out[i] = quantise(v, i, chosen);
     visited[i] = 1;
     left--;
-    const taps = kernel.taps(i, false, visited);
-    passError(map, v, 1, i, chosen, taps, visited);
-    for (const { j } of taps) if (!visited[j]) heap.push(j, keyOf(j));
+    const taps = kernel.taps(i, false, visited).filter(({ j }) => !visited[j]);
+    const changed = taps.length > 0
+      ? (passError(map, v, 1, i, chosen, taps, visited), taps.map(({ j }) => j))
+      : passToNearestUnvisited(map, v, i, v[i]! - chosen[0]!, visited);
+    for (const j of changed) heap.push(j, keyOf(j));
   }
   return out;
+}
+
+/**
+ * For a visited cell i whose error no tap can take: search outwards through visited cells, ring by ring
+ * over `map.neighbours`, and stop at the first ring R holding any unvisited cells. Each j in R gets
+ * err·aᵢ/A with A = Σ_{j∈R} aⱼ, so Σ aⱼ·(err·aᵢ/A) = err·aᵢ and mass is conserved. Returns the cells
+ * changed (none when err is zero or no unvisited cell is reachable).
+ */
+function passToNearestUnvisited(map: CellMap, v: Float64Array, i: number, err: number, visited: Uint8Array): number[] {
+  if (err === 0) return [];
+  const seen = new Set([i]);
+  for (let ring = [i]; ring.length > 0;) {
+    const next: number[] = [];
+    for (const c of ring) for (const { j } of map.neighbours[c]!) if (!seen.has(j)) (seen.add(j), next.push(j));
+    const reached = next.filter((j) => !visited[j]);
+    if (reached.length > 0) {
+      let area = 0;
+      for (const j of reached) area += map.areas[j]!;
+      const share = (err * map.areas[i]!) / area;
+      for (const j of reached) v[j]! += share;
+      return reached;
+    }
+    ring = next;
+  }
+  return [];
 }
 
 /** Binary heap of (cell, key) with a custom "a comes before b" test; stale entries are left for the caller to skip. */
