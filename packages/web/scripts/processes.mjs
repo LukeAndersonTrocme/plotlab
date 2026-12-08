@@ -144,7 +144,7 @@ export function stepIds(stepsSrcDir) {
 }
 
 /** A frontmatter value that is a list of ids, or one id: always an array of strings. */
-const idList = (v) => (v === undefined || v === null ? [] : Array.isArray(v) ? v : [v]).map(String);
+export const idList = (v) => (v === undefined || v === null ? [] : Array.isArray(v) ? v : [v]).map(String);
 
 /** The "Try it in plotlab" box: one link per preset named in `presets:`, opening the app on it.
  *  The app lives at the site root, so the link climbs one level per folder of depth. */
