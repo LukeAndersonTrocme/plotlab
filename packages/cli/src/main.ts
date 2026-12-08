@@ -21,7 +21,7 @@ Usage:
   image; a multi-page TIFF enters as layers (one per page, separations); SVG enters as
   lines. Steps that belong before the entry stage are switched off, with a warning.
 
-  plotlab celldither <image> -o <out.json> [--width-mm <n>] [--param key=value]...
+  plotlab celldither <image> -o <out.json> [--width-mm <n>] [--render <out.png> [--ppmm <n>]] [--param key=value]...
   (writes the cell map and per-cell ink as JSON; 1 px = 1 mm unless --width-mm is given)
 
   plotlab steps list
