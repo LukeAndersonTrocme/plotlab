@@ -3,7 +3,8 @@ import type { CellMap } from "./types.ts";
 /**
  * Nearest-cell lookup by centroid distance, for error that has no touching unvisited cell to go to.
  * Centroids are bucketed on a uniform grid with bucket side √(mean cell area); queries walk the buckets
- * ring by ring. Visited cells are pruned from buckets lazily as queries meet them.
+ * ring by ring, skipping cells marked in the `visited` array the caller passes. The index holds no per-run
+ * state, so one instance is safe to reuse across runs.
  */
 export class CellIndex {
   private readonly buckets: number[][];
@@ -42,10 +43,8 @@ export class CellIndex {
         for (let x = bx - ring; x <= bx + ring; x++) {
           if (x < 0 || x >= this.cols || Math.max(Math.abs(x - bx), Math.abs(y - by)) !== ring) continue;
           const list = this.buckets[y * this.cols + x]!;
-          for (let t = list.length - 1; t >= 0; t--) {
-            const j = list[t]!;
-            if (visited[j]) { list[t] = list[list.length - 1]!; list.pop(); continue; }
-            if (j === i) continue;
+          for (const j of list) {
+            if (visited[j] || j === i) continue;
             const [qx, qy] = this.map.centroids[j]!;
             found.push({ j, r: Math.hypot(qx - px, qy - py) });
           }

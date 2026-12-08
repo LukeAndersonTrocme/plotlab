@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Position } from "../src/index.ts";
 import type { CellMap, Kernel } from "../src/cellmap/index.ts";
-import { buildCellMap, CellIndex, diffuse, diffusePriority, geometricKernel, hexGrid, monoQuantise, scanOrder } from "../src/cellmap/index.ts";
+import { buildCellMap, CellIndex, diffuse, diffusePriority, geometricKernel, hexGrid, monoQuantise, scanOrder, voronoiCells } from "../src/cellmap/index.ts";
 
 /** 30×30 unit squares separated by 0.1 mm gaps: no cell touches another. */
 function islands(): CellMap {
@@ -134,9 +134,28 @@ describe("last cell drops, nothing hangs", () => {
 });
 
 describe("default is unchanged", () => {
-  it("an empty opts object behaves exactly like no opts", () => {
-    const m = shrunkHex(), k = kernelFor(m), v = flat(m, 0.3);
-    expect(diffuse(m, v, 1, scan(m), k, monoQuantise, {})).toEqual(diffuse(m, v, 1, scan(m), k, monoQuantise));
-    expect(diffusePriority(m, v, k, monoQuantise, 1, {})).toEqual(diffusePriority(m, v, k, monoQuantise, 1));
+  // Fingerprints (FNV-1a of the ink indices : ink count) of main's (1fbc30e) diffuse / diffusePriority output,
+  // computed by running the pre-change diffuse.ts on these fixtures.
+  const fr = { xMm: 0, yMm: 0, widthMm: 40, heightMm: 40 };
+  const fp = (o: Int32Array) => { let h = 2166136261; for (const x of o) h = Math.imul(h ^ x, 16777619) >>> 0; return `${h}:${o.reduce((a, b) => a + b, 0)}`; };
+  const cases = [
+    ["hex", hexGrid(fr, 1.5), "381584565:274", "1279892282:271"],
+    ["voronoi", voronoiCells(fr, 1.5, { relax: 2, seed: 7 }), "3874085000:257", "3900007155:256"],
+  ] as const;
+  for (const [name, m, scanFp, prioFp] of cases) {
+    it(`${name}: no-opts output matches main`, () => {
+      const v = Float64Array.from(m.centroids, ([x, y]) => 0.15 + 0.7 * (x / 40) * (0.5 + 0.5 * Math.sin(y / 5)));
+      expect(fp(diffuse(m, v, 1, scan(m), geometricKernel(m, 0), monoQuantise))).toBe(scanFp);
+      expect(fp(diffusePriority(m, v, geometricKernel(m, 0, { forwardBias: 0 }), monoQuantise, 1))).toBe(prioFp);
+    });
+  }
+});
+
+describe("CellIndex reuse", () => {
+  it("one instance gives the same result on every run", () => {
+    const m = islands(), k = kernelFor(m), idx = new CellIndex(m), v = flat(m, 0.25);
+    const a = diffuse(m, v, 1, scan(m), k, monoQuantise, { fallback: idx });
+    expect(diffuse(m, v, 1, scan(m), k, monoQuantise, { fallback: idx })).toEqual(a);
+    expect(diffusePriority(m, v, k, monoQuantise, 1, { fallback: idx })).toEqual(diffusePriority(m, v, k, monoQuantise, 1, { fallback: new CellIndex(m) }));
   });
 });
