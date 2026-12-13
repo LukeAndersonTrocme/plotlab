@@ -38,6 +38,8 @@ import { once } from "./once.ts";
 import { registerKeeper } from "./prune.ts";
 import { attachThumbnail, checkpointLabel, createCheckpoint, restoreSafely } from "./checkpoints.ts";
 import { galleryItems, pickPreset, type GalleryItem } from "./gallery.ts";
+import { labelOnlyChange, markEdited, renamed } from "./title.ts";
+import { WorkTitle } from "./WorkTitle.tsx";
 import { focusOf, shortcut } from "./keys.ts";
 import { presetFromUrl } from "./presetUrl.ts";
 import { PresetGallery, type GalleryThumb } from "./PresetGallery.tsx";
@@ -255,7 +257,8 @@ function Editor(props: { hidden: boolean }) {
     }
     const r = recipeRef.current;
     try {
-      const cp = await createCheckpoint(project, { recipe: r, name });
+      // A checkpoint is named after the work unless a name is given (#108).
+      const cp = await createCheckpoint(project, { recipe: r, name: name ?? r.title });
       addPicture(project, cp, r);
       setSaved((n) => n + 1);
       confirmSaved(message ?? (sidebar ? "Checkpoint saved." : "Checkpoint saved. Press S to see your checkpoints."));
@@ -404,12 +407,14 @@ function Editor(props: { hidden: boolean }) {
     }
   };
 
-  const apply = (next: Recipe, proxy: boolean, _step?: AnyStep) => {
+  const apply = (proposed: Recipe, proxy: boolean, _step?: AnyStep) => {
     if (!ready) return;
+    // After a preset, the first real change shows "· edited" by the title (#108).
+    const next = markEdited(recipeRef.current, proposed);
     // A drag previews; releasing commits, so one drag is one Back step.
     setHistory((h) => (proxy ? preview(h, next) : commit(h, next)));
     // The time budget only changes the readout, which is computed from the last estimate.
-    if (budgetOnlyChange(recipe, next)) return;
+    if (budgetOnlyChange(recipe, next) || labelOnlyChange(recipe, next)) return;
     // On-demand steps' own settings wait for their Run button; the worker holds them back.
     if (!live) {
       setDirty(true);
@@ -693,7 +698,8 @@ function Editor(props: { hidden: boolean }) {
     >
       <header className="top">
         <strong className="brand">plotlab</strong>
-        <span className="project-name" title={projectName}>
+        <WorkTitle recipe={recipe} onRename={(title) => apply(renamed(recipe, title), false)} />
+        <span className="project-name" title={`Image: ${projectName}`}>
           {projectName}
         </span>
         <span className="history-btns">

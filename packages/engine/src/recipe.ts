@@ -62,6 +62,13 @@ export interface Recipe {
    * Absent counts as off; `loadRecipe` always writes it.
    */
   screenAngles?: boolean;
+  /**
+   * The work's title, the preset it started from, and whether it changed since (#108).
+   * Labels only: output never depends on them, so they need no schema bump. Absent when unset.
+   */
+  title?: string;
+  preset?: string;
+  edited?: boolean;
   steps: RecipeStep[];
 }
 
@@ -342,6 +349,9 @@ export function loadRecipe(raw: unknown, registry: StepRegistry): { recipe: Reci
       passOrder,
       machine: typeof r.machine === "string" ? r.machine : "generic",
       screenAngles: r.screenAngles === true,
+      ...(typeof r.title === "string" && r.title.trim() && { title: r.title }),
+      ...(typeof r.preset === "string" && r.preset && { preset: r.preset }),
+      ...(typeof r.edited === "boolean" && { edited: r.edited }),
       steps,
     },
     warnings,

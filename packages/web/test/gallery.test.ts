@@ -55,6 +55,11 @@ describe("picking a preset", () => {
     expect(r.message).toBe(`Applied “${title("topo-hatch")}”. Your previous settings are saved as a checkpoint.`);
   });
 
+  it("the work takes the preset's title and remembers the preset, not yet edited (#108)", async () => {
+    const r = await pickPreset(null, { ...defaultRecipe(), title: "Old", edited: true }, "topo-hatch", fitImage);
+    expect(r.recipe).toMatchObject({ title: title("topo-hatch"), preset: "topo-hatch", edited: false });
+  });
+
   it("a preset with a target keeps you on it, and says so", async () => {
     const r = await pickPreset(await project(), defaultRecipe(), "atkinson-print", fitImage);
     expect(r.recipe.target.kind).toBe("print");
