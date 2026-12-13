@@ -82,6 +82,23 @@ export function everyStep(chain: Chain, layout?: Layout): Compare {
   return makeCompare(["source", ...on.slice(-(MAX_STRIPS - 1))], layout);
 }
 
+/** Where the picture lies along the strips, as fractions of the paper: [start, end]. */
+export type Span = readonly [number, number];
+
+/**
+ * A preset's first look (#109): the whole chain at once, one strip per step that's on, with
+ * the source first if it fits. Past six strips the source goes first, then the earliest steps.
+ * The strips share out the picture (`span`), not the paper, so none is only margin; a picture
+ * too narrow for that gets the strips spread over the paper.
+ */
+export function allStages(chain: Chain, layout?: Layout, span: Span = [0, 1]): Compare {
+  const on = chain.steps.filter((s) => s.enabled !== false).map((s) => s.id);
+  const c = makeCompare(on.length < MAX_STRIPS ? ["source", ...on] : on.slice(-MAX_STRIPS), layout);
+  const [a, z] = span;
+  const splits = c.splits.map((f) => a + (z - a) * f);
+  return splitsFit(splits, c.bands.length) ? { ...c, splits } : c;
+}
+
 /** Another strip at the end, the strips spaced evenly again. At six strips, nothing changes. */
 export function addBand(c: Compare, band: Band): Compare {
   if (c.bands.length >= MAX_STRIPS) return c;

@@ -10,7 +10,7 @@ import { PassStrip, PlotPanel, usePlayback } from "./PlotPanel.tsx";
 import { fitSolo, framePlot, passBoxes, soloPlot } from "./plotmode.ts";
 import { fmtTime, setupSummary } from "./setup.ts";
 import { ModeSwitch, SetupChip } from "./Shell.tsx";
-import { canvasTarget, clickBox, lookingBand, compareTargetsOf, fitView, fromViewBlock, initialView, isPinned, openSetup, pin, readThumbSize, resizeThumbs, RESULT, select, selectedIndex, setCompare, setInkMix, setMode, sidebarSteps, SOURCE, stepSelection, toggleCompare, toggleSelect, togglePin, toggleSolo, toViewBlock, writeThumbSize, type ViewState } from "./view.ts";
+import { canvasTarget, clickBox, lookingBand, compareTargetsOf, fitView, fromViewBlock, initialView, isPinned, openSetup, pin, readThumbSize, resizeThumbs, RESULT, select, selectedIndex, setCompare, pictureSpan, presetView, afterTravel, type PresetMark, setInkMix, setMode, sidebarSteps, SOURCE, stepSelection, toggleCompare, toggleSelect, togglePin, toggleSolo, toViewBlock, writeThumbSize, type ViewState } from "./view.ts";
 import { Strip } from "./Strip.tsx";
 import { addAt, moveToGap } from "./gaps.ts";
 import { STACK_KEY, STEP_DRAG, stripBoxes, thumbRenderSide, toggleBypass, type StripBox } from "./strip.ts";
@@ -145,8 +145,11 @@ function Editor(props: { hidden: boolean }) {
     const e = enterAt(r, entry.current.stage, registry);
     return { recipe: e.recipe, note: describeEntry(entry.current.label, entry.current.stage, e) };
   };
+  const sourceShape = useRef<{ width: number; height: number } | null>(null);
   /** Show a decoded source. Every way in (startup, open, restore) goes through here, then `enter`. */
   const takeSource = (src: Source, name: string, key: string) => {
+    // The picture's shape, to share it out between a preset's strips (#109); an SVG has none.
+    sourceShape.current = "widthMm" in src ? null : { width: src.width, height: src.height };
     entry.current = { stage: sourceStage(src), label: name === "sample" ? "the sample" : sourceLabel(name, src) };
     runner.setSource(src, key);
     setSourceName(name);
@@ -350,7 +353,15 @@ function Editor(props: { hidden: boolean }) {
         setSaved((n) => n + 1);
       }
       setDirty(false);
-      apply(r.recipe, false);
+      // The preset opens compare with all its steps (#109). Set the view first, so the run
+      // this sends already draws the strips; Back across the pick brings back the old view.
+      const was = viewRef.current;
+      const from = historyRef.current.base;
+      const v = presetView(was, r.recipe, pictureSpan(r.recipe.paper, r.recipe.layout, sourceShape.current));
+      viewRef.current = v;
+      setView(v);
+      const after = apply(r.recipe, false);
+      presetMark.current = after ? { before: from, after, was: was.compare, now: v.compare } : null;
       say(r.message);
     } catch (e) {
       say(`Couldn't save your settings as a checkpoint first, so the preset wasn't applied: ${errText(e)}`);
@@ -407,25 +418,35 @@ function Editor(props: { hidden: boolean }) {
     }
   };
 
-  const apply = (proposed: Recipe, proxy: boolean, _step?: AnyStep) => {
+  /** The last preset pick, so Back and Forward across it bring its comparison along (#109). */
+  const presetMark = useRef<PresetMark | null>(null);
+  /** Records an edit (a Back step unless `proxy`) and runs it; returns the recipe as recorded. */
+  const apply = (proposed: Recipe, proxy: boolean, _step?: AnyStep): Recipe | undefined => {
     if (!ready) return;
     // After a preset, the first real change shows "· edited" by the title (#108).
     const next = markEdited(recipeRef.current, proposed);
     // A drag previews; releasing commits, so one drag is one Back step.
     setHistory((h) => (proxy ? preview(h, next) : commit(h, next)));
     // The time budget only changes the readout, which is computed from the last estimate.
-    if (budgetOnlyChange(recipe, next) || labelOnlyChange(recipe, next)) return;
+    if (budgetOnlyChange(recipe, next) || labelOnlyChange(recipe, next)) return next;
     // On-demand steps' own settings wait for their Run button; the worker holds them back.
     if (!live) {
       setDirty(true);
-      return;
+      return next;
     }
     send(next, proxy);
+    return next;
   };
 
   const travel = (move: typeof undo) => {
     const h = move(history);
     if (h === history) return;
+    const across = afterTravel(presetMark.current, history.base, h.base);
+    if (across) {
+      const v = setCompare(viewRef.current, across.compare);
+      viewRef.current = v;
+      setView(v);
+    }
     setHistory(h);
     setNotice(null);
     if (live) send(h.present, false);

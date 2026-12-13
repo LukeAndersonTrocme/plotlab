@@ -20,6 +20,12 @@ describe("work title (#108)", () => {
     expect(markEdited({ ...fromPreset, edited: true }, other).edited).toBe(false);
   });
 
+  it("picking the same preset again after changes starts clean", () => {
+    const again = { ...fromPreset, edited: false };
+    const changed = { ...fromPreset, edited: true, paper: { widthMm: 300, heightMm: 300 } };
+    expect(markEdited(changed, again).edited).toBe(false);
+  });
+
   it("without a preset nothing is marked", () => {
     const plain = defaultRecipe();
     expect(markEdited(plain, { ...plain, machine: "x" }).edited).toBeUndefined();

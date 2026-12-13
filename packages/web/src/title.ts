@@ -12,7 +12,8 @@ export const labelOnlyChange = (prev: Recipe, next: Recipe) => look(prev) === lo
  * the preset's own state clears it again.
  */
 export function markEdited(prev: Recipe, next: Recipe): Recipe {
-  if (!next.preset || next.edited || next.preset !== prev.preset) return next;
+  // Edits never clear "edited", so a clean recipe after an edited one is the preset picked again.
+  if (!next.preset || next.edited || next.preset !== prev.preset || (prev.edited && next.edited === false)) return next;
   return look(prev) === look(next) ? next : { ...next, edited: true };
 }
 

@@ -5,10 +5,13 @@ Each section here is one task. They don't depend on each other.
 ## Start from a preset
 
 1. Click **Presets** in the top bar. Each preset is previewed on your own picture.
-2. Click one. It replaces your steps.
+2. Click one. It replaces your steps, and **Compare stages** opens with every step side by
+   side, so you can see the whole chain at once. There are at most six strips: with six
+   steps or more, the source is left out first. Click **Compare stages** to leave.
 
 Your previous settings are saved as a checkpoint called *Before "…"*, so you can go back
-(§5.5). **Back** also undoes a preset. All presets are listed in §6.2.
+(§5.5). **Back** also undoes a preset, and brings back the view you had. All presets are
+listed in §6.2.
 
 ## Look at each step, and compare them
 
