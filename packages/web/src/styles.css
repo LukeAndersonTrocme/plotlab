@@ -160,6 +160,11 @@ details.more > summary { cursor: pointer; color: var(--accent); font-size: 13px;
 .anchor button { width: 16px; height: 16px; padding: 0; border-radius: 3px; }
 .ink-row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 6px 0; }
 .ink-angle { flex-basis: 100%; display: flex; gap: 4px; align-items: center; padding-left: 36px; font-size: 12px; color: var(--muted); }
+/* Chisel-tip pens (#122): tip width, angle, and the width-by-direction helper. */
+.ink-chisel { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; padding-left: 36px; font-size: 12px; color: var(--muted); }
+.ink-tip { display: flex; gap: 4px; align-items: center; }
+.ink-tip input[type="range"] { width: 90px; }
+.chisel-helper { width: 56px; height: 56px; flex: none; }
 .project .toggle { display: flex; margin: 4px 0; }
 .ink-row input[type="color"] { flex: none; width: 32px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 4px; }
 .ink-name { flex: 1; min-width: 0; width: auto; }

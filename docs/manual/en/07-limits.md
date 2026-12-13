@@ -14,6 +14,8 @@ This is a first version. These are the limits we know about.
   *One-line stipple (TSP)* can take a while on big images. A bar shows their progress, and
   **Cancel** stops them. After a cancel, the next run redoes the fast steps too, so it can
   take a moment longer.
+- **Chisel tips are a preview.** Only the canvas draws a chisel tip's changing width; the
+  thumbnails, **Preview as exported** and the exported files use the centre line.
 - **Atkinson print can't be plotted yet.** Picking it switches the output to Print prep.
 - **Work lives in one browser.** Projects are stored in the browser you made them in.
   Nothing syncs. A bundle is the only way to move a project.

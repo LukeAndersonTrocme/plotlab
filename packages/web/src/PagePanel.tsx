@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { MARK_INSET_MM, retarget, screenAngle, type Ink, type LayerInfo, type Recipe, type Target, type TargetKind } from "@plotlab/engine";
 import { builtinMachines } from "@plotlab/machines";
 import { PAPERS } from "./defaults.ts";
+import { ChiselHelper, NEW_TIP, withTip } from "./ChiselTip.tsx";
 import { paperName as namedPaper, TARGETS } from "./setup.ts";
 
 
@@ -193,7 +194,7 @@ export function PagePanel(props: {
               max={10}
               step={0.05}
               value={ink.widthMm}
-              title={plotter ? "Pen width" : "Line width"}
+              title={ink.tip ? "Thinnest line: along the tip's edge" : plotter ? "Pen width" : "Line width"}
               aria-label={plotter ? `${ink.name} pen width` : `${ink.name} line width`}
               onChange={(e) => Number(e.target.value) > 0 && setInk(i, { widthMm: Number(e.target.value) })}
             />
@@ -233,6 +234,57 @@ export function PagePanel(props: {
                 />
                 <span className="unit">°</span>
               </span>
+            )}
+            {plotter && (
+              <div className="ink-chisel">
+                <label className="toggle" title="A flat, broad tip held at a fixed angle: lines come out wide or thin depending on their direction. Only the preview changes; the plot files are the same.">
+                  <input type="checkbox" checked={!!ink.tip} onChange={(e) => set({ inks: r.inks.map((k, j) => (j === i ? withTip(k, e.target.checked ? NEW_TIP : null) : k)) })} /> Chisel tip
+                </label>
+                {ink.tip && (
+                  <>
+                    <span className="ink-tip">
+                      Tip width
+                      <input
+                        className="num"
+                        type="number"
+                        min={0.5}
+                        max={20}
+                        step={0.5}
+                        value={ink.tip.widthMm}
+                        aria-label={`${ink.name} tip width`}
+                        onChange={(e) => Number(e.target.value) > 0 && setInk(i, { tip: { ...ink.tip!, widthMm: Number(e.target.value) } })}
+                      />
+                      <span className="unit">mm</span>
+                    </span>
+                    <span className="ink-tip">
+                      Tip angle
+                      <input
+                        type="range"
+                        min={0}
+                        max={180}
+                        step={1}
+                        value={ink.tip.angleDeg}
+                        aria-label={`${ink.name} tip angle slider`}
+                        onChange={(e) => setInk(i, { tip: { ...ink.tip!, angleDeg: Number(e.target.value) } }, true)}
+                        onPointerUp={() => set({})}
+                        onKeyUp={() => set({})}
+                      />
+                      <input
+                        className="num"
+                        type="number"
+                        min={0}
+                        max={180}
+                        step={5}
+                        value={ink.tip.angleDeg}
+                        aria-label={`${ink.name} tip angle`}
+                        onChange={(e) => e.target.value !== "" && setInk(i, { tip: { ...ink.tip!, angleDeg: ((Number(e.target.value) % 180) + 180) % 180 } })}
+                      />
+                      <span className="unit">°</span>
+                    </span>
+                    <ChiselHelper tip={ink.tip} minWidthMm={ink.widthMm} color={ink.color} />
+                  </>
+                )}
+              </div>
             )}
           </div>
         ))}

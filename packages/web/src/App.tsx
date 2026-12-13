@@ -27,7 +27,7 @@ import { decodeFile, loadSample, sampleSource } from "./sample.ts";
 import { canRedo, canUndo, commit, createHistory, preview, redo, undo, type History } from "./history.ts";
 import type { InspectTarget } from "./protocol.ts";
 import { failedRunCue } from "./failedRun.ts";
-import { StageView } from "./StageView.tsx";
+import { InkTips, StageView } from "./StageView.tsx";
 import { CompareBar, CompareCanvas, shiftHint, type BandOption } from "./Compare.tsx";
 import { StepList, type SidebarCards } from "./StepList.tsx";
 import { CheckpointSidebar } from "./CheckpointSidebar.tsx";
@@ -496,6 +496,8 @@ function Editor(props: { hidden: boolean }) {
       setNotice("Cancelled. The canvas shows the last finished result, which may not match your settings: press Update to run again.");
     }
   };
+  // Chisel-tip pens (#122): the canvas draws their lines as the tip sweeps them.
+  const inkTips = useMemo(() => new Map(recipe.inks.flatMap((k) => (k.tip ? [[k.id, k.tip] as const] : []))), [recipe.inks]);
 
   const inspect = canvasTarget(view, recipe);
   /** Chain position of the selected step, or -1. */
@@ -896,6 +898,7 @@ function Editor(props: { hidden: boolean }) {
             className={`canvas-frame${failCue?.dim ? " failed" : ""}${view.zoom.scale > 1 ? " zoomed" : ""}${zoomer.space ? " space-pan" : ""}${zoomer.panning ? " panning" : ""}`}
             {...zoomer.handlers}
           >
+          <InkTips.Provider value={inkTips}>
           {failCue && (
             <div className="failed-note" role="alert">
               {failCue.message}
@@ -945,6 +948,7 @@ function Editor(props: { hidden: boolean }) {
             zoom={view.zoom}
           />
           )}
+          </InkTips.Provider>
           <ZoomBar zoom={view.zoom} onZoom={zoomTo} />
           {working && (run.progress || slowRun) && (
             <RunProgress
