@@ -1,0 +1,24 @@
+{
+  "id": "gcc-expert-ii-24",
+  "name": "GCC Expert II 24 with a pen (untested guesses)",
+  "bed": { "widthMm": 600, "heightMm": 1000 },
+  "origin": "bottom-left",
+  "pen": { "upS": 0.1, "downS": 0.1, "changeS": 60 },
+  "motion": { "drawMmS": 300, "travelMmS": 300, "accelMmS2": 2000, "cornerSpeedFactor": 0.3 },
+  "protocol": "hpgl",
+  "hpgl": { "unitsPerMm": 40, "axes": { "x": "-y", "y": "-x" } },
+  "untested": true,
+  "sources": {
+    "bed.widthMm": "Expert II user manual (232003650G-03) p. A-1: maximum cutting width 600 mm on 50-719 mm media.",
+    "bed.heightMm": "Guess: one practical sheet. The machine takes rolls up to 50 m long.",
+    "origin": "Not used by plotlab yet; hpgl.axes sets where the drawing lands.",
+    "pen": "Guess, until timed. Pen change is by hand.",
+    "motion.drawMmS": "Manual p. A-1: default speed 30 cm/s (max 70.5 cm/s at 45 degrees). Markers may need slower; set on the machine's panel.",
+    "motion.travelMmS": "Guess: same as the draw speed.",
+    "motion.accelMmS2": "Guess.",
+    "motion.cornerSpeedFactor": "Guess.",
+    "protocol": "Manual p. A-1: command language HP-GL and HP-GL/2.",
+    "hpgl.unitsPerMm": "Manual p. A-1: software resolution 0.025 mm = 40 units per mm (standard HP-GL).",
+    "hpgl.axes": "Guess: origin at the front right (manual), media fed along X, carriage along Y, sheet seen from the front of the machine. The origin test file settles it."
+  }
+}

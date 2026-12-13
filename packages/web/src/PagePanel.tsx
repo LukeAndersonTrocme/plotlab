@@ -275,7 +275,7 @@ export function PagePanel(props: {
         <p className="hint">{TARGETS.find((t) => t.kind === r.target.kind)?.hint}</p>
         {plotter && (
           <div className="param">
-            <label htmlFor="machine-profile" title="Bed size and speeds, used for the time estimate.">
+            <label htmlFor="machine-profile" title="Speeds for the time estimate, and which file the machine takes (an HPGL machine adds an HPGL download).">
               Plotter
             </label>
             <div className="param-row">

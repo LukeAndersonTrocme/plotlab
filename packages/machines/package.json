@@ -3,6 +3,13 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "exports": { ".": "./src/index.ts" },
-  "dependencies": { "@plotlab/engine": "workspace:*" }
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@plotlab/engine": "workspace:*"
+  },
+  "scripts": {
+    "gen:test-plots": "tsx scripts/gen-test-plots.ts"
+  }
 }
