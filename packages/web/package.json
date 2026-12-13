@@ -11,6 +11,7 @@
     "processes": "node scripts/processes.mjs",
     "wiki-links": "node scripts/wiki-links.mjs",
     "manual:shots": "node scripts/manual-shots.mjs",
+    "preset-examples": "tsx scripts/preset-examples.ts",
     "smoke": "BASE=/plotlab/ vite build && node smoke/layout.smoke.mjs"
   },
   "dependencies": {

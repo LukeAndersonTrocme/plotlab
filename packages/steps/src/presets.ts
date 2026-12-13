@@ -42,12 +42,6 @@ const s = (def: AnyStep, params: Record<string, unknown> = {}): Omit<RecipeStep,
 
 const chains: Array<Omit<Preset, "steps"> & { steps: Array<Omit<RecipeStep, "id">> }> = [
   {
-    id: "centerline",
-    title: "Single-line trace",
-    summary: "Black and white, then one pen line down the middle of each shape.",
-    steps: [s(threshold), s(centerline), s(order)],
-  },
-  {
     id: "topo-hatch",
     title: "Topographic hatching",
     summary: "Six bands from light to dark, each hatched in a new direction, building up like cross-hatching.",
@@ -58,12 +52,6 @@ const chains: Array<Omit<Preset, "steps"> & { steps: Array<Omit<RecipeStep, "id"
       s(fill, { mapping: "cycle", cumulative: true, minSpacing: 0.7, maxSpacing: 2.4 }),
       s(order),
     ],
-  },
-  {
-    id: "topo-dots",
-    title: "Dotted bands",
-    summary: "Five bands filled with dots that grow with darkness, for screen print or letterpress.",
-    steps: [s(tone), s(levels, { count: 5, smoothing: 0.8 }), s(bands), s(fill, { kind: "dots", minSpacing: 1.6, maxSpacing: 3, dotSize: 1.5 }), s(order)],
   },
   {
     id: "contours",
@@ -111,6 +99,19 @@ const chains: Array<Omit<Preset, "steps"> & { steps: Array<Omit<RecipeStep, "id"
     steps: [s(dither, { method: "atkinson", dotMm: 0.4 })],
     target: { kind: "print", mode: "bitmap", halftone: null },
   },
+  // Less everyday looks, then the experiments (#110).
+  {
+    id: "centerline",
+    title: "Single-line trace",
+    summary: "Black and white, then one pen line down the middle of each shape.",
+    steps: [s(threshold), s(centerline), s(order)],
+  },
+  {
+    id: "topo-dots",
+    title: "Dotted bands",
+    summary: "Five bands filled with dots that grow with darkness, for screen print or letterpress.",
+    steps: [s(tone), s(levels, { count: 5, smoothing: 0.8 }), s(bands), s(fill, { kind: "dots", minSpacing: 1.6, maxSpacing: 3, dotSize: 1.5 }), s(order)],
+  },
   {
     id: "turing",
     title: "Turing pattern",
@@ -132,6 +133,14 @@ const chains: Array<Omit<Preset, "steps"> & { steps: Array<Omit<RecipeStep, "id"
 ];
 
 export const presets: Preset[] = chains.map((p) => ({ ...p, steps: withStepIds(p.steps) }));
+
+/**
+ * "Build your own" (#110): the smallest start, Ink density alone, to add steps to. Not a
+ * preset (it has no look of its own), so it has no golden case and no `?preset=` link.
+ */
+export function starterSteps(): RecipeStep[] {
+  return withStepIds([s(tone)]);
+}
 
 /** A fresh copy of a preset's steps, ready to put in a recipe. */
 export function presetSteps(id: string): RecipeStep[] {

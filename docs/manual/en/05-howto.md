@@ -4,10 +4,15 @@ Each section here is one task. They don't depend on each other.
 
 ## Start from a preset
 
-1. Click **Presets** in the top bar. Each preset is previewed on your own picture.
+1. Click **Presets** in the top bar. Each preset is previewed on your own picture. The slow
+   ones (*Turing pattern* and the stipples) show an **Example** on the sample instead,
+   because their slowest steps are skipped when the gallery draws your picture.
 2. Click one. It replaces your steps, and **Compare stages** opens with every step side by
    side, so you can see the whole chain at once. There are at most six strips: with six
    steps or more, the source is left out first. Click **Compare stages** to leave.
+
+To start from scratch instead, click **Build your own**, the first tile. It leaves just your
+picture and **Ink density**; add the steps you want with **+**.
 
 Your previous settings are saved as a checkpoint called *Before "…"*, so you can go back
 (§5.5). **Back** also undoes a preset, and brings back the view you had. All presets are

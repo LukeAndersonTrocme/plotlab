@@ -11,7 +11,8 @@ them. The same text opens in the app when you click **?** on a step's card. Step
 ## Presets
 
 Picking a preset replaces your steps (§5.1). The experimental ones can be slow on big
-images.
+images. The gallery lists them in this order, after **Build your own** (just **Ink
+density**, to add steps to).
 
 <!-- GENERATED:presets -->
 

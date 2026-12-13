@@ -19,4 +19,4 @@ export function createRegistry(): StepRegistry {
   return new StepRegistry(allSteps);
 }
 export { CMYK_INKS, separatePixel } from "./cmyk/index.ts";
-export { applyPreset, presets, presetSteps, type Preset } from "./presets.ts";
+export { applyPreset, presets, presetSteps, starterSteps, type Preset } from "./presets.ts";
