@@ -51,7 +51,7 @@ export function PresetGallery(props: { items: GalleryItem[]; thumbs: Record<stri
         <div className="modal-head">
           <div>
             <h2 id="gallery-title">Presets</h2>
-            <p className="hint">Each preset is a ready-made set of steps, shown here on your picture. Picking one replaces your steps; your current settings are saved as a checkpoint first.</p>
+            <p className="hint">Each preset is a ready-made set of steps, shown here on your picture (the slow ones on an example). Picking one replaces your steps; your current settings are saved as a checkpoint first.</p>
           </div>
           <button onClick={props.onClose} aria-label="Close presets">
             Close
@@ -61,7 +61,16 @@ export function PresetGallery(props: { items: GalleryItem[]; thumbs: Record<stri
           {props.items.map((p) => (
             <button key={p.id} className="look" data-preset={p.id} onClick={() => props.onPick(p.id)} title={`Use “${p.title}”`}>
               <span className="look-pic">
-                <Picture thumb={props.thumbs[p.id] ?? "drawing"} />
+                {p.example ? (
+                  <>
+                    <img src={`${import.meta.env.BASE_URL}${p.example}`} alt="" />
+                    <span className="look-example" title="Its slow steps would take too long here, so this is the sample picture">
+                      Example
+                    </span>
+                  </>
+                ) : (
+                  <Picture thumb={props.thumbs[p.id] ?? "drawing"} />
+                )}
               </span>
               <span className="look-title">{p.title}</span>
               <span className="look-summary">{p.summary}</span>

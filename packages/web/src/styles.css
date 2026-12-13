@@ -400,8 +400,9 @@ header button.on { background: var(--accent); color: var(--accent-ink); border-c
 .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; margin-top: 14px; }
 .look { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 8px; border-radius: 10px; }
 .look:hover, .look:focus-visible { border-color: var(--accent); }
-.look-pic { display: grid; place-items: center; aspect-ratio: 1; border-radius: 6px; background: var(--bg); overflow: hidden; }
+.look-pic { position: relative; display: grid; place-items: center; aspect-ratio: 1; border-radius: 6px; background: var(--bg); overflow: hidden; }
 .look-pic img { display: block; max-width: 100%; max-height: 100%; }
+.look-example { position: absolute; left: 6px; bottom: 6px; padding: 1px 6px; border-radius: 4px; font-size: 11px; background: var(--panel); color: var(--muted); border: 1px solid var(--line); }
 .look-wait { font-size: 12px; color: var(--muted); padding: 8px; text-align: center; }
 .look-title { font-weight: 600; margin-top: 2px; }
 .look-summary { font-size: 12px; color: var(--muted); }

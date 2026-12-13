@@ -330,7 +330,8 @@ function Editor(props: { hidden: boolean }) {
     setGallery(items);
     setGalleryThumbs({});
     runner.gallery(
-      items.map((i) => ({ key: i.id, recipe: i.recipe })),
+      // Presets with an example picture aren't drawn on yours (their slow steps would be skipped).
+      items.filter((i) => !i.example).map((i) => ({ key: i.id, recipe: i.recipe })),
       gallerySide(),
       (key, png) => setGalleryThumbs((t) => ({ ...t, [key]: png })),
     );
