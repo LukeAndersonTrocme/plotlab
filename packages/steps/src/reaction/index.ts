@@ -201,6 +201,7 @@ export const reaction = defineStep({
       step: 0.5,
       default: 4,
       unit: "mm",
+      scale: "log",
     },
     iterations: {
       type: "number",

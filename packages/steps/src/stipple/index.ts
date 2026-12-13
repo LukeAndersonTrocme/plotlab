@@ -197,6 +197,7 @@ export const stipple = defineStep({
       step: 0.05,
       default: 1.2,
       unit: "mm",
+      scale: "log",
     },
     iterations: {
       type: "number",
@@ -227,6 +228,7 @@ export const stipple = defineStep({
       step: 0.05,
       default: 0.8,
       unit: "mm",
+      scale: "log",
       visibleWhen: { param: "shape", equals: ["circle"] },
     },
     seed: seedParam(),

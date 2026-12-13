@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { applyStep, defaultParams, featurePaths, type Frame, type StageDataOf, type StageKind, type StepDefinition, type Image, type Ink, type Layers, type StepContext } from "@plotlab/engine";
-import { allSteps, centerline, order, threshold } from "../src/index.ts";
+import { applyStep, defaultParams, featurePaths, type Frame, type StageDataOf, type StageKind, type StepDefinition, type Image, type Ink, type Layers, type ParamDecl, type StepContext } from "@plotlab/engine";
+import { allSteps, centerline, dither, order, reaction, stipple, threshold } from "../src/index.ts";
 import { otsuLevel } from "../src/threshold/index.ts";
 import { generate } from "../scripts/gen-help.ts";
 
@@ -114,4 +114,17 @@ describe("order", () => {
     expect(out.layers[0]!.paths.length).toBe(geo.layers[0]!.features.features.length);
   });
 
+});
+
+describe("slider scales", () => {
+  it("a log slider only on numbers above zero (#111)", () => {
+    for (const step of allSteps)
+      for (const [name, d] of Object.entries(step.params as Record<string, ParamDecl>))
+        if (d.type === "number" && d.scale === "log") expect(d.min, `${step.id}.${name}`).toBeGreaterThan(0);
+  });
+
+  it("small values get room: Dither dot size, Stipple spacing and dot size, Turing feature size", () => {
+    const log = (s: { params: Record<string, ParamDecl> }, n: string) => (s.params[n] as { scale?: string }).scale;
+    expect([log(dither, "dotMm"), log(stipple, "spacing"), log(stipple, "dotSize"), log(reaction, "scale")]).toEqual(["log", "log", "log", "log"]);
+  });
 });
