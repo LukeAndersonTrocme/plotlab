@@ -182,7 +182,7 @@ export const dither = defineStep({
       default: true,
       visibleWhen: { param: "method", equals: ["floyd-steinberg", "atkinson"] },
     },
-    dotMm: { type: "number", label: "Dot size", help: "Width of one dither dot on the paper.", min: 0.1, max: 10, step: 0.1, default: 0.5, unit: "mm" },
+    dotMm: { type: "number", label: "Dot size", help: "Width of one dither dot on the paper.", min: 0.1, max: 10, step: 0.1, default: 0.5, unit: "mm", scale: "log" },
     invert: { type: "boolean", label: "Invert", help: "Put ink on the light areas instead of the dark ones.", default: false },
     seed: { ...seedParam(), visibleWhen: { param: "method", equals: ["random", "blue-noise"] } },
   },

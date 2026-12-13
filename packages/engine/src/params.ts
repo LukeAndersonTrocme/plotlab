@@ -20,6 +20,11 @@ export interface NumberParam extends ParamBase {
   unit?: "mm" | "px" | "%" | "deg" | "";
   /** This number is a random seed (see `seedParam`); the UI adds a reroll button. */
   seed?: true;
+  /**
+   * How the slider spreads the range. "log" gives small values as much travel as big ones
+   * (0.1–1 as much as 1–10); needs min > 0. Only the slider changes: values are stored as is.
+   */
+  scale?: "linear" | "log";
 }
 
 export interface BooleanParam extends ParamBase {

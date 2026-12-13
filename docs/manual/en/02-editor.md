@@ -41,6 +41,10 @@ What the sidebar shows depends on the mode:
 - **Design**: a card for each step, with its settings. On each card, **?** opens the step's
   help, **Pin** keeps the card in view while you look at another step, **↑** and **↓**
   move the step, and **✕** removes it. At the top is **Open image, SVG or recipe…**.
+  Each number has a slider and a box to type in. A typed number is kept as typed, and
+  pulled back into range when you leave the box. Sizes that matter most when small (Dither
+  dot size, Stipple spacing and dot size, Turing feature size) have sliders that give the
+  small values more room.
 - **Page**: paper, pens and machine (§5.7).
 - **Plot**: the time breakdown, the replay and the downloads (§5.8).
 
