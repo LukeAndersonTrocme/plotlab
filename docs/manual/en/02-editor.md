@@ -9,7 +9,10 @@ right, and the **recipe strip** along the bottom.
 
 From left to right:
 
-- **The project name.** The sample is called *Sample image*.
+- **The title** of your work. Picking a preset names it after the preset, and *· edited*
+  appears once you change anything. Click the title to rename it. **Save checkpoint**
+  uses it as the checkpoint's name.
+- **The image name.** The sample is called *Sample image*.
 - **Back** (←) and **Forward** (→): undo and redo. See §5.4.
 - **Presets**: ready-made looks. See §5.1.
 - **The three modes**, **Design**, **Page** and **Plot** (§2.5).

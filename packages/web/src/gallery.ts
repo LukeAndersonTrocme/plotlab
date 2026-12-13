@@ -52,7 +52,10 @@ export async function pickPreset(
   const p = presets.find((x) => x.id === id);
   if (!p) throw new Error(`unknown preset "${id}"`);
   const saved = project ? await autoCheckpoint(project, { recipe: current, name: `Before “${p.title}”`, now }) : null;
-  const { recipe, note } = fit(applyPreset(current, id));
+  const fitted = fit(applyPreset(current, id));
+  const note = fitted.note;
+  // The work takes the preset's name; "· edited" shows after the first change (#108).
+  const recipe: Recipe = { ...fitted.recipe, title: p.title, preset: id, edited: false };
   // "Switches the output to …" → "… and switched the output to …".
   const change = presetChange(current, recipe)?.replace(/^Switches/, "switched").replace(/^Changes/, "changed");
   const applied = `Applied “${p.title}”${change ? ` and ${change}` : ""}.`;

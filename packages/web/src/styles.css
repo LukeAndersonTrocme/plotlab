@@ -64,6 +64,10 @@ header.top { display: flex; align-items: center; gap: 12px; padding: 8px 16px; b
 header.top > * { flex: none; }
 header.top > .spacer { flex: 1; }
 .brand { font-size: 18px; letter-spacing: 0.02em; }
+.work-title { flex: 0 1 auto; min-width: 0; max-width: 320px; border: none; background: none; padding: 2px 6px; font: inherit; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: text; border-radius: 4px; }
+.work-title:hover { background: var(--hover, rgba(0, 0, 0, 0.06)); }
+.work-title .edited { font-weight: 400; color: var(--muted); }
+.work-title-edit { font: inherit; font-weight: 600; max-width: 320px; padding: 1px 5px; }
 .project-name { flex: 0 1 auto; min-width: 0; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
 .modes { display: flex; background: var(--chip); border-radius: 8px; padding: 3px; }
 .modes button { border: 0; background: transparent; padding: 5px 16px; border-radius: 6px; color: var(--muted); }
@@ -262,6 +266,7 @@ header button.on { background: var(--accent); color: var(--accent-ink); border-c
   header.top .label { display: none; }
   .setup-chip .orientation { display: none; }
   .project-name { max-width: 140px; }
+  .work-title { max-width: 200px; }
 }
 /* Just above the phone layout, the top bar is tightest: the project name shortens (its
    tooltip has the full name) and the mode buttons close up. */
