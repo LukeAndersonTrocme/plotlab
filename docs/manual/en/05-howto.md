@@ -14,7 +14,9 @@ Your previous settings are saved as a checkpoint called *Before "…"*, so you c
 
 - Click a box in the recipe strip to see what that step makes.
 - Click **Compare stages** above the canvas to see two steps at once. Choose how:
-  - side by side or top to bottom, with a divider you drag;
+  - side by side or top to bottom, with a divider you drag. Near an even split (halves,
+    thirds…) it snaps into place; hold Alt to place it freely. Double-click a divider to
+    space them all evenly again;
   - **Lens**: a circle that shows the other step where you point;
   - **Boxes**: small boxes you place on the picture.
 - **Every step** shows the whole chain at once. Shift-click a box in the strip to add it to
