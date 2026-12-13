@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { budgetOnlyChange, describeEntry, enterAt, loadRecipe, sourceLabel, sourceStage, type AnyStep, type ExportFormat, type Recipe, type Source, type StageKind } from "@plotlab/engine";
-import { budgetCheck } from "@plotlab/machines";
+import { budgetOnlyChange, describeEntry, enterAt, exportFormats, loadRecipe, sourceLabel, sourceStage, type AnyStep, type ExportFormat, type Recipe, type Source, type StageKind } from "@plotlab/engine";
+import { budgetCheck, builtinMachines, exportDevice } from "@plotlab/machines";
 import { createRegistry, presets } from "@plotlab/steps";
 import { defaultRecipe } from "./defaults.ts";
 import { HelpPanel } from "./Help.tsx";
@@ -606,16 +606,17 @@ function Editor(props: { hidden: boolean }) {
   };
 
   /**
-   * Send to plotter. No plotter driver exists yet (ADR 0004: drivers come later; the machine
-   * profile's protocol is "svg"), so sending is the existing plotter export: the SVG to open in
-   * the plotter's own software. `PlotPanel` keeps it off for digital targets (`sendState`).
+   * Send to plotter. No plotter driver exists yet (ADR 0004: drivers come later), so sending
+   * is the machine's own plotter export: HPGL for an HPGL machine, else the SVG to open in the
+   * plotter's own software. `PlotPanel` keeps it off for digital targets (`sendState`).
    */
   const sendToPlotter = async () => {
-    setExporting("svg");
+    const format = exportFormats(recipe.target, exportDevice(builtinMachines[recipe.machine]))[0]!;
+    setExporting(format);
     try {
-      const f = await runner.export(recipe, "svg", stem);
+      const f = await runner.export(recipe, format, stem);
       download(f.name, f.data, f.mime);
-      setNotice([`Saved ${f.name} for the plotter. plotlab can't drive a plotter directly yet: open this file in your plotter's own software to plot it.`, ...f.notes].join("\n"));
+      setNotice([`Saved ${f.name} for the plotter. plotlab can't drive a plotter directly yet: send this file with your plotter's own software.`, ...f.notes].join("\n"));
     } catch (e) {
       setNotice(`Couldn't make the plotter file: ${errText(e)}`);
     } finally {

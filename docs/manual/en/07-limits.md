@@ -8,7 +8,8 @@ This is a first version. These are the limits we know about.
   real phones have barely been tried.
 - **The plotter is a stand-in.** The time estimate uses a generic A3 plotter with
   placeholder speeds, so treat the times as rough. **Send to plotter** saves a file; it
-  doesn't talk to a machine.
+  doesn't talk to a machine. The *GCC Expert II 24* profile and its HPGL files are
+  untested guesses until they have been tried on the machine.
 - **Experimental presets are slow.** *Turing pattern*, *Stipple portrait* and
   *One-line stipple (TSP)* can take a while on big images.
 - **Atkinson print can't be plotted yet.** Picking it switches the output to Print prep.

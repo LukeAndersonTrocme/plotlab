@@ -28,7 +28,7 @@ images.
 | **Pens** | Each pen's colour, name, width in mm and mix (**Multiply** or **Normal**). **+ Add pen**, **✕** to remove |
 | **Which ink each layer uses** | Gives each layer its pen |
 | **Output target** | **Plotter**, **Digital image**, **Digital vector** or **Print prep** (§3.7) |
-| **Plotter** | The machine profile used for the time estimate |
+| **Plotter** | The machine profile: its speeds give the time estimate, and an HPGL machine (such as the *GCC Expert II 24*) adds an HPGL download |
 | **Time budget** | Optional, in minutes. The estimate warns when the plot is over it |
 | **Resolution** | For Digital image and Print prep: dots per inch of the file |
 
@@ -59,7 +59,7 @@ only for 1-bit plates.
 
 | Target | Buttons |
 |---|---|
-| **Plotter** | **Download SVG**, **Download PNG**, **Send to plotter** |
+| **Plotter** | **Download SVG**, **Download PNG**, **Send to plotter**. With an HPGL machine, **Download HPGL (.plt)** comes first: one file per pen, zipped when there is more than one |
 | **Digital image** | **Download PNG**, **Download TIFF**, **Download SVG** |
 | **Digital vector** | **Download SVG**, **Download PDF**, **Download PNG** |
 | **Print prep** | **Download plates (.zip)**: one TIFF per ink plus a proof. Also **Download SVG** and **Download PNG** |

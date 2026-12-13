@@ -127,6 +127,9 @@ Click **Page** in the top bar, or click the setup chip.
 
 - Choose the output target: **Plotter**, **Digital image**, **Digital vector** or
   **Print prep** (§3.7). Each one changes what Plot mode offers.
+- For a plotter, pick the machine. The *GCC Expert II 24* (a vinyl cutter holding a pen)
+  is a first guess that hasn't been tried on the machine yet; it adds **Download HPGL
+  (.plt)** in Plot mode.
 - For a plotter, you can enter a **Time budget** in minutes. The time estimate warns you
   when the plot goes over it.
 - Print prep adds options for plates, halftone screens, film negatives, mirroring and
@@ -148,8 +151,8 @@ Click **Page** in the top bar, or click the setup chip.
 6. Tick **Preview as exported** to see the page exactly as the file will look.
 7. Under **Output**, download what you need. The buttons depend on the target (§6.5).
 
-**Send to plotter** saves a file to open in your plotter's own software. It doesn't drive a
-plotter directly yet (§7).
+**Send to plotter** saves the machine's own file (an SVG, or HPGL for an HPGL machine) to
+send with your plotter's own software. It doesn't drive a plotter directly yet (§7).
 
 ## Move a project, or look at it on your phone
 

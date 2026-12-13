@@ -1,4 +1,5 @@
 import { encodePng, encodeTiff } from "./encode.ts";
+import { plotToHpgl, type HpglSetup } from "./hpgl.ts";
 import { leftoverRasters } from "./layers.ts";
 import { DEFAULT_PRINT, finishing, inkFor, type Target } from "./project.ts";
 import { composite, finishPlot, paperPixels, printCoverage, renderPlates, type Rendered, type RenderSettings } from "./raster.ts";
@@ -10,7 +11,7 @@ import { vectorToPdf, vectorToSvg } from "./vector.ts";
  * Export (ADR 0007): the end of the chain → files for the project's target. One module so
  * the web app and the CLI write the same bytes.
  */
-export type ExportFormat = "svg" | "pdf" | "png" | "tiff" | "plates";
+export type ExportFormat = "svg" | "pdf" | "png" | "tiff" | "plates" | "hpgl";
 
 export interface ExportFile {
   name: string;
@@ -24,11 +25,19 @@ export interface ExportResult {
   notes: string[];
 }
 
-/** What each target exports, first = the main button. */
-export function exportFormats(target: Target): ExportFormat[] {
+/**
+ * The machine as the exporter needs it: the engine doesn't know machine profiles, so the
+ * caller passes what the chosen one says. `hpgl` is set for a plotter that speaks HPGL.
+ */
+export interface ExportDevice {
+  hpgl?: HpglSetup;
+}
+
+/** What each target exports, first = the main button. A plotter that speaks HPGL gets HPGL first. */
+export function exportFormats(target: Target, device: ExportDevice = {}): ExportFormat[] {
   switch (target.kind) {
     case "plotter":
-      return ["svg"];
+      return device.hpgl ? ["hpgl", "svg"] : ["svg"];
     case "vector":
       return ["svg", "pdf"];
     case "raster":
@@ -38,7 +47,7 @@ export function exportFormats(target: Target): ExportFormat[] {
   }
 }
 
-export const FORMAT_LABEL: Record<ExportFormat, string> = { svg: "SVG", pdf: "PDF", png: "PNG", tiff: "TIFF", plates: "plates (.zip)" };
+export const FORMAT_LABEL: Record<ExportFormat, string> = { svg: "SVG", pdf: "PDF", png: "PNG", tiff: "TIFF", plates: "plates (.zip)", hpgl: "HPGL (.plt)" };
 
 /** Longest side of the proof that comes with print plates. */
 const PROOF_SIDE = 3000;
@@ -58,10 +67,28 @@ const safe = (s: string) => s.replace(/[^\w.-]+/g, "-").replace(/^-|-$/g, "") ||
  * `plot` is the run's line output (null when nothing became lines); `output` is the last
  * stage, used for layers that stopped early and for a leftover image.
  */
-export function exportOutput(output: StageData, plot: Plot | null, recipe: Recipe, format: ExportFormat, stem: string): ExportResult {
+export function exportOutput(output: StageData, plot: Plot | null, recipe: Recipe, format: ExportFormat, stem: string, device: ExportDevice = {}): ExportResult {
   const notes: string[] = [];
   const t = recipe.target;
   const lines: Plot = plot ?? { kind: "plot", paper: recipe.paper, layers: [], ordered: false };
+  if (format === "hpgl") {
+    if (!device.hpgl) throw new Error("This machine profile doesn't speak HPGL. Choose an HPGL plotter in Page mode.");
+    const { image, layers } = leftoverRasters(output);
+    if (image || layers) {
+      const names = [...(image ? ["the image"] : []), ...(layers?.layers.map((l) => l.name) ?? [])];
+      notes.push(`Not lines yet, so left out of the plotter file: ${names.join(", ")}.`);
+    }
+    // Mirror and registration go into the coordinates: an HPGL file has no transform of its own.
+    const passes = plotToHpgl(finishPlot(lines, finishing(t)), device.hpgl);
+    if (passes.length === 0) notes.push("Nothing to plot: no lines reach the end of the chain.");
+    if (passes.length > 1) notes.push(`One file per pen, in pass order: send ${passes.length} files and change the pen between them.`);
+    const files = passes.map((p, i) => ({
+      name: passes.length === 1 ? `${stem}.plt` : `${stem}-${i + 1}-${safe(p.pass)}.plt`,
+      type: "application/vnd.hp-hpgl",
+      data: p.text,
+    }));
+    return { files, notes };
+  }
   if (format === "svg" || format === "pdf") {
     const fin = finishing(t);
     const { image, layers } = leftoverRasters(output);

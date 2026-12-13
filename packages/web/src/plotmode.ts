@@ -1,4 +1,4 @@
-import { exportFormats, type ExportFormat, type PassOrder, type Plot, type PlotLayer, type Position, type Target } from "@plotlab/engine";
+import { exportFormats, type ExportDevice, type ExportFormat, type PassOrder, type Plot, type PlotLayer, type Position, type Target } from "@plotlab/engine";
 import { timeBreakdown, type PlotEstimate, type TimeComponent } from "@plotlab/machines";
 
 /**
@@ -214,8 +214,8 @@ export const startPlay = (t: number) => (t >= 1 ? 0 : t);
 // ---------------------------------------------------------------- output
 
 /** The download buttons: the target's own files first, then SVG and PNG, which every target has. */
-export function outputFormats(target: Target): ExportFormat[] {
-  return [...new Set<ExportFormat>([...exportFormats(target), "svg", "png"])];
+export function outputFormats(target: Target, device: ExportDevice = {}): ExportFormat[] {
+  return [...new Set<ExportFormat>([...exportFormats(target, device), "svg", "png"])];
 }
 
 /**

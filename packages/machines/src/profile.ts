@@ -3,6 +3,8 @@
  * A new plotter = a new profile JSON, plus at most a small driver for its protocol.
  * Kept protocol-agnostic on purpose; the purchase isn't decided yet.
  */
+import type { HpglSetup } from "@plotlab/engine";
+
 export type Protocol = "svg" | "gcode-grbl" | "hpgl" | "ebb";
 
 export interface MachineProfile {
@@ -31,4 +33,10 @@ export interface MachineProfile {
     cornerSpeedFactor: number;
   };
   protocol: Protocol;
+  /** For `protocol: "hpgl"`: units, which way the plotter's axes run on the paper, speed. */
+  hpgl?: HpglSetup;
+  /** True until the profile's numbers have been checked on the real machine. */
+  untested?: boolean;
+  /** Where each number comes from (a manual page, a measurement, or "guess"), keyed by field. */
+  sources?: Record<string, string>;
 }
