@@ -1,4 +1,4 @@
-import { defineStep, luminance, type Layers } from "@plotlab/engine";
+import { createRng, defineStep, luminance, seedParam, type Layers } from "@plotlab/engine";
 import { help } from "../help.generated.ts";
 
 /** Bayer's ordered-dither index matrix (row-major, values 0..n²-1), built recursively. */
@@ -20,6 +20,78 @@ export function bayerMatrix(n: number): number[] {
   return m;
 }
 
+export type DitherMethod = "floyd-steinberg" | "atkinson" | "bayer" | "random" | "blue-noise";
+
+const BLUE_SIZE = 64;
+const blueCache = new Map<number, Uint16Array>();
+
+/**
+ * A seeded blue-noise threshold tile (Ulichney's void-and-cluster, 1993): every cell of a
+ * `size`×`size` tile gets a rank 0..size²-1, so that the cells below any rank are spread as
+ * evenly as possible, with no clumps and no regular grid. Wraps around at the edges.
+ */
+export function blueNoiseTile(seed: number, size = BLUE_SIZE): Uint16Array {
+  const cached = size === BLUE_SIZE ? blueCache.get(seed) : undefined;
+  if (cached) return cached;
+  const n = size * size, sigma = 1.5;
+  // Energy kernel on the torus: how much a dot at offset (dx, dy) crowds a cell.
+  const kernel = new Float64Array(n);
+  for (let dy = 0; dy < size; dy++) {
+    for (let dx = 0; dx < size; dx++) {
+      const ex = Math.min(dx, size - dx), ey = Math.min(dy, size - dy);
+      kernel[dy * size + dx] = Math.exp(-(ex * ex + ey * ey) / (2 * sigma * sigma));
+    }
+  }
+  let on = new Uint8Array(n), energy = new Float64Array(n);
+  const flip = (i: number, sign: 1 | -1) => {
+    on[i] = sign > 0 ? 1 : 0;
+    const ix = i % size, iy = (i - ix) / size;
+    for (let y = 0; y < size; y++) {
+      const ky = ((y - iy + size) % size) * size;
+      for (let x = 0; x < size; x++) energy[y * size + x]! += sign * kernel[ky + ((x - ix + size) % size)]!;
+    }
+  };
+  /** The dot in the tightest cluster (want = 1) or the cell in the largest void (want = 0). */
+  const extreme = (want: 0 | 1) => {
+    let best = -1, e = want ? -Infinity : Infinity;
+    for (let i = 0; i < n; i++) if (on[i] === want && (want ? energy[i]! > e : energy[i]! < e)) (best = i), (e = energy[i]!);
+    return best;
+  };
+  // A random start with about a tenth of the cells on, then moved dot by dot from the
+  // tightest cluster to the largest void until the pattern settles.
+  const rng = createRng(seed);
+  const start = Math.max(1, Math.floor(n / 10));
+  for (let placed = 0; placed < start; ) {
+    const i = Math.floor(rng() * n);
+    if (!on[i]) (flip(i, 1), placed++);
+  }
+  for (let guard = 0; guard < n; guard++) {
+    const c = extreme(1);
+    flip(c, -1);
+    const v = extreme(0);
+    flip(v, 1);
+    if (v === c) break;
+  }
+  const rank = new Uint16Array(n);
+  const proto = { on: on.slice(), energy: energy.slice() };
+  // Ranks below the start: take dots away from the tightest cluster first.
+  for (let r = start - 1; r >= 0; r--) {
+    const c = extreme(1);
+    flip(c, -1);
+    rank[c] = r;
+  }
+  // Ranks from the start up: fill the largest void first.
+  on = proto.on;
+  energy = proto.energy;
+  for (let r = start; r < n; r++) {
+    const v = extreme(0);
+    flip(v, 1);
+    rank[v] = r;
+  }
+  if (size === BLUE_SIZE) blueCache.set(seed, rank);
+  return rank;
+}
+
 /** Error-diffusion kernels: [dx, dy, weight] for a left-to-right scan. */
 const KERNELS: Record<"floyd-steinberg" | "atkinson", Array<[number, number, number]>> = {
   "floyd-steinberg": [[1, 0, 7 / 16], [-1, 1, 3 / 16], [0, 1, 5 / 16], [1, 1, 1 / 16]],
@@ -28,8 +100,21 @@ const KERNELS: Record<"floyd-steinberg" | "atkinson", Array<[number, number, num
 };
 
 /** Dither ink densities (0..1, w×h) to 0/1. Ink wherever the running value reaches one half. */
-export function ditherTone(t: Float64Array, w: number, h: number, method: "floyd-steinberg" | "atkinson" | "bayer", matrix: number, serpentine: boolean): Uint8Array {
+export function ditherTone(t: Float64Array, w: number, h: number, method: DitherMethod, matrix: number, serpentine: boolean, seed = 1): Uint8Array {
   const out = new Uint8Array(w * h);
+  if (method === "random") {
+    // Each dot draws its own threshold.
+    const rng = createRng(seed);
+    for (let i = 0; i < w * h; i++) out[i] = rng() < t[i]! ? 1 : 0;
+    return out;
+  }
+  if (method === "blue-noise") {
+    const tile = blueNoiseTile(seed), n = BLUE_SIZE * BLUE_SIZE;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) out[y * w + x] = t[y * w + x]! > (tile[(y % BLUE_SIZE) * BLUE_SIZE + (x % BLUE_SIZE)]! + 0.5) / n ? 1 : 0;
+    }
+    return out;
+  }
   if (method === "bayer") {
     const m = bayerMatrix(matrix), n2 = matrix * matrix;
     for (let y = 0; y < h; y++) {
@@ -68,11 +153,13 @@ export const dither = defineStep({
     method: {
       type: "enum",
       label: "Method",
-      help: "Error diffusion (Floyd–Steinberg, Atkinson) gives organic grain; ordered (Bayer) gives a regular cross-hatch pattern.",
+      help: "Error diffusion (Floyd–Steinberg, Atkinson) gives organic grain; ordered (Bayer) gives a regular cross-hatch pattern; random and blue noise scatter the dots, with a seed.",
       options: [
         { value: "floyd-steinberg", label: "Floyd–Steinberg" },
         { value: "atkinson", label: "Atkinson" },
         { value: "bayer", label: "Ordered (Bayer)" },
+        { value: "random", label: "Random" },
+        { value: "blue-noise", label: "Blue noise" },
       ],
       default: "floyd-steinberg",
     },
@@ -97,6 +184,7 @@ export const dither = defineStep({
     },
     dotMm: { type: "number", label: "Dot size", help: "Width of one dither dot on the paper.", min: 0.1, max: 10, step: 0.1, default: 0.5, unit: "mm" },
     invert: { type: "boolean", label: "Invert", help: "Put ink on the light areas instead of the dark ones.", default: false },
+    seed: { ...seedParam(), visibleWhen: { param: "method", equals: ["random", "blue-noise"] } },
   },
   help: help.dither ?? "",
   run(img, p): Layers {
@@ -115,7 +203,7 @@ export const dither = defineStep({
       }
     }
     for (let c = 0; c < sum.length; c++) sum[c] = sum[c]! / count[c]!;
-    const cells = ditherTone(sum, cw, ch, p.method as "floyd-steinberg" | "atkinson" | "bayer", Number(p.matrix), p.serpentine);
+    const cells = ditherTone(sum, cw, ch, p.method as DitherMethod, Number(p.matrix), p.serpentine, p.seed);
     // A 1-bit tone layer: 1 = ink, 0 = paper (ADR 0009), shaped like Threshold's.
     const data = new Float32Array(w * h);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) data[y * w + x] = cells[Math.floor(y / cell) * cw + Math.floor(x / cell)]!;

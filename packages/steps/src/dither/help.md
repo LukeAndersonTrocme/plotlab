@@ -21,6 +21,10 @@ Atkinson's variant on the original Macintosh (1984)… --> *To be written with b
     contrast goes up. The look of early Mac pictures.
   - *Ordered (Bayer)* compares each dot to a fixed repeating tile of levels. A regular
     cross-hatch texture, the same everywhere, with no grain.
+  - *Random* gives each dot its own random threshold. Grainy like film, with clumps and
+    gaps.
+  - *Blue noise* is random too, but spreads the dots as evenly as it can: no clumps, no
+    grid. Smooth light tones, and fine mazes in the mid-greys.
 - **Pattern size (Bayer only):** the tile is 2×2, 4×4 or 8×8 dots. Bigger tiles can show
   more grey levels (5, 17 or 65) but the pattern is coarser.
 - **Serpentine scan (error diffusion only):** works along alternate rows in opposite
@@ -28,3 +32,5 @@ Atkinson's variant on the original Macintosh (1984)… --> *To be written with b
 - **Dot size:** the width of one dot on the paper, in mm. It stays the same whatever the
   preview resolution. Dots can't be smaller than one working pixel.
 - **Invert:** put ink on the light areas instead (light ink on dark paper).
+- **Seed (Random and Blue noise only):** picks one random pattern. The same seed always
+  gives the same dots; the reroll button next to it tries another.

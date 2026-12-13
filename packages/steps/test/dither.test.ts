@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { applyStep, defaultParams, type Image, type Ink, type Layers, type StepContext } from "@plotlab/engine";
 import { dither } from "../src/index.ts";
-import { bayerMatrix } from "../src/dither/index.ts";
+import { bayerMatrix, blueNoiseTile } from "../src/dither/index.ts";
 
 const ink: Ink = { id: "k", name: "k", color: "#000", mix: "multiply", widthMm: 0.5 };
 const ctx: StepContext = { paper: { widthMm: 100, heightMm: 100 }, target: { kind: "raster", dpi: 300 }, inks: [ink], inkFor: () => ink, passOrder: "light-to-dark" };
-const methods = ["floyd-steinberg", "atkinson", "bayer"] as const;
+const methods = ["floyd-steinberg", "atkinson", "bayer", "random", "blue-noise"] as const;
 
 /** A grey image where `ink(x, y)` is the ink density (1 = black). 1 mm per pixel. */
 function inkImage(w: number, h: number, inkAt: (x: number, y: number) => number): Image {
@@ -130,5 +130,41 @@ describe("dither", () => {
   it("invert puts ink on the light areas", async () => {
     const d = await run(inkImage(8, 8, () => 0), { method: "atkinson", invert: true });
     expect([...d].every((v) => v === 1)).toBe(true);
+  });
+});
+
+describe("dither with randomness", () => {
+  const img = inkImage(48, 48, (x, y) => (x + y) / 94);
+  for (const method of ["random", "blue-noise"] as const) {
+    it(`${method}: the same seed gives the same dots; a new seed gives others`, async () => {
+      expect(await run(img, { method, seed: 7 })).toEqual(await run(img, { method, seed: 7 }));
+      expect(await run(img, { method, seed: 7 })).not.toEqual(await run(img, { method, seed: 8 }));
+    });
+  }
+
+  it("the seed is only shown for the random methods", () => {
+    expect(dither.params.seed.visibleWhen).toEqual({ param: "method", equals: ["random", "blue-noise"] });
+  });
+
+  it("the seed doesn't change the other methods", async () => {
+    for (const method of ["floyd-steinberg", "atkinson", "bayer"] as const) expect(await run(img, { method, seed: 7 })).toEqual(await run(img, { method, seed: 8 }));
+  });
+
+  it("the blue-noise tile ranks every cell once", () => {
+    const t = blueNoiseTile(1);
+    expect([...t].sort((a, b) => a - b)).toEqual(Array.from({ length: t.length }, (_, i) => i));
+  });
+
+  it("blue noise spreads its dots: far fewer touching pairs than random dots at 25% grey", async () => {
+    // (At 50% blue noise makes fine mazes on purpose, so the light tones show the difference.)
+    const grey = inkImage(64, 64, () => 0.25);
+    const touching = (d: Float32Array) => {
+      let n = 0;
+      for (let y = 0; y < 64; y++) for (let x = 0; x < 63; x++) n += d[y * 64 + x]! * d[y * 64 + x + 1]! + d[x * 64 + y]! * d[(x + 1) * 64 + y]!;
+      return n;
+    };
+    const blue = touching(await run(grey, { method: "blue-noise" }));
+    const rand = touching(await run(grey, { method: "random" }));
+    expect(blue).toBeLessThan(rand * 0.5);
   });
 });
