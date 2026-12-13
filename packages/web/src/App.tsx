@@ -10,7 +10,7 @@ import { PassStrip, PlotPanel, usePlayback } from "./PlotPanel.tsx";
 import { fitSolo, framePlot, passBoxes, soloPlot } from "./plotmode.ts";
 import { fmtTime, setupSummary } from "./setup.ts";
 import { ModeSwitch, SetupChip } from "./Shell.tsx";
-import { canvasTarget, clickBox, lookingBand, compareTargetsOf, fitView, fromViewBlock, initialView, isPinned, openSetup, pin, readThumbSize, resizeThumbs, RESULT, select, selectedIndex, setCompare, pictureSpan, presetView, afterTravel, type PresetMark, setInkMix, setMode, sidebarSteps, SOURCE, stepSelection, toggleCompare, toggleSelect, togglePin, toggleSolo, toViewBlock, writeThumbSize, type ViewState } from "./view.ts";
+import { canvasTarget, clickBox, lookingBand, compareTargetsOf, fitView, fromViewBlock, initialView, isPinned, openSetup, pin, readThumbSize, resizeThumbs, RESULT, select, selectedIndex, setCompare, setZoom, pictureSpan, presetView, afterTravel, type PresetMark, setInkMix, setMode, sidebarSteps, SOURCE, stepSelection, toggleCompare, toggleSelect, togglePin, toggleSolo, toViewBlock, writeThumbSize, type ViewState } from "./view.ts";
 import { Strip } from "./Strip.tsx";
 import { addAt, moveToGap } from "./gaps.ts";
 import { STACK_KEY, STEP_DRAG, stripBoxes, thumbRenderSide, toggleBypass, type StripBox } from "./strip.ts";
@@ -18,6 +18,7 @@ import { isSplit, linkInks, markSplit, splitIntoCmyk, undoSplit, type SplitMark 
 import { laneProps } from "./laneProps.ts";
 import { StackPanel } from "./StackPanel.tsx";
 import { FourPanels, InkViewBar, panelsTitle } from "./InkViews.tsx";
+import { useZoomGestures, ZoomBar } from "./ZoomControls.tsx";
 import { inkCanvas } from "./inkview.ts";
 import { bandView, shiftRefusal, shownBands } from "./compare.ts";
 import { EMPTY_RUN, Runner, type RunState } from "./runner.ts";
@@ -491,6 +492,9 @@ function Editor(props: { hidden: boolean }) {
     const strips = JSON.stringify(compareTargetsOf(next, r)) !== JSON.stringify(runner.compare);
     if (canvasTarget(next, r) !== runner.inspect || strips || thumbSide(next) !== runner.thumbs || passSide(next) !== runner.passes) send(r, false);
   };
+  // Canvas zoom (#107): the wheel, pinch and drag on the canvas, and the bar under it.
+  const zoomTo = (z: ViewState["zoom"]) => changeView(setZoom(viewRef.current, z));
+  const zoomer = useZoomGestures(view.zoom, zoomTo);
   /** A chain edit from the strip that ends with a step selected (in lane `lane`, if given): the canvas shows that step. */
   const applySelecting = (next: Recipe, id: string, lane?: string) => {
     if (!ready) return;
@@ -868,7 +872,11 @@ function Editor(props: { hidden: boolean }) {
             )}
             {compare && <CompareBar compare={compare} chain={recipe} selected={selected} options={boxes.map(bandOption)} looking={lookingBand(view, recipe)} aspect={recipe.paper.widthMm / recipe.paper.heightMm} onChange={(c) => changeView(setCompare(viewRef.current, c))} />}
           </div>
-          <div className={`canvas-frame${failCue?.dim ? " failed" : ""}`}>
+          <div
+            ref={zoomer.frame}
+            className={`canvas-frame${failCue?.dim ? " failed" : ""}${view.zoom.scale > 1 ? " zoomed" : ""}${zoomer.space ? " space-pan" : ""}${zoomer.panning ? " panning" : ""}`}
+            {...zoomer.handlers}
+          >
           {failCue && (
             <div className="failed-note" role="alert">
               {failCue.message}
@@ -889,6 +897,7 @@ function Editor(props: { hidden: boolean }) {
               showTravel={showTravel && recipe.target.kind === "plotter"}
               busy={run.busy}
               onChange={(c) => changeView(setCompare(viewRef.current, c))}
+              zoom={view.zoom}
             />
           ) : inks?.panels ? (
             <FourPanels
@@ -901,6 +910,7 @@ function Editor(props: { hidden: boolean }) {
               hidden={hidden}
               showTravel={showTravel && recipe.target.kind === "plotter" && (!inspected || inspected.kind === "plot")}
               underlay={showSource && inspect !== "source" ? run.underlay : null}
+              zoom={view.zoom}
             />
           ) : (
           <StageView
@@ -913,8 +923,10 @@ function Editor(props: { hidden: boolean }) {
             inks={inks ? { focus: inks.focus, otherInks: inks.otherInks, opaque: inks.opaque, order: inks.order } : undefined}
             empty={run.busy ? "Working…" : "Nothing to show at this stage"}
             head={head}
+            zoom={view.zoom}
           />
           )}
+          <ZoomBar zoom={view.zoom} onZoom={zoomTo} />
           </div>
         </section>
 

@@ -1,4 +1,5 @@
 import type { InspectTarget } from "./protocol.ts";
+import { FIT, type Zoom } from "./zoom.ts";
 import { placeOnPaper, type Layout as PageLayout, type Paper } from "@plotlab/engine";
 import { allStages, compareTargets, pruneCompare, readCompare, shiftAdd, shiftRefusal, thisVsBefore, type Band, type Compare, type Span } from "./compare.ts";
 
@@ -58,6 +59,8 @@ export interface ViewState {
   otherInks: boolean;
   /** How the stacked inks mix on the canvas: see-through (multiply), or opaque in pass order. Not saved; never the export. */
   inkMix: InkMix;
+  /** How far the canvas is zoomed in, and where (`zoom.ts`); every canvas shares it. Not saved. */
+  zoom: Zoom;
 }
 
 export type InkPanels = "stacked" | "four";
@@ -75,6 +78,7 @@ export const initialView: ViewState = {
   inkPanels: "stacked",
   otherInks: true,
   inkMix: "see-through",
+  zoom: FIT,
 };
 
 const clampThumb = (px: number) => Math.round(Math.min(THUMB.max, Math.max(THUMB.min, px)));
@@ -242,6 +246,11 @@ export function afterTravel(mark: PresetMark | null, from: Chain, to: Chain): { 
   if (mark && from === mark.after && to === mark.before) return { compare: mark.was };
   if (mark && from === mark.before && to === mark.after) return { compare: mark.now };
   return undefined;
+}
+
+/** Zoom the canvas (#107): a view change, never a recipe edit. */
+export function setZoom(v: ViewState, zoom: Zoom): ViewState {
+  return zoom === v.zoom ? v : { ...v, zoom };
 }
 
 export function setCompare(v: ViewState, compare: Compare | null): ViewState {

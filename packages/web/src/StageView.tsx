@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { Paper, Plot, Position } from "@plotlab/engine";
 import type { RasterView } from "./protocol.ts";
 import { drawOrder, type DrawOptions } from "./inkview.ts";
+import { FIT, viewBoxOf, type Zoom } from "./zoom.ts";
 
 /** An object URL for a PNG blob, revoked when it changes or unmounts. */
 export function useBlobUrl(blob: Blob | undefined): string | undefined {
@@ -106,15 +107,18 @@ export function StageView(props: {
   empty?: string;
   /** Where the pen is in the plot-order animation, in its ink's colour. */
   head?: { at: Position; color: string } | null;
+  /** The canvas zoom (#107); the whole page without one. */
+  zoom?: Zoom;
 }) {
   const { paper, plot } = props;
   const { widthMm: w, heightMm: h } = paper;
   const nothing = !props.rasters.length && !plot;
+  const zoom = props.zoom ?? FIT;
   return (
-    <svg className="preview" viewBox={`-5 -5 ${w + 10} ${h + 10}`} preserveAspectRatio="xMidYMid meet">
+    <svg className="preview" viewBox={viewBoxOf({ x: -5, y: -5, w: w + 10, h: h + 10 }, zoom)} preserveAspectRatio="xMidYMid meet">
       <rect x={0} y={0} width={w} height={h} className="paper" />
       <StageLayers rasters={props.rasters} plot={plot} showTravel={props.showTravel} underlay={props.underlay} hidden={props.hidden} inks={props.inks} />
-      {props.head && <circle className="pen-head" cx={props.head.at[0]} cy={props.head.at[1]} r={Math.max(1.5, Math.min(w, h) / 120)} fill={props.head.color} />}
+      {props.head && <circle className="pen-head" cx={props.head.at[0]} cy={props.head.at[1]} r={Math.max(1.5, Math.min(w, h) / 120) / zoom.scale} fill={props.head.color} />}
       {nothing && props.empty && (
         <text x={w / 2} y={h / 2} textAnchor="middle" className="empty-text">
           {props.empty}

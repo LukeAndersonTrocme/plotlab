@@ -30,6 +30,7 @@ listed in §6.2.
 - **Every step** shows the whole chain at once. Shift-click a box in the strip to add it to
   the comparison.
 - Click **Compare stages** again to leave.
+- To look closer, scroll over the picture to zoom in, and drag to move around (§2.2).
 
 ## Change the recipe
 
