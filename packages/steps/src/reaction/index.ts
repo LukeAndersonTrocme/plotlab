@@ -18,9 +18,11 @@ export type PatternId = keyof typeof PATTERNS;
  */
 export const PX_PER_FEATURE = 10;
 /**
- * Worst-case bound. The web worker has no cancel, so a run must stay short. At the cell cap
- * a step costs about 14–15 ns per cell (Node 20, Apple laptop), so cells × steps of 2e9 is
- * about 30 s. Past the cell cap features come out larger than asked.
+ * Worst-case bound. At the cell cap a step costs about 14–15 ns per cell (Node 20, Apple
+ * laptop), so cells × steps of 2e9 is about 30 s. Runs show progress and can be cancelled
+ * (#114), so this now bounds the wait rather than guarding against a stuck tab; it is kept
+ * as it is, and #115 revisits the cell cap (finer patterns, a bigger budget for digital
+ * output). Past the cell cap features come out larger than asked.
  */
 export const MAX_SIM_PIXELS = 400_000;
 export const MAX_STEPS = 5000;

@@ -61,6 +61,10 @@ What the sidebar shows depends on the mode:
   pulled back into range when you leave the box. Sizes that matter most when small (Dither
   dot size, Stipple spacing and dot size, Turing feature size) have sliders that give the
   small values more room.
+  Slow steps (Reaction–diffusion, Stipple, Stroke order) wait for their **Run** button.
+  While one runs, a bar shows how far it has got, on its card, on its box in the recipe
+  strip and over the canvas. **Cancel** stops it and leaves the canvas as it was. Any run
+  that takes more than a second gets a **Cancel** too.
 - **Page**: paper, pens and machine (§5.7).
 - **Plot**: the time breakdown, the replay and the downloads (§5.8).
 

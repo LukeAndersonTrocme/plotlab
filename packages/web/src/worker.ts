@@ -179,6 +179,20 @@ async function postThumbs(msg: Extract<ToWorker, { type: "run" }>, side: number,
   post({ type: "thumbs", id: msg.id, side, keys: boxes.map((b) => b.key), items });
 }
 
+/**
+ * A slow step's progress for run or export `id` (#114). Posted while the step works (a busy
+ * worker can still post), at most every 1% or 100 ms, and always at the end of the step.
+ */
+function progressOf(id: number) {
+  let last = { index: -1, fraction: -1, at: 0 };
+  return (index: number, fraction: number) => {
+    const now = performance.now();
+    if (index === last.index && fraction < 1 && fraction - last.fraction < 0.01 && now - last.at < 100) return;
+    last = { index, fraction, at: now };
+    post({ type: "progress", id, index, fraction });
+  };
+}
+
 async function handle(msg: Exclude<ToWorker, { type: "gallery" | "thumbnail" }>): Promise<void> {
   if (msg.type === "source") {
     src = { source: msg.source, key: msg.key };
@@ -195,7 +209,7 @@ async function handle(msg: Exclude<ToWorker, { type: "gallery" | "thumbnail" }>)
   if (!src) return;
   if (msg.type === "export") {
     try {
-      const { output, plot } = await full.run(src.source, msg.recipe, { sourceKey: src.key, runOnDemand: true });
+      const { output, plot } = await full.run(src.source, msg.recipe, { sourceKey: src.key, runOnDemand: true, onProgress: progressOf(msg.id) });
       const { files, notes } = exportOutput(output, plot, msg.recipe, msg.format, msg.stem, exportDevice(builtinMachines[msg.recipe.machine]));
       const bundle = msg.format === "hpgl" ? "pens" : "plates";
       const one = files.length === 1 ? files[0]! : { name: `${msg.stem}-${bundle}.zip`, type: "application/zip", data: zipFiles(files) };
@@ -211,6 +225,7 @@ async function handle(msg: Exclude<ToWorker, { type: "gallery" | "thumbnail" }>)
       sourceKey: src.key,
       maxSidePx: msg.proxy ? PROXY_SIDE : undefined,
       runOnDemand: msg.runOnDemand && !msg.proxy,
+      onProgress: progressOf(msg.id),
     });
     const estimate = plot && msg.recipe.target.kind === "plotter" ? estimatePlot(plot, getMachine(msg.recipe.machine)) : null;
     const ran = results.map((r) => r.index);

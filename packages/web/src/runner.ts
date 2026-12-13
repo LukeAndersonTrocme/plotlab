@@ -24,6 +24,8 @@ export interface RunState {
   /** True while the preview shows a low-res proxy result (full resolution comes on release). */
   refining: boolean;
   busy: boolean;
+  /** A slow step's progress in the run in flight (#114): its place in the chain, 0..1; null when none reported. */
+  progress: { index: number; fraction: number } | null;
   error: { message: string; index?: number } | null;
 }
 
@@ -44,6 +46,7 @@ export const EMPTY_RUN: RunState = {
   passThumbs: {},
   refining: false,
   busy: false,
+  progress: null,
   error: null,
 };
 
@@ -52,7 +55,9 @@ export const EMPTY_RUN: RunState = {
  * the latest pending request is kept, so dragging a slider never builds a queue.
  */
 export class Runner {
-  private worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
+  private worker = Runner.spawn();
+  /** The source last sent, to send again to a fresh worker after Cancel. */
+  private source: { source: Source; key: string } | null = null;
   private nextId = 1;
   private inFlight: number | null = null;
   private pending: { recipe: Recipe; proxy: boolean; runOnDemand: boolean } | null = null;
@@ -72,12 +77,46 @@ export class Runner {
   state: RunState = EMPTY_RUN;
 
   constructor(private onChange: (s: RunState) => void) {
+    this.listen();
+  }
+
+  private static spawn(): Worker {
+    return new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
+  }
+
+  private listen(): void {
     this.worker.onmessage = (e: MessageEvent<FromWorker>) => this.receive(e.data);
   }
 
   setSource(source: Source, key: string): void {
+    this.source = { source, key };
     const msg: ToWorker = { type: "source", source, key };
     this.worker.postMessage(msg);
+  }
+
+  /**
+   * Stop what the worker is doing (#114): a slow step can't be interrupted mid-loop, so the
+   * worker is stopped and a fresh one gets the source. What's on screen stays (the previous
+   * result); an export in flight fails as cancelled; checkpoint pictures come back empty.
+   * The fresh worker has no caches, so the next run redoes the fast steps. An edit made
+   * during the run still runs, without its Run press. False when nothing was running.
+   */
+  cancel(): boolean {
+    if (this.inFlight === null && this.exports.size === 0) return false;
+    this.worker.terminate();
+    this.worker = Runner.spawn();
+    this.listen();
+    if (this.source) this.setSource(this.source.source, this.source.key);
+    for (const p of this.exports.values()) p.reject(new Error("Export cancelled."));
+    this.exports.clear();
+    for (const done of this.pictures.values()) done(null);
+    this.pictures.clear();
+    this.gallerySeen = null;
+    this.inFlight = null;
+    if (this.pending) this.pending = { ...this.pending, runOnDemand: false };
+    this.set({ busy: false, progress: null });
+    this.pump();
+    return true;
   }
 
   /**
@@ -141,6 +180,10 @@ export class Runner {
   }
 
   private receive(m: FromWorker): void {
+    if (m.type === "progress") {
+      if (m.id === this.inFlight || this.exports.has(m.id)) this.set({ progress: { index: m.index, fraction: m.fraction } });
+      return;
+    }
     if (m.type === "thumbnail") {
       this.pictures.get(m.id)?.(m.png);
       this.pictures.delete(m.id);
@@ -155,6 +198,7 @@ export class Runner {
       this.exports.delete(m.id);
       if (m.type === "exported") p?.resolve(m);
       else p?.reject(new Error(m.message));
+      if (this.state.progress && this.inFlight === null) this.set({ progress: null });
       return;
     }
     if (m.type === "pass-thumb") {
@@ -174,11 +218,11 @@ export class Runner {
     }
     this.inFlight = null;
     // A recipe that fails has no estimate: an earlier recipe's must not stay on screen (#85).
-    if (m.type === "error") this.set({ error: { message: m.message, index: m.index }, estimate: null, busy: false });
+    if (m.type === "error") this.set({ error: { message: m.message, index: m.index }, estimate: null, busy: false, progress: null });
     else {
       const { type: _t, id: _id, proxy, working, ...rest } = m;
       // The readout describes full-resolution work; proxies would make it flicker.
-      this.set({ ...rest, ...(proxy ? {} : { working }), error: null, busy: false, refining: proxy });
+      this.set({ ...rest, ...(proxy ? {} : { working }), error: null, busy: false, refining: proxy, progress: null });
     }
     this.pump();
   }

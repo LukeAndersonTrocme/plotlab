@@ -25,6 +25,7 @@ import type { InspectTarget, StepInfo } from "./protocol.ts";
 import { bypassRule, removeCheck, STAGE_NAMES, toggleBypass } from "./strip.ts";
 import { allInks, laneNudge, stripHidden, unlinkedNotice } from "./lanes.ts";
 import { movedText, nudge, shownPlace } from "./gaps.ts";
+import { RunProgress } from "./Progress.tsx";
 
 /** Which cards the sidebar shows, by chain position (from `sidebarSteps` in view.ts). */
 export interface SidebarCards {
@@ -60,6 +61,9 @@ export function StepList(props: {
   onInspect: (t: InspectTarget) => void;
   onChange: (r: Recipe, proxy: boolean, step?: AnyStep) => void;
   onRun: () => void;
+  /** A slow step's progress in the run in flight (#114), by chain position; null when none. */
+  progress?: { index: number; fraction: number } | null;
+  onCancel?: () => void;
   onHelp: (def: AnyStep) => void;
   onNotice: (msg: string) => void;
   /**
@@ -356,7 +360,9 @@ export function StepList(props: {
             </>
           );
         })()}
-        {enabled && def.cost === "on-demand" && (stale || !ran) && (
+        {enabled && props.progress?.index === index && props.onCancel ? (
+          <RunProgress className="on-card" label={`Running ${def.title.toLowerCase()}…`} fraction={props.progress.fraction} onCancel={props.onCancel} />
+        ) : enabled && def.cost === "on-demand" && (stale || !ran) && (
           <div className="run-row">
             <button className="primary" onClick={props.onRun}>
               Run {def.title.toLowerCase()}

@@ -19,6 +19,7 @@ import { laneProps } from "./laneProps.ts";
 import { StackPanel } from "./StackPanel.tsx";
 import { FourPanels, InkViewBar, panelsTitle } from "./InkViews.tsx";
 import { useZoomGestures, ZoomBar } from "./ZoomControls.tsx";
+import { RunProgress, useAfter } from "./Progress.tsx";
 import { inkCanvas } from "./inkview.ts";
 import { bandView, shiftRefusal, shownBands } from "./compare.ts";
 import { EMPTY_RUN, Runner, type RunState } from "./runner.ts";
@@ -436,6 +437,8 @@ function Editor(props: { hidden: boolean }) {
       setDirty(true);
       return next;
     }
+    // A run that goes out replaces one that was cancelled (its Update button).
+    if (!proxy) setDirty(false);
     send(next, proxy);
     return next;
   };
@@ -477,6 +480,22 @@ function Editor(props: { hidden: boolean }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+
+  // A slow run (#114): its progress, and Cancel. Shown once a run reports progress, or has
+  // taken more than a second (a step that doesn't report still gets Cancel).
+  const working = run.busy || exporting !== null;
+  const slowRun = useAfter(working, 1000);
+  const progressDef = run.progress ? registry.get(recipe.steps[run.progress.index]?.step ?? "") : undefined;
+  const cancelRun = () => {
+    if (!runner.cancel()) return;
+    // A cancelled export says so itself (its promise fails with "Export cancelled.").
+    if (exporting) return;
+    if (progressDef?.cost === "on-demand") setNotice(`Cancelled ${progressDef.title}. What was on the canvas stays; press Run when you're ready.`);
+    else {
+      setDirty(true);
+      setNotice("Cancelled. The canvas shows the last finished result, which may not match your settings: press Update to run again.");
+    }
+  };
 
   const inspect = canvasTarget(view, recipe);
   /** Chain position of the selected step, or -1. */
@@ -630,7 +649,7 @@ function Editor(props: { hidden: boolean }) {
       download(f.name, f.data, f.mime);
       setNotice(f.notes.length ? f.notes.join("\n") : null);
     } catch (e) {
-      setNotice(`Export failed: ${e instanceof Error ? e.message : String(e)}`);
+      setNotice(e instanceof Error && e.message === "Export cancelled." ? e.message : `Export failed: ${e instanceof Error ? e.message : String(e)}`);
     } finally {
       setExporting(null);
     }
@@ -927,6 +946,14 @@ function Editor(props: { hidden: boolean }) {
           />
           )}
           <ZoomBar zoom={view.zoom} onZoom={zoomTo} />
+          {working && (run.progress || slowRun) && (
+            <RunProgress
+              className="on-canvas"
+              label={progressDef ? `${exporting ? "Exporting" : "Running"}: ${progressDef.title}…` : exporting ? "Exporting…" : "Working…"}
+              fraction={run.progress?.fraction ?? null}
+              onCancel={cancelRun}
+            />
+          )}
           </div>
         </section>
 
@@ -1013,8 +1040,11 @@ function Editor(props: { hidden: boolean }) {
                 onChange={(r, proxy, step) => apply(r, proxy, step)}
                 onRun={() => {
                   setDirty(false);
+                  setNotice(null);
                   send(recipe, false, true);
                 }}
+                progress={run.busy ? run.progress : null}
+                onCancel={cancelRun}
                 onHelp={setHelp}
                 onNotice={setNotice}
                 {...lp.sidebar}
@@ -1064,6 +1094,7 @@ function Editor(props: { hidden: boolean }) {
       </main>
       {view.mode === "design" && (
         <Strip
+          progress={run.busy ? run.progress : null}
           recipe={recipe}
           registry={registry}
           boxes={boxes}

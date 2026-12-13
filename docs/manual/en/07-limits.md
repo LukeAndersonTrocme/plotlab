@@ -11,7 +11,9 @@ This is a first version. These are the limits we know about.
   doesn't talk to a machine. The *GCC Expert II 24* profile and its HPGL files are
   untested guesses until they have been tried on the machine.
 - **Experimental presets are slow.** *Turing pattern*, *Stipple portrait* and
-  *One-line stipple (TSP)* can take a while on big images.
+  *One-line stipple (TSP)* can take a while on big images. A bar shows their progress, and
+  **Cancel** stops them. After a cancel, the next run redoes the fast steps too, so it can
+  take a moment longer.
 - **Atkinson print can't be plotted yet.** Picking it switches the output to Print prep.
 - **Work lives in one browser.** Projects are stored in the browser you made them in.
   Nothing syncs. A bundle is the only way to move a project.
