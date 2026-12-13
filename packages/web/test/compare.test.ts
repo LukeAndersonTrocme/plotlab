@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addBox, applyBox, applyLens, bandView, boxRect, DEFAULT_BOX, fitLens, MAX_BOXES, MAX_LENS, MIN_BOX, MIN_LENS, moveBox, moveLens, removeBox, resizeBox, resizeLens, setBoxStep, setInLens, setUnder, shiftAdd, shiftRefusal, shownBands } from "../src/compare.ts";
-import { applySplits, bandInUse, evenOut, snapSplit, SNAP_ZONE, stripView, nextBand, addBand, compareTargets, dragSplit, everyStep, evenSplits, makeCompare, MAX_STRIPS, MIN_GAP, pruneCompare, readCompare, removeBand, setBand, setLayout, thisVsBefore, type Compare } from "../src/compare.ts";
+import { allStages, applySplits, bandInUse, evenOut, snapSplit, SNAP_ZONE, stripView, nextBand, addBand, compareTargets, dragSplit, everyStep, evenSplits, makeCompare, MAX_STRIPS, MIN_GAP, pruneCompare, readCompare, removeBand, setBand, setLayout, thisVsBefore, type Compare } from "../src/compare.ts";
 
 /** Only the step ids (and whether a step is on) matter to the comparison. */
 const chain = (...ids: string[]) => ({ steps: ids.map((id) => ({ id, enabled: !id.endsWith("-off") })) });
@@ -39,6 +39,33 @@ describe("compare: a new comparison", () => {
     const long = chain("a", "b", "c", "d", "e", "f", "g");
     expect(everyStep(long).bands).toEqual(["source", "c", "d", "e", "f", "g"]);
     expect(everyStep(long).bands).toHaveLength(MAX_STRIPS);
+  });
+
+  it("a preset's first look (#109): the source, then every step that's on, evenly spaced side by side", () => {
+    const c = allStages(chain("tone", "dither-off", "fill", "order"));
+    expect(c.layout).toBe("cols");
+    expect(c.bands).toEqual(["source", "tone", "fill", "order"]);
+    expect(c.splits).toEqual(evenSplits(4));
+  });
+
+  it("a preset's first look drops the source first when the steps fill all six strips", () => {
+    expect(allStages(chain("a", "b", "c", "d", "e", "f")).bands).toEqual(["a", "b", "c", "d", "e", "f"]);
+    expect(allStages(chain("a", "b", "c", "d", "e")).bands).toEqual(["source", "a", "b", "c", "d", "e"]);
+  });
+
+  it("a preset's first look with more than six steps keeps the last six", () => {
+    expect(allStages(chain("a", "b", "c", "d", "e", "f", "g")).bands).toEqual(["b", "c", "d", "e", "f", "g"]);
+  });
+
+  it("a preset's first look spreads the strips evenly over the picture, not the paper", () => {
+    // The picture covers the middle half of the paper: each strip shows a quarter of it.
+    const c = allStages(chain("tone", "fill", "order"), "cols", [0.25, 0.75]);
+    expect(c.splits).toEqual([0.375, 0.5, 0.625]);
+  });
+
+  it("a picture too narrow for its strips gets them spread over the paper instead", () => {
+    const c = allStages(chain("a", "b", "c", "d", "e", "f"), "cols", [0.45, 0.55]);
+    expect(c.splits).toEqual(evenSplits(6));
   });
 
   it("a shortcut keeps the layout you were using", () => {
