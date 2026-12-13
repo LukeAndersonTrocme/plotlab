@@ -1,6 +1,6 @@
 import { useId, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import type { Paper } from "@plotlab/engine";
-import { addBand, applySplits, dragSplit, stripView, everyStep, MAX_BOXES, MAX_LENS, MAX_STRIPS, MIN_LENS, nextBand, removeBand, removeBox, resizeLens, setBand, setBoxStep, setInLens, setLayout, setUnder, thisVsBefore, type Band, type Chain, type Compare } from "./compare.ts";
+import { addBand, applySplits, dragSplit, evenOut, stripView, everyStep, MAX_BOXES, MAX_LENS, MAX_STRIPS, MIN_LENS, nextBand, removeBand, removeBox, resizeLens, setBand, setBoxStep, setInLens, setLayout, setUnder, thisVsBefore, type Band, type Chain, type Compare } from "./compare.ts";
 import { LensBoxesCanvas } from "./LensBoxes.tsx";
 import type { InspectTarget, InspectView } from "./protocol.ts";
 import { StageLayers } from "./StageView.tsx";
@@ -52,7 +52,8 @@ function StripsCanvas(props: Parameters<typeof CompareCanvas>[0]) {
   };
   const move = (e: PointerEvent) => {
     const f = drag && fraction(e);
-    if (drag && f !== null) setDrag({ k: drag.k, c: dragSplit(drag.c, drag.k, f) });
+    // Hold Alt to place a divider freely, without snapping.
+    if (drag && f !== null) setDrag({ k: drag.k, c: dragSplit(drag.c, drag.k, f, { snap: !e.altKey }) });
   };
   const release = () => {
     // Only the dividers: a strip changed or removed during the drag stays as it is now.
@@ -126,6 +127,7 @@ function StripsCanvas(props: Parameters<typeof CompareCanvas>[0]) {
             aria-valuemax={100}
             aria-valuenow={Math.round(s * 100)}
             onKeyDown={(e) => nudge(k, e)}
+            onDoubleClick={() => props.onChange(evenOut(props.compare))}
             onPointerDown={(e) => {
               e.preventDefault();
               e.currentTarget.setPointerCapture(e.pointerId);
@@ -135,6 +137,7 @@ function StripsCanvas(props: Parameters<typeof CompareCanvas>[0]) {
             onPointerUp={release}
             onPointerCancel={release}
           >
+            <title>Drag to move. It snaps to even spacing; hold Alt to place it freely. Double-click to space all dividers evenly.</title>
             <rect className="hit" {...(rows ? { x: 0, y: at - reach / 2, width: w, height: reach } : { x: at - reach / 2, y: 0, width: reach, height: h })} />
             <line {...(rows ? { x1: 0, x2: w, y1: at, y2: at } : { x1: at, x2: at, y1: 0, y2: h })} />
             <circle cx={rows ? mid : at} cy={rows ? at : mid} r={knob} />

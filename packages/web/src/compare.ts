@@ -129,13 +129,31 @@ export function setLayout(c: Compare, layout: Layout, fill?: Band): Compare {
   return next;
 }
 
-/** Drag divider `k` to `f` (a fraction of the paper); it stops a minimum gap short of its neighbours and the paper's edges. */
-export function dragSplit(c: Compare, k: number, f: number): Compare {
+/** How close (a fraction of the picture) a dragged divider must come to an even position to snap onto it. */
+export const SNAP_ZONE = 0.02;
+
+/** `f` moved onto the nearest even position for `n` strips (k/n) when within the snap zone, else `f`. */
+export function snapSplit(f: number, n: number): number {
+  for (let k = 1; k < n; k++) if (Math.abs(f - k / n) <= SNAP_ZONE) return k / n;
+  return f;
+}
+
+/**
+ * Drag divider `k` to `f` (a fraction of the paper); it stops a minimum gap short of its
+ * neighbours and the paper's edges. With `snap`, it settles on an even position near `f`.
+ */
+export function dragSplit(c: Compare, k: number, f: number, opts: { snap?: boolean } = {}): Compare {
   if (k < 0 || k >= c.splits.length) return c;
   const lo = (k > 0 ? c.splits[k - 1]! : 0) + MIN_GAP;
   const hi = (k < c.splits.length - 1 ? c.splits[k + 1]! : 1) - MIN_GAP;
-  const at = Math.min(hi, Math.max(lo, f));
+  const at = Math.min(hi, Math.max(lo, opts.snap ? snapSplit(f, c.bands.length) : f));
   return at === c.splits[k] ? c : { ...c, splits: c.splits.map((s, i) => (i === k ? at : s)) };
+}
+
+/** Every divider back on even spacing (double-click a divider). */
+export function evenOut(c: Compare): Compare {
+  const even = evenSplits(c.bands.length);
+  return even.every((x, i) => x === c.splits[i]) ? c : { ...c, splits: even };
 }
 
 /** Dividers that fit `n` strips: ascending, a minimum gap apart and from the edges. */
