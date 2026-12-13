@@ -9,6 +9,7 @@ export interface FillParams {
   maxSpacing: number;
   angle: number;
   angleSpread: number;
+  turnCurve: number;
   dotSize: number;
   overrides: Record<string, Record<string, number>>;
   cumulative: boolean;
@@ -21,20 +22,23 @@ const CYCLE = [0, 90, 45, 135];
 /**
  * The pattern for one band. Continuous: spacing shrinks and the angle turns as the band
  * gets darker. Cycle (the old R prototype): horizontal, vertical, then the two diagonals,
- * getting denser band by band. A per-band override wins over both.
+ * getting denser band by band. In both, "turn with darkness" adds up to `angleSpread`
+ * degrees, shaped by `turnCurve` (0 = steady; higher = most of the turn in the darkest
+ * bands). A per-band override wins over all of it.
  */
 export function bandPattern(level: number, tone: number, count: number, p: FillParams): { spacing: number; angle: number } {
   const first = p.skipLightest ? 2 : 1;
   const inked = Math.max(1, count - first + 1);
   const idx = Math.max(0, level - first);
   let spacing: number, angle: number;
+  const turn = p.angleSpread * Math.pow(Math.min(1, Math.max(0, tone)), 1 + 4 * (p.turnCurve ?? 0));
   if (p.mapping === "cycle") {
     spacing = p.maxSpacing + ((p.minSpacing - p.maxSpacing) * idx) / Math.max(1, inked - 1);
-    angle = (p.angle - 45 + CYCLE[idx % 4]!) % 180;
+    angle = (p.angle - 45 + CYCLE[idx % 4]! + turn) % 180;
     if (angle < 0) angle += 180;
   } else {
     spacing = p.maxSpacing + (p.minSpacing - p.maxSpacing) * tone;
-    angle = p.angle + p.angleSpread * tone;
+    angle = p.angle + turn;
   }
   const o = p.overrides[String(level)];
   return { spacing: o?.spacing ?? spacing, angle: o?.angle ?? angle };
@@ -44,7 +48,8 @@ const line = (coordinates: Position[], level: number): GeoFeature => ({ type: "F
 
 export const fill = defineStep({
   id: "fill",
-  version: 1,
+  // v2: "Turn with darkness" also works in Cycle mode (#112); v1 cycle recipes get 0 turn.
+  version: 2,
   title: "Fill",
   summary: "Fill each band with lines or dots: darker bands get denser patterns.",
   input: "geometry",
@@ -79,15 +84,23 @@ export const fill = defineStep({
     angleSpread: {
       type: "number",
       label: "Turn with darkness",
-      help: "How much the angle turns from the lightest to the darkest band.",
+      help: "How much the angle turns from the lightest to the darkest band. In Cycle mode it adds to each band's direction.",
       min: 0,
       max: 180,
       step: 1,
       default: 0,
       unit: "deg",
-      visibleWhen: { param: "mapping", equals: ["continuous"] },
     },
-    dotSize: { type: "number", label: "Dot size", help: "Largest dot, in the darkest band. Lighter bands get smaller dots.", min: 0.1, max: 3, step: 0.05, default: 0.6, unit: "mm", visibleWhen: { param: "kind", equals: ["dots"] } },
+    turnCurve: {
+      type: "number",
+      label: "Turn mostly in the dark",
+      help: "0 turns the same amount from band to band. Higher keeps the light bands near the Angle and does most of the turning in the darkest bands.",
+      min: 0,
+      max: 1,
+      step: 0.05,
+      default: 0,
+      unit: "",
+    },
     overrides: {
       type: "table",
       label: "Per-band settings",
@@ -96,11 +109,19 @@ export const fill = defineStep({
       columns: { spacing: { label: "Spacing", min: 0.1, max: 20, step: 0.05, unit: "mm" }, angle: { label: "Angle", min: 0, max: 180, step: 1, unit: "deg" } },
       default: {},
     },
+    dotSize: { type: "number", label: "Dot size", help: "Largest dot, in the darkest band. Lighter bands get smaller dots.", min: 0.1, max: 3, step: 0.05, default: 0.6, unit: "mm", visibleWhen: { param: "kind", equals: ["dots"] } },
     cumulative: { type: "boolean", label: "Cross-hatch (cumulative)", help: "Darker bands also get the lighter bands' lines, so patterns build up like layered hatching.", default: false },
     skipLightest: { type: "boolean", label: "Leave the lightest band as paper", help: "No lines in band 1.", default: true },
     outline: { type: "boolean", label: "Draw band outlines", help: "Also draw the border of each band.", default: false },
   },
   help: help.fill ?? "",
+  migrate(params, fromVersion) {
+    // v1 ignored "Turn with darkness" in Cycle mode; keep those recipes' look.
+    if (fromVersion < 2 && params.mapping === "cycle" && Number(params.angleSpread)) {
+      return { params: { ...params, angleSpread: 0 }, note: "Turn with darkness now also works in Cycle mode; it was set to 0 to keep this recipe's look." };
+    }
+    return { params, note: "Turn with darkness now also works in Cycle mode; nothing changes for this recipe." };
+  },
   run(geo, p, ctx): Geometry {
     const params = p as unknown as FillParams;
     return {

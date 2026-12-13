@@ -74,7 +74,7 @@ const chains: Array<Omit<Preset, "steps"> & { steps: Array<Omit<RecipeStep, "id"
   {
     id: "pixel-bands",
     title: "Pixel hatching",
-    summary: "Big square cells in five tones, each hatched in its own direction.",
+    summary: "Big square cells in five tones, each hatched in its own direction. Change a band's direction in Fill › Per-band settings, or turn them all with Turn with darkness.",
     steps: [
       s(tone),
       s(pixelate, { cellMm: 6 }),
