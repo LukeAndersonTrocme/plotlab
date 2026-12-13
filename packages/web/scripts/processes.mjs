@@ -126,6 +126,44 @@ export function relatedBox(page, pages) {
   return { md: `::: related\n**Related**\n\n${items.join("\n")}\n:::\n`, warnings };
 }
 
+/** id -> title for every preset, read from the source of presets.ts (a pair `id: "x",` then
+ *  `title: "Y",`). A test compares this with the real `presets` export, so it cannot drift. */
+export function presetTitles(presetsTs) {
+  const titles = new Map();
+  for (const m of presetsTs.matchAll(/\bid:\s*"([^"]+)",\s*title:\s*"([^"]+)",/g)) titles.set(m[1], m[2]);
+  return titles;
+}
+
+/** Ids of the plotlab steps: folders under packages/steps/src that hold a help.md. */
+export function stepIds(stepsSrcDir) {
+  return new Set(
+    readdirSync(stepsSrcDir, { withFileTypes: true })
+      .filter((e) => e.isDirectory() && existsSync(join(stepsSrcDir, e.name, "help.md")))
+      .map((e) => e.name),
+  );
+}
+
+/** A frontmatter value that is a list of ids, or one id: always an array of strings. */
+export const idList = (v) => (v === undefined || v === null ? [] : Array.isArray(v) ? v : [v]).map(String);
+
+/** The "Try it in plotlab" box: one link per preset named in `presets:`, opening the app on it.
+ *  The app lives at the site root, so the link climbs one level per folder of depth. */
+export function tryBox(page, titles) {
+  const warnings = [];
+  const up = "../".repeat(page.path.split("/").length);
+  const links = [];
+  for (const id of idList(page.data.presets)) {
+    const title = titles.get(id);
+    if (!title) {
+      warnings.push(`${page.path}: presets id ${id} is not a plotlab preset`);
+      continue;
+    }
+    links.push(`[${title.replace(/[\\*_[\]`]/g, "\\$&")}](${up}?preset=${encodeURIComponent(id)})`);
+  }
+  if (links.length === 0) return { md: "", warnings };
+  return { md: `::: try\nTry it in plotlab: ${links.join(" · ")}\n:::\n`, warnings };
+}
+
 /** bosny is the public name: warn when a page still says "Nick". */
 export function nameWarnings(page) {
   return /\bNick\b/.test(page.raw ?? page.body ?? "") ? [`${page.path}: says "Nick"; the public name is bosny`] : [];
@@ -253,6 +291,8 @@ function checkPandoc() {
 
 export function build({ root, out }) {
   checkPandoc();
+  const titles = presetTitles(readFileSync(join(repo, "packages/steps/src/presets.ts"), "utf8"));
+  const steps = stepIds(join(repo, "packages/steps/src"));
   const pages = collectPages(root);
   const warnings = [];
   const seen = new Map();
@@ -262,13 +302,16 @@ export function build({ root, out }) {
     if (seen.has(page.slug) && page.slug !== "index") warnings.push(`${page.path}: slug ${page.slug} is also used by ${seen.get(page.slug)}`);
     seen.set(page.slug, page.path);
     warnings.push(...nameWarnings(page));
+    for (const id of idList(page.data.plotlab)) if (!steps.has(id)) warnings.push(`${page.path}: plotlab step ${id} is not a step in packages/steps/src`);
     if (page.data.checked !== undefined && !isChecked(page)) warnings.push(`${page.path}: checked is not a date (use checked: YYYY-MM-DD); the page counts as not checked`);
   }
   mkdirSync(out, { recursive: true });
   for (const page of pages) {
     const related = relatedBox(page, pages);
     warnings.push(...related.warnings);
-    const assembled = [draftNote(page), generated(page, pages), related.md].filter(Boolean).join("\n");
+    const tried = tryBox(page, titles);
+    warnings.push(...tried.warnings);
+    const assembled = [draftNote(page), generated(page, pages), tried.md, related.md].filter(Boolean).join("\n");
     const rewritten = rewriteLinks(assembled, page, pages);
     warnings.push(...rewritten.warnings);
     const up = "../".repeat(page.path.split("/").length - 1);

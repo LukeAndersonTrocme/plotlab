@@ -48,7 +48,8 @@ draft: true
 | `family` | The folder name of the family. Optional: leave it empty or delete the line and it defaults to the folder the file is in. If you write a name, it wins over the folder, so don't copy another page's family by mistake. |
 | `summary` | One short sentence. It shows next to the title in the automatic lists. |
 | `related` | Other processes worth reading next. A list of slugs, in square brackets. |
-| `plotlab` | The id of the plotlab step that does this process. Leave it out if there is none. |
+| `plotlab` | The id of the plotlab step that does this process, or a list of ids in square brackets. Leave it out if there is none. An id that is not a step gives a build warning. |
+| `presets` | Ids of plotlab presets, as a list. The build adds a "Try it in plotlab" box above "Related", linking each preset by its title; the link opens the app with that preset applied. An unknown id gives a build warning and no link. |
 | `artists` | Artist ids (the `{#id}` on `artists.md`). The page is then listed under that artist. |
 | `draft` | `true` until bosny has read the explanation. A note shows at the top while it is `true`. |
 | `checked` | The date bosny signed the page off, as `YYYY-MM-DD`. The page then shows "Checked by bosny" instead of the draft note, and the home page counts it. The "bosny: mark as checked" button writes it (and removes `draft`); you rarely type it by hand. A value that is not a date gives a build warning. |

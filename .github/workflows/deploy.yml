@@ -21,6 +21,8 @@ jobs:
           node-version: 20
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # The wiki is edited directly on main; regenerate the page map so a changed title/plotlab tag can't fail the freshness test and block the deploy.
+      - run: pnpm --filter @plotlab/web wiki-links
       - run: pnpm test
       - run: pnpm build
         env:

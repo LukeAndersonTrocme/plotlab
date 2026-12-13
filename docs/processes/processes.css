@@ -21,6 +21,10 @@ th { border-bottom: 2px solid #999; }
   font-size: 0.95rem; }
 .related p { margin: 0 0 0.25rem; font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; }
 .related ul { margin: 0; padding-left: 1.2rem; }
+.try { background: #f4f9f1; border-left: 4px solid #3f8f4a; padding: 0.6rem 1rem; margin: 2.5rem 0 1rem;
+  font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; font-size: 0.95rem; }
+.try p { margin: 0; }
+.try + .related { margin-top: 1rem; }
 .draft { background: #fff6dd; border-left: 4px solid #d9a100; padding: 0.5rem 1rem; margin: 1rem 0;
   font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; font-size: 0.95rem; }
 .draft p { margin: 0; }
