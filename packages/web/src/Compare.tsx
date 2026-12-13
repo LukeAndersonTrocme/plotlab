@@ -4,6 +4,7 @@ import { addBand, applySplits, dragSplit, evenOut, stripView, everyStep, MAX_BOX
 import { LensBoxesCanvas } from "./LensBoxes.tsx";
 import type { InspectTarget, InspectView } from "./protocol.ts";
 import { StageLayers } from "./StageView.tsx";
+import { FIT, visibleBox, viewBoxOf, type Zoom } from "./zoom.ts";
 
 /** A strip's step, for its chip and label: "source" or a step id, with its name. */
 export type BandOption = { key: string; label: string };
@@ -27,6 +28,8 @@ export function CompareCanvas(props: {
   /** The step being looked at: what a newly drawn box shows. */
   looking: Band;
   onChange: (c: Compare) => void;
+  /** The canvas zoom (#107): every strip zooms together; labels and handles keep their size on screen. */
+  zoom?: Zoom;
 }) {
   if (props.compare.layout === "lens" || props.compare.layout === "boxes") return <LensBoxesCanvas {...props} />;
   return <StripsCanvas {...props} />;
@@ -41,7 +44,10 @@ function StripsCanvas(props: Parameters<typeof CompareCanvas>[0]) {
   const along = rows ? h : w;
   const edges = [0, ...c.splits, 1];
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, "");
-  const fs = Math.min(w, h) * 0.035;
+  const zoom = props.zoom ?? FIT;
+  const full = { x: -5, y: -5, w: w + 10, h: h + 10 };
+  const vis = visibleBox(full, zoom);
+  const fs = (Math.min(w, h) * 0.035) / zoom.scale;
 
   const fraction = (e: PointerEvent) => {
     const el = svg.current;
@@ -69,7 +75,7 @@ function StripsCanvas(props: Parameters<typeof CompareCanvas>[0]) {
   const rect = (a: number, z: number) => (rows ? { x: 0, y: h * a, width: w, height: h * (z - a) } : { x: w * a, y: 0, width: w * (z - a), height: h });
 
   return (
-    <svg ref={svg} className={`preview compare-canvas ${rows ? "rows" : "cols"}`} viewBox={`-5 -5 ${w + 10} ${h + 10}`} preserveAspectRatio="xMidYMid meet" aria-label="Compare stages">
+    <svg ref={svg} className={`preview compare-canvas ${rows ? "rows" : "cols"}`} viewBox={viewBoxOf(full, zoom)} preserveAspectRatio="xMidYMid meet" aria-label="Compare stages">
       <defs>
         {c.bands.map((_, k) => (
           <clipPath key={k} id={`${id}-${k}`}>
@@ -95,10 +101,14 @@ function StripsCanvas(props: Parameters<typeof CompareCanvas>[0]) {
       })}
       {c.bands.map((_, k) => {
         const label = props.labelOf(c.bands[k]!);
-        const r = rect(edges[k]!, edges[k + 1]!);
+        // The part of the strip in view (all of it unless zoomed in): its label goes there.
+        const all = rect(edges[k]!, edges[k + 1]!);
+        const x0 = Math.max(all.x, vis.x, 0), x1 = Math.min(all.x + all.width, vis.x + vis.w, w);
+        const y0 = Math.max(all.y, vis.y, 0), y1 = Math.min(all.y + all.height, vis.y + vis.h, h);
+        const r = { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
         const tw = label.length * fs * 0.58 + fs;
         if ((rows ? r.height : r.width) < (rows ? fs * 2.2 : tw + fs * 0.4)) return null;
-        const x = rows ? fs * 0.5 : r.x + r.width / 2 - tw / 2;
+        const x = rows ? r.x + fs * 0.5 : r.x + r.width / 2 - tw / 2;
         const y = r.y + fs * 0.5;
         return (
           <g key={`l${k}`} className="cmp-label" aria-hidden="true">
@@ -111,10 +121,12 @@ function StripsCanvas(props: Parameters<typeof CompareCanvas>[0]) {
       })}
       {c.splits.map((s, k) => {
         const at = along * s;
-        const reach = Math.max(w, h) * 0.03;
-        const knob = Math.min(w, h) * 0.03;
-        // Handles are staggered along the divider, so two dividers dragged close keep both handles in reach.
-        const mid = (rows ? w : h) * (0.5 + (k - (c.splits.length - 1) / 2) * 0.12);
+        const reach = (Math.max(w, h) * 0.03) / zoom.scale;
+        const knob = (Math.min(w, h) * 0.03) / zoom.scale;
+        // Handles are staggered along the divider, so two dividers dragged close keep both handles
+        // in reach; zoomed in, they stay in the part of the divider in view.
+        const lo = Math.max(0, rows ? vis.x : vis.y), hi = Math.min(rows ? w : h, rows ? vis.x + vis.w : vis.y + vis.h);
+        const mid = lo + (hi - lo) * (0.5 + (k - (c.splits.length - 1) / 2) * 0.12);
         return (
           <g
             key={`d${k}`}

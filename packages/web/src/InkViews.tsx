@@ -3,6 +3,7 @@ import type { InkCanvas, InkPanel } from "./inkview.ts";
 import type { RasterView } from "./protocol.ts";
 import { StageLayers } from "./StageView.tsx";
 import { setInkPanels, setOtherInks, type ViewState } from "./view.ts";
+import { FIT, viewBoxOf, type Zoom } from "./zoom.ts";
 
 /**
  * The CMYK view controls above the canvas (#66), while the picture is split: Stacked / Four
@@ -46,12 +47,13 @@ const GAP = 8;
  * its own paper, from the same stage output as the stacked canvas. A hidden ink keeps its
  * panel, empty; the ink the step was picked in is outlined.
  */
-export function FourPanels(props: { paper: Paper; panels: InkPanel[]; rasters: RasterView[]; plot: Plot | null; hidden: ReadonlySet<string>; showTravel: boolean; underlay: RasterView | null; empty?: string }) {
+export function FourPanels(props: { paper: Paper; panels: InkPanel[]; rasters: RasterView[]; plot: Plot | null; hidden: ReadonlySet<string>; showTravel: boolean; underlay: RasterView | null; empty?: string; zoom?: Zoom }) {
   const { widthMm: w, heightMm: h } = props.paper;
-  const label = Math.max(4, Math.min(w, h) / 16);
+  const zoom = props.zoom ?? FIT;
+  const label = Math.max(4, Math.min(w, h) / 16) / zoom.scale;
   const nothing = !props.rasters.length && !props.plot;
   return (
-    <svg className="preview four-panels" viewBox={`-5 -5 ${2 * w + GAP + 10} ${2 * h + GAP + 10}`} preserveAspectRatio="xMidYMid meet" aria-label="Four panels: each ink on its own paper">
+    <svg className="preview four-panels" viewBox={viewBoxOf({ x: -5, y: -5, w: 2 * w + GAP + 10, h: 2 * h + GAP + 10 }, zoom)} preserveAspectRatio="xMidYMid meet" aria-label="Four panels: each ink on its own paper">
       {props.panels.map((p, k) => (
         <g key={p.id} className={`ink-panel${p.current ? " current" : ""}`} data-panel={p.id} data-hidden={p.hidden || undefined} transform={`translate(${(k % 2) * (w + GAP)} ${Math.floor(k / 2) * (h + GAP)})`}>
           <rect x={0} y={0} width={w} height={h} className="paper" />

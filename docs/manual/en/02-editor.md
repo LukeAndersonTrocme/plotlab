@@ -37,6 +37,19 @@ Beside the figures are these switches:
 - **Compare stages**: look at two or more steps at once (§5.2). This switch is only there
   in Design mode.
 
+**Zoom in** to check fine detail, for example whether hatching lines cross. Lines are drawn
+at the pen's real width, so what you see close up is what the pen will draw.
+
+- Scroll, or pinch on a trackpad, over the picture. It zooms around the pointer.
+- Drag to move around while zoomed in. Where a drag already does something (moving the
+  lens, drawing a box), hold Space while you drag, or drag with the middle mouse button.
+- The bar at the bottom right has **−**, a slider and **+**. The percentage shows how close
+  you are; click it to see the whole page again (100%).
+- When comparing stages, all the strips zoom together. Over the lens, scrolling still
+  resizes the lens; hold ⌘ (Ctrl on Windows and Linux) or pinch to zoom there instead.
+
+The zoom is only how you look at the work: it isn't saved with the recipe.
+
 ## The sidebar
 
 What the sidebar shows depends on the mode:
@@ -84,3 +97,5 @@ On Windows and Linux, use Ctrl where this says ⌘.
 | **⌘S** | Save a checkpoint |
 | **S** | Show or hide the checkpoints |
 | **Alt+←** / **Alt+→** | Move the selected step left or right in the strip |
+| **Space** + drag | Move around the zoomed-in canvas |
+| **⌘** + scroll | Zoom over the lens, instead of resizing it |
