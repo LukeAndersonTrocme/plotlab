@@ -93,6 +93,19 @@ describe("single stroke", () => {
   it("merges a pen tap into the line instead of repeating its point", () => {
     expect(singleStroke([[[0, 0], [0, 0]], [[1, 0], [1, 0]]])).toEqual([[[0, 0], [1, 0]]]);
   });
+  it("reports progress across the layers while routing, ending at 1", async () => {
+    const seen: number[] = [];
+    await applyStep(order, geo, { params: { ...defaultParams(order.params), method: "single" } }, { ...ctx, progress: (f) => seen.push(f) });
+    expect(seen.length).toBeGreaterThan(1);
+    for (let i = 1; i < seen.length; i++) expect(seen[i]!).toBeGreaterThanOrEqual(seen[i - 1]!);
+    expect(seen[seen.length - 1]).toBe(1);
+  });
+  it("upgrading an older recipe says whether its drawing changes", () => {
+    expect(order.version).toBe(3);
+    expect(order.migrate!({ method: "single" }, 2).note).toMatch(/Single stroke now routes dots/);
+    expect(order.migrate!({ method: "nearest" }, 2).note).toMatch(/this order is the same/);
+    expect(order.migrate!({ method: "nearest" }, 1).note).toMatch(/Polish the order/);
+  });
   it("empty layers stay empty", () => {
     expect(singleStroke([])).toEqual([]);
   });
