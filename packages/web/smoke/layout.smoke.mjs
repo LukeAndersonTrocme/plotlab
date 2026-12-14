@@ -88,6 +88,26 @@ try {
     check(l.chip && l.timeShown && l.clipped.length === 0 && l.scrollWidth <= l.clientWidth, `${w} px: setup chip shows with its time, nothing cut off, no sideways scroll`);
     await page.close();
   }
+  // Every width from just above the phone layout to a wide screen, with the preset's title
+  // and with a long one: the title and the image name give way, never the chip's time.
+  {
+    const page = await open(961);
+    const sweep = async (label) => {
+      const bad = [];
+      for (let w = 961; w <= 1900; w += 20) {
+        await page.setViewportSize({ width: w, height: 800 });
+        const l = await layout(page);
+        if (!(l.chip && l.timeShown && l.clipped.length === 0 && l.scrollWidth <= l.clientWidth)) bad.push(w);
+      }
+      check(bad.length === 0, `961–1900 px, ${label}: setup chip shows with its time, nothing cut off ${bad.join(", ")}`);
+    };
+    await sweep("the preset's title");
+    await page.click("header.top .work-title");
+    await page.fill("input.work-title-edit", "Mona Lisa, Turing print with a chisel tip, third try");
+    await page.keyboard.press("Enter");
+    await sweep("a long title");
+    await page.close();
+  }
 
   // 1280 px: modes and the setup chip.
   {
@@ -760,6 +780,11 @@ try {
     await page.waitForTimeout(150);
     const l3 = await lens();
     check(l2.r > l1.r && l3.r === l2.r, `lens: the wheel resizes it only while over it (${l1.r} → ${l2.r} → ${l3.r})`);
+    // Elsewhere the wheel zooms the canvas (#107); back to the whole page for the drags below.
+    const zoomed = await page.textContent(".zoom-bar .zoom-fit");
+    check(zoomed !== "100%", `lens: the wheel away from the lens zooms the canvas (${zoomed})`);
+    await page.click(".zoom-bar .zoom-fit");
+    await page.waitForFunction(() => document.querySelector(".zoom-bar .zoom-fit")?.textContent === "100%");
     await page.fill(".compare-bar input[aria-label='Lens size']", "0.3");
     await page.waitForTimeout(150);
     check((await lens()).r === 0.3, `lens: the size slider resizes it (${(await lens()).r})`);
