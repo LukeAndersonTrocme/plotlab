@@ -10,6 +10,12 @@ and dark areas fill in leaving only small holes, so the pattern still reads as t
 The result is a grey picture. Follow it with Threshold (or Ink density and Levels) to
 turn it into shapes to trace or fill.
 
+**Plotter or print:** the two Turing presets end differently. *Turing pattern* traces each
+shape with one even pen line down its middle (Centerline), which suits a plotter: every
+stripe comes out the same width, the pen's. *Turing print* keeps the shapes themselves and
+prints them solid, so each stripe keeps its own weight, fat or thin as it grew; use it for
+screen printing or a digital image.
+
 This step is **experimental** and slow: it runs when you press **Run**, not on every
 slider move. The method may still change, so a recipe made with it may look different after
 an update.

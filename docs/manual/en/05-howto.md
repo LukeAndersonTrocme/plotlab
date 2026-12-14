@@ -5,7 +5,7 @@ Each section here is one task. They don't depend on each other.
 ## Start from a preset
 
 1. Click **Presets** in the top bar. Each preset is previewed on your own picture. The slow
-   ones (*Turing pattern* and the stipples) show an **Example** on the sample instead,
+   ones (the two Turing presets and the stipples) show an **Example** on the sample instead,
    because their slowest steps are skipped when the gallery draws your picture.
 2. Click one. It replaces your steps, and **Compare stages** opens with every step side by
    side, so you can see the whole chain at once. There are at most six strips: with six

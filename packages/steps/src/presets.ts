@@ -119,6 +119,13 @@ const chains: Array<Omit<Preset, "steps"> & { steps: Array<Omit<RecipeStep, "id"
     steps: [s(reaction), s(threshold), s(centerline, { minLength: 0, smoothing: 0.1 }), s(order)],
   },
   {
+    id: "turing-print",
+    title: "Turing print",
+    summary: "The same Turing pattern, but its shapes printed solid: stripes stay as fat or thin as they grew, for screen print or digital. Experimental and slow.",
+    steps: [s(reaction), s(threshold)],
+    target: { kind: "print", mode: "bitmap", halftone: null },
+  },
+  {
     id: "stipple",
     title: "Stipple portrait",
     summary: "Evenly spread pen dots, denser where the picture is darker (experimental).",
