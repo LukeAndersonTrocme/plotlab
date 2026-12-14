@@ -20,4 +20,5 @@ export * from "./render.ts";
 export * from "./features.ts";
 export * from "./defaults.ts";
 export * from "./svg.ts";
+export * from "./colour.ts";
 export * from "./cellmap/index.ts";
