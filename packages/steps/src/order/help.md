@@ -18,6 +18,9 @@ estimate use the order the strokes were traced in, and say so.
   cross; it starts near the pen's home corner. For strokes, it uses nearest-first and the
   polish below, always allowing strokes to be reversed. The joins are drawn, so expect extra
   lines between strokes that were apart.
+- **Polish for up to:** (single stroke) how long to keep improving the line, per ink. 2 s is
+  enough for 60 000 dots on a recent laptop. If it runs out first, the card says how many
+  crossings are left and how long the line is; give it longer and run again.
 - **Allow reversing strokes:** (nearest first) lets the pen start a stroke from whichever end is closer.
 - **Polish the order:** after nearest-first, looks for runs of strokes that are quicker to
   draw in the opposite direction. Usually trims travel by a few more percent.

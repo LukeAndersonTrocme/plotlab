@@ -1,11 +1,18 @@
 import { defineStep, featurePaths, toPlot, type Plot } from "@plotlab/engine";
 import { orderPaths, singleStroke } from "./sort.ts";
+import type { RouteStats } from "./route.ts";
 
 export { orderPaths, singleStroke, travelLength } from "./sort.ts";
 import { help } from "../help.generated.ts";
 
-/** How long the one-line route may polish, per layer. */
-const POLISH_MS = 2000;
+const plural = (k: number, one: string, many: string) => `${k.toLocaleString("en-US")} ${k === 1 ? one : many}`;
+
+/** The step note when the one-line route's polish runs out of time. */
+function stoppedNote(layer: string, seconds: number, left: RouteStats): string {
+  return `${layer}: polish stopped at ${seconds} s with ${plural(left.crossings, "crossing", "crossings")} left `
+    + `(line ${(left.lengthMm / 1000).toFixed(1)} m, longest pen move ${left.longestMm.toFixed(1)} mm). `
+    + `A longer 'Polish for up to' finishes it.`;
+}
 
 export const order = defineStep({
   id: "order",
@@ -41,19 +48,36 @@ export const order = defineStep({
       default: true,
       visibleWhen: { param: "method", equals: ["nearest"] },
     },
+    polish: {
+      type: "number",
+      label: "Polish for up to",
+      help: "How long to keep improving the line before drawing it as it is. Big pictures may need longer to remove every crossing; the card says if it stopped early.",
+      min: 0.5,
+      max: 10,
+      step: 0.5,
+      default: 2,
+      unit: "s",
+      visibleWhen: { param: "method", equals: ["single"] },
+    },
   },
   help: help.order ?? "",
   run(geo, p, ctx): Plot {
     const L = geo.layers.length;
     const paths = geo.layers.map((l, li) => {
       const ps = l.features.features.flatMap(featurePaths);
-      if (p.method === "single") return singleStroke(ps, { budgetMs: POLISH_MS, progress: ctx.progress && ((f) => ctx.progress!((li + f) / L)) });
+      if (p.method === "single") {
+        return singleStroke(ps, {
+          budgetMs: p.polish * 1000,
+          progress: ctx.progress && ((f) => ctx.progress!((li + f) / L)),
+          stopped: (left) => ctx.warn?.(stoppedNote(l.name, p.polish, left)),
+        });
+      }
       return p.method === "nearest" ? orderPaths(ps, { allowReverse: p.allowReverse, improve: p.improve }) : ps;
     });
     return toPlot(geo, ctx, paths);
   },
   migrate: (params, from) => ({
-    params,
+    params: { polish: 2, ...params },
     note: [
       from < 2 ? "Adds 'Polish the order' (2-opt), on by default." : "",
       params.method === "single"

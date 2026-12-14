@@ -2,7 +2,7 @@ import { useState } from "react";
 import { randomSeed, type NumberParam, type ParamDecl, type TableParam } from "@plotlab/engine";
 import { fromSlider, SLIDER_STEPS, toSlider, typedValue } from "./sliderScale.ts";
 
-const UNIT: Record<string, string> = { mm: "mm", "%": "%", deg: "°", px: "px", "": "" };
+const UNIT: Record<string, string> = { mm: "mm", "%": "%", deg: "°", px: "px", s: "s", "": "" };
 
 /**
  * One control generated from a param declaration. Numbers get a slider *and* a numeric
