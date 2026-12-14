@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Frame } from "../src/index.ts";
-import type { CellMap, Kernel } from "../src/cellmap/index.ts";
-import { diffusePriority, geometricKernel, hexGrid, monoQuantise, scanOrder, squareGrid, voronoiCells } from "../src/cellmap/index.ts";
+import type { CellMap, Kernel, Quantise } from "../src/cellmap/index.ts";
+import { CellIndex, diffusePriority, geometricKernel, hexGrid, monoQuantise, scanOrder, squareGrid, voronoiCells } from "../src/cellmap/index.ts";
 
 const frameAt0 = (w: number, h: number): Frame => ({ xMm: 0, yMm: 0, widthMm: w, heightMm: h });
 
@@ -94,6 +94,34 @@ describe("diffusePriority", () => {
     const m = squareGrid(frameAt0(4, 1), 1);
     const out = diffusePriority(m, Float64Array.from([0, 0.3, 0, 0.45]), kernelFor(m), monoQuantise, 1);
     expect([...out]).toEqual([0, 0, 0, 1]);
+  });
+
+  it("with 3 channels visits the most certain cell first and conserves error mass per channel", () => {
+    const m = squareGrid(frameAt0(3, 1), 1), k = kernelFor(m), channels = 3;
+    const target = Float64Array.from([0.2, 0.6, 0.9, 0.4, 0.45, 0.7, 0.9, 0.1, 0.3]);
+    const visits: number[] = [], chosenOf: number[][] = [], seenValue: number[][] = [];
+    // Snaps each channel to 0 or 1; index packs the three bits.
+    const quantise: Quantise = (v, at, chosen) => {
+      let index = 0;
+      for (let c = 0; c < channels; c++) { chosen[c] = v[at + c]! >= 0.5 ? 1 : 0; index |= chosen[c]! << c; }
+      const i = at / channels;
+      visits.push(i);
+      seenValue[i] = [...v.slice(at, at + channels)];
+      chosenOf[i] = [...chosen];
+      return index;
+    };
+    const certainty = (_v: Float64Array, at: number) => [1, 2, 3][at / channels]!;
+    const out = diffusePriority(m, target, k, quantise, 1, { fallback: new CellIndex(m) }, channels, certainty);
+    expect(visits).toEqual([2, 1, 0]);
+    expect(seenValue[2]).toEqual([0.9, 0.1, 0.3]); // decided from its own value only
+    expect(out[2]).toBe(1);
+    // Error dropped at the frame edge is the last visited cell's error; everything else is conserved.
+    for (let c = 0; c < channels; c++) {
+      let sum = 0;
+      for (let i = 0; i < 3; i++) sum += m.areas[i]! * (target[i * channels + c]! - chosenOf[i]![c]!);
+      const last = visits[2]!;
+      expect(sum).toBeCloseTo(m.areas[last]! * (seenValue[last]![c]! - chosenOf[last]![c]!), 12);
+    }
   });
 
   it("refuses values of the wrong length or not finite", () => {

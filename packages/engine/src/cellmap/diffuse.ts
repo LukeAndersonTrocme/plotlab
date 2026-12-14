@@ -77,29 +77,30 @@ function passError(map: CellMap, v: Float64Array, channels: number, i: number, c
  * clamped, so error mass is conserved exactly, except for the last cell's error, which has nowhere to go.
  * With `opts.fallback`, error the ring search cannot place (it finds no unvisited cell through `neighbours`,
  * e.g. isolated islands) goes to the 6 nearest unvisited cells by centroid distance.
- * Returns a palette index per cell; `values` (one per cell) is not modified.
+ * Returns a palette index per cell; `values` (cells × channels) is not modified. The order key is
+ * `certainty(v, at)` (higher first; default |v − ½| for one channel); `quantise` is called with `at = cell × channels`.
  */
-export function diffusePriority(map: CellMap, values: Float64Array, kernel: Kernel, quantise: Quantise, seed: number, opts: DiffuseOptions = {}): Int32Array {
+export function diffusePriority(map: CellMap, values: Float64Array, kernel: Kernel, quantise: Quantise, seed: number, opts: DiffuseOptions = {}, channels = 1, certainty?: (v: Float64Array, at: number) => number): Int32Array {
   const n = map.polygons.length;
-  if (values.length !== n) throw new Error(`diffusePriority: ${values.length} values for ${n} cells`);
-  for (let i = 0; i < n; i++) if (!Number.isFinite(values[i])) throw new Error(`diffusePriority: value ${values[i]} at cell ${i} is not finite`);
+  if (values.length !== n * channels) throw new Error(`diffusePriority: ${values.length} values for ${n} cells${channels > 1 ? ` of ${channels} channels` : ""}`);
+  for (let k = 0; k < values.length; k++) if (!Number.isFinite(values[k])) throw new Error(`diffusePriority: value ${values[k]} at cell ${Math.floor(k / channels)} is not finite`);
   const v = Float64Array.from(values), out = new Int32Array(n);
-  const visited = new Uint8Array(n), chosen = new Float64Array(1), rng = createRng(seed);
+  const visited = new Uint8Array(n), chosen = new Float64Array(channels), rng = createRng(seed);
   const rank = new Float64Array(n);
   for (let i = 0; i < n; i++) rank[i] = rng();
-  const keyOf = (i: number) => Math.abs(v[i]! - 0.5);
+  const keyOf = (i: number) => certainty ? certainty(v, i * channels) : Math.abs(v[i]! - 0.5);
   const heap = new PriorityHeap((a, ka, b, kb) => ka !== kb ? ka > kb : rank[a] !== rank[b] ? rank[a]! < rank[b]! : a < b);
   for (let i = 0; i < n; i++) heap.push(i, keyOf(i));
   for (let left = n; left > 0;) {
     const [i, key] = heap.pop()!;
     if (visited[i] || key !== keyOf(i)) continue; // stale: the cell was visited or its value changed since
-    out[i] = quantise(v, i, chosen);
+    out[i] = quantise(v, i * channels, chosen);
     visited[i] = 1;
     left--;
     const taps = kernel.taps(i, false, visited).filter(({ j }) => !visited[j]);
     const changed = taps.length > 0
-      ? (passError(map, v, 1, i, chosen, taps, visited), taps.map(({ j }) => j))
-      : passToNearestUnvisited(map, v, i, v[i]! - chosen[0]!, visited, opts.fallback, opts.fallbackStrength ?? 1);
+      ? (passError(map, v, channels, i, chosen, taps, visited), taps.map(({ j }) => j))
+      : passToNearestUnvisited(map, v, channels, i, chosen, visited, opts.fallback, opts.fallbackStrength ?? 1);
     for (const j of changed) heap.push(j, keyOf(j));
   }
   return out;
@@ -108,11 +109,15 @@ export function diffusePriority(map: CellMap, values: Float64Array, kernel: Kern
 /**
  * For a visited cell i whose error no tap can take: search outwards through visited cells, ring by ring
  * over `map.neighbours`, and stop at the first ring R holding any unvisited cells. Each j in R gets
- * err·aᵢ/A with A = Σ_{j∈R} aⱼ, so Σ aⱼ·(err·aᵢ/A) = err·aᵢ and mass is conserved. Returns the cells
+ * err·aᵢ/A (per channel, err = value − chosen) with A = Σ_{j∈R} aⱼ, so Σ aⱼ·(err·aᵢ/A) = err·aᵢ and mass is conserved. Returns the cells
  * changed (none when err is zero or no unvisited cell is reachable).
  */
-function passToNearestUnvisited(map: CellMap, v: Float64Array, i: number, err: number, visited: Uint8Array, fallback: CellIndex | undefined, strength: number): number[] {
-  if (err === 0) return [];
+function passToNearestUnvisited(map: CellMap, v: Float64Array, channels: number, i: number, chosen: Float64Array, visited: Uint8Array, fallback: CellIndex | undefined, strength: number): number[] {
+  const at = i * channels;
+  const err = new Float64Array(channels);
+  let any = false;
+  for (let c = 0; c < channels; c++) if ((err[c] = v[at + c]! - chosen[c]!) !== 0) any = true;
+  if (!any) return [];
   const seen = new Set([i]);
   for (let ring = [i]; ring.length > 0;) {
     const next: number[] = [];
@@ -121,8 +126,10 @@ function passToNearestUnvisited(map: CellMap, v: Float64Array, i: number, err: n
     if (reached.length > 0) {
       let area = 0;
       for (const j of reached) area += map.areas[j]!;
-      const share = (err * map.areas[i]!) / area;
-      for (const j of reached) v[j]! += share;
+      for (let c = 0; c < channels; c++) {
+        const share = (err[c]! * map.areas[i]!) / area;
+        for (const j of reached) v[j * channels + c]! += share;
+      }
       return reached;
     }
     ring = next;
@@ -130,7 +137,10 @@ function passToNearestUnvisited(map: CellMap, v: Float64Array, i: number, err: n
   if (!fallback) return [];
   const near = nearestTaps(map, fallback, i, visited, strength);
   const ai = map.areas[i]!;
-  for (const { j, w } of near) v[j]! += ai === map.areas[j]! ? err * w : (err * ai * w) / map.areas[j]!;
+  for (const { j, w } of near) {
+    const aj = map.areas[j]!;
+    for (let c = 0; c < channels; c++) v[j * channels + c]! += ai === aj ? err[c]! * w : (err[c]! * ai * w) / aj;
+  }
   return near.map(({ j }) => j);
 }
 
