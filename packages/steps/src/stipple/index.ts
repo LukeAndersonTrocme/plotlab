@@ -2,8 +2,9 @@ import { createRng, defineStep, seedParam, type Frame, type GeometryLayer, type 
 import { help } from "../help.generated.ts";
 
 /**
- * Weighted Voronoi stippling (Secord 2002). Dots are first scattered by seeded rejection
- * sampling, so darker tone keeps more of them. A few rounds of Lloyd relaxation then move
+ * Weighted Voronoi stippling (Secord 2002). Dots are first laid by a threshold walk along a
+ * Hilbert curve, so darker tone gets more of them and there are no random clumps (white-noise
+ * clumps survive relaxation; spike #124). A few rounds of Lloyd relaxation then move
  * each dot to the tone-weighted centre of the area closest to it, which evens out the
  * spacing while keeping the density. The Voronoi cells are found on a density grid a third
  * of the darkest spacing across, sampled from the layer, so a low-res proxy and the full
@@ -18,6 +19,8 @@ import { help } from "../help.generated.ts";
 export const MAX_DOTS = 60000;
 /** Cap on the density grid used for relaxation. */
 const MAX_CELLS = 1_500_000;
+/** Relaxation stops when the mean move in a pass falls below this share of the spacing. */
+const SETTLED = 0.001;
 
 export interface StippleOptions {
   /** Distance between dots where the tone is full ink, mm. */
@@ -103,15 +106,36 @@ export function stipplePoints(tone: Float32Array, w: number, h: number, frame: F
     return [];
   }
 
-  // Rejection sampling: pick a cell, keep it with probability tone / max tone, and place
-  // the dot uniformly inside it.
+  // Threshold walk along a Hilbert curve (Velho & Gomes 1991): add up the dots each cell is
+  // owed and drop one whenever the running total passes a whole dot, placed at random inside
+  // the cell. The leftover carries to the next cell on the curve, which stays close by, so
+  // every patch gets its share and there are no random clumps or holes for relaxation to
+  // inherit. The seed sets the starting offset and the place inside each cell.
   const rng = createRng(o.seed);
   const xs = new Float64Array(n), ys = new Float64Array(n);
-  let k = 0;
-  for (let tries = 0; k < n && tries < n * 2000; tries++) {
-    const u = rng() * gw, v = rng() * gh;
-    const c = Math.min(gh - 1, Math.floor(v)) * gw + Math.min(gw - 1, Math.floor(u));
-    if (rng() * maxTone < cellTone[c]!) { xs[k] = frame.xMm + u * cw; ys[k] = frame.yMm + v * ch; k++; }
+  const perTone = n / mass;
+  let side = 1;
+  while (side < Math.max(gw, gh)) side *= 2;
+  let owed = rng(), k = 0;
+  for (let d = 0; d < side * side && k < n; d++) {
+    // Hilbert index → cell (the classic iterative d2xy).
+    let i = 0, j = 0;
+    for (let s = 1, t = d; s < side; s *= 2, t >>>= 2) {
+      const rx = 1 & (t >>> 1), ry = 1 & (t ^ rx);
+      if (ry === 0) {
+        if (rx === 1) { i = s - 1 - i; j = s - 1 - j; }
+        const swap = i; i = j; j = swap;
+      }
+      i += s * rx; j += s * ry;
+    }
+    if (i >= gw || j >= gh) continue;
+    owed += cellTone[j * gw + i]! * perTone;
+    while (owed >= 1 && k < n) {
+      owed -= 1;
+      xs[k] = frame.xMm + (i + rng()) * cw;
+      ys[k] = frame.yMm + (j + rng()) * ch;
+      k++;
+    }
   }
   const count = k;
 
@@ -160,10 +184,19 @@ export function stipplePoints(tone: Float32Array, w: number, h: number, frame: F
         sw[best]! += t; sx[best]! += t * x; sy[best]! += t * y;
       }
     }
-    for (let d = 0; d < count; d++) if (sw[d]! > 0) { xs[d] = sx[d]! / sw[d]!; ys[d] = sy[d]! / sw[d]!; }
+    let moved = 0;
+    for (let d = 0; d < count; d++) {
+      if (sw[d]! <= 0) continue;
+      const nx = sx[d]! / sw[d]!, ny = sy[d]! / sw[d]!;
+      moved += Math.hypot(nx - xs[d]!, ny - ys[d]!);
+      xs[d] = nx; ys[d] = ny;
+    }
     o.progress?.((it + 1) / o.iterations);
+    // On the density grid the dots settle within about 20 passes; stop once they have.
+    if (moved / count < SETTLED * spacing) break;
   }
-  if (o.iterations <= 0) o.progress?.(1);
+  // Also when no passes were asked for, or the dots settled early.
+  o.progress?.(1);
 
   const out: Position[] = new Array(count);
   for (let d = 0; d < count; d++) out[d] = [xs[d]!, ys[d]!];
@@ -188,7 +221,7 @@ export function dotPath([x, y]: Position, shape: string, sizeMm: number, frame: 
 
 export const stipple = defineStep({
   id: "stipple",
-  version: 1,
+  version: 2,
   title: "Stipple",
   experimental: true,
   summary: "Draw the tone as dots: darker areas get more dots, spread out evenly.",
@@ -210,9 +243,9 @@ export const stipple = defineStep({
     iterations: {
       type: "number",
       label: "Even out",
-      help: "Rounds of relaxation that spread the dots evenly. 0 keeps the raw random scatter (grainier).",
+      help: "Rounds of relaxation that spread the dots evenly. 0 keeps the first even scatter (grainier). It stops early once the dots stop moving.",
       min: 0,
-      max: 50,
+      max: 20,
       step: 1,
       default: 10,
       unit: "",
@@ -243,6 +276,10 @@ export const stipple = defineStep({
   },
   help: help.stipple ?? "",
   accepts: ["tone"],
+  migrate: (params) => ({
+    params: { ...params, iterations: Math.min(20, Number(params.iterations ?? 10)) },
+    note: "The dots now start evenly spread instead of at random, so the clumps are gone; Even out now goes up to 20 (the dots stop moving by then).",
+  }),
   runLayer(layer, p, ctx, grid): GeometryLayer {
     const pts = stipplePoints(layer.values.data as Float32Array, grid.width, grid.height, grid.frame, {
       spacing: p.spacing,

@@ -152,6 +152,54 @@ describe("stipple", () => {
     expect(relaxed).toBeLessThan(raw * 0.6);
   });
 
+  it("leaves no clumps or holes in a flat tone (the start is not white noise)", async () => {
+    // 60 × 60 mm of tone 0.5 at 1 mm spacing: about 1800 dots, 18 per 6 mm block. A random
+    // start leaves Poisson clumps (about ±4 dots per block) that relaxation never undoes:
+    // block CV 0.15-0.19 after 10 passes. An even pattern sits near 0.07-0.1 (even a perfect
+    // hex lattice scores 0.11 here, as the block edges cut through rows of dots).
+    const flat = toneLayers(60, 60, square, () => 0.5);
+    for (const seed of [1, 2, 3]) {
+      const dots = (await run(flat, { spacing: 1, seed })).map(centre);
+      const blocks = new Array(100).fill(0);
+      for (const [x, y] of dots) blocks[Math.min(9, Math.floor(y / 6)) * 10 + Math.min(9, Math.floor(x / 6))]++;
+      const mean = dots.length / 100;
+      const cv = Math.sqrt(blocks.reduce((s, k) => s + (k - mean) ** 2, 0) / 100) / mean;
+      expect(cv, `seed ${seed}`).toBeLessThan(0.11);
+    }
+  });
+
+  it("follows a tone ramp: each strip gets its share of dots, within 5%", async () => {
+    // 160 × 30 mm, tone 0 → 1 left to right, about 4000 dots. Strip k (16 mm wide) has mean
+    // tone (k + 0.5) / 10, so it is owed that share of the full-ink count. The lightest strip
+    // (under 0.1 tone, about 40 dots) is too sparse to hold to 5%.
+    const rampFrame: Frame = { xMm: 0, yMm: 0, widthMm: 160, heightMm: 30 };
+    const ramp = toneLayers(640, 120, rampFrame, (x) => (x + 0.5) / 640);
+    const spacing = Math.sqrt((160 * 30 * 0.5) / 4000);
+    const dots = (await run(ramp, { spacing })).map(centre);
+    for (let k = 1; k < 10; k++) {
+      const got = dots.filter(([x]) => x >= k * 16 && x < (k + 1) * 16).length;
+      const owed = ((k + 0.5) / 10) * (16 * 30) / (spacing * spacing);
+      expect(Math.abs(got / owed - 1), `strip ${k}: ${got} dots, owed ${owed.toFixed(0)}`).toBeLessThan(0.05);
+    }
+  });
+
+  it("caps Even out at 20, and clamps older recipes saved above it", () => {
+    expect(stipple.params.iterations.max).toBe(20);
+    expect(stipple.version).toBe(2);
+    const old = stipple.migrate!({ ...P, iterations: 50 }, 1);
+    expect(old.params.iterations).toBe(20);
+    expect(old.note).toMatch(/Even out/);
+    expect(stipple.migrate!({ ...P, iterations: 7 }, 1).params.iterations).toBe(7);
+  });
+
+  it("stops relaxing once the dots stop moving", async () => {
+    // Past the stall extra passes change nothing, so asking for 20 gives the dots of 200.
+    const many = await run(gradient, { iterations: 20 });
+    const def = stipple.params.iterations;
+    const forced = await applyStep({ ...stipple, params: { ...stipple.params, iterations: { ...def, max: 200 } } }, gradient, { params: { ...P, iterations: 200 } }, ctx);
+    expect((forced as Geometry).layers[0]!.features.features.flatMap(featurePaths)).toEqual(many);
+  });
+
   it("refuses category layers with a plain reason", async () => {
     const layers: Layers = { ...gradient, layers: [{ id: "b", name: "Bands", values: { kind: "categories", data: new Uint16Array(3600), count: 3 } }] };
     await expect(async () => applyStep(stipple, layers, { params: P }, ctx)).rejects.toThrow(/holds categories/);
