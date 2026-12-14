@@ -1,5 +1,6 @@
 import { createRng, defineStep, luminance, seedParam, type EnumParam, type Frame, type Image, type Target } from "@plotlab/engine";
 import { help } from "../help.generated.ts";
+import { defaultKernel, makeGrid, type KernelId } from "./kernels.ts";
 
 /**
  * Gray–Scott feed (F) and kill (k) rates for each pattern (Pearson 1993). The values are the
@@ -51,13 +52,7 @@ export function simGrid(frame: Frame, scaleMm: number, maxCells: number): { widt
   return { width, height };
 }
 
-/**
- * Diffusion of U and V per cell, and the time step. The textbook setup (DU 1, DV 0.5, step 1)
- * needs about 17 cells per feature; DU 0.35 shrinks that to 10, so the same paper area costs
- * a third of the cells, and the smaller DU lets the step double (DU·DT stays well under the
- * explicit-Euler limit), halving the iterations to the same settled pattern.
- */
-const DU = 0.35, DV = 0.175, DT = 2;
+/* Diffusion (DU, DV) and the time step (DT) live with the sweep kernels, in kernels.ts. */
 
 export interface GrayScottOptions {
   /** Per-cell source lightness, 0 (dark) .. 1 (light), on the w × h simulation grid. */
@@ -69,6 +64,8 @@ export interface GrayScottOptions {
   iterations: number;
   seed: number;
   progress?: (fraction: number) => void;
+  /** Force a sweep kernel (tests). By default the fastest for this runtime; all agree bit for bit. */
+  kernel?: KernelId;
 }
 
 /**
@@ -76,7 +73,8 @@ export interface GrayScottOptions {
  * F and k per cell by interpolating between the dark and the light pattern. Edges reflect
  * (zero flux), so there is no seam.
  *
- * CPU reference only (ADR 0006). The GPU path (WebGL/WebGPU, one fragment pass per step) is
+ * CPU reference (ADR 0006); the sweep runs on the fastest of three bit-identical kernels
+ * (kernels.ts: WASM SIMD, sliding-window JS, plain JS). The GPU path (WebGL/WebGPU, one fragment pass per step) is
  * follow-up work and needed before this can run live; it must match this output in tests.
  * State is stored as float32, as a shader would, and the update is plain explicit Euler.
  */
@@ -84,9 +82,10 @@ export function grayScott(o: GrayScottOptions): Float32Array {
   const { width: w, height: h } = o;
   // Ghost-cell layout: one border cell all round, refreshed each iteration.
   const W = w + 2, H = h + 2, N = W * H;
-  let u = new Float32Array(N).fill(1), v = new Float32Array(N);
-  let u2 = new Float32Array(N), v2 = new Float32Array(N);
-  const feed = new Float32Array(N), kill = new Float32Array(N);
+  const grid = makeGrid(o.kernel ?? defaultKernel(), N);
+  let { u, v, u2, v2 } = grid;
+  const { feed, kill } = grid;
+  u.fill(1);
   const L = PATTERNS[o.lightPattern], D = PATTERNS[o.darkPattern];
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
@@ -118,7 +117,9 @@ export function grayScott(o: GrayScottOptions): Float32Array {
   const steps = Math.max(0, Math.round(o.iterations));
   const every = Math.max(1, Math.floor(steps / 50));
   for (let it = 0; it < steps; it++) {
-    step(u, v, u2, v2, feed, kill, w, h);
+    reflect(u, w, h);
+    reflect(v, w, h);
+    grid.sweep(u, v, u2, v2, w, h);
     [u, u2] = [u2, u];
     [v, v2] = [v2, v];
     if ((it + 1) % every === 0 && it + 1 < steps) o.progress?.((it + 1) / steps);
@@ -128,26 +129,6 @@ export function grayScott(o: GrayScottOptions): Float32Array {
   const out = new Float32Array(w * h);
   for (let y = 0; y < h; y++) out.set(v.subarray((y + 1) * W + 1, (y + 1) * W + 1 + w), y * w);
   return out;
-}
-
-/** One explicit Euler step from (u, v) into (u2, v2). Kept monomorphic and allocation-free. */
-function step(u: Float32Array, v: Float32Array, u2: Float32Array, v2: Float32Array, feed: Float32Array, kill: Float32Array, w: number, h: number): void {
-  reflect(u, w, h);
-  reflect(v, w, h);
-  const W = w + 2;
-  for (let y = 1; y <= h; y++) {
-    const end = y * W + w + 1;
-    for (let i = y * W + 1; i < end; i++) {
-      const n = i - W, s = i + W;
-      const uc = u[i]!, vc = v[i]!;
-      const lu = 0.2 * (u[i - 1]! + u[i + 1]! + u[n]! + u[s]!) + 0.05 * (u[n - 1]! + u[n + 1]! + u[s - 1]! + u[s + 1]!) - uc;
-      const lv = 0.2 * (v[i - 1]! + v[i + 1]! + v[n]! + v[s]!) + 0.05 * (v[n - 1]! + v[n + 1]! + v[s - 1]! + v[s + 1]!) - vc;
-      const uvv = uc * vc * vc;
-      const f = feed[i]!;
-      u2[i] = uc + DT * (DU * lu - uvv + f * (1 - uc));
-      v2[i] = vc + DT * (DV * lv + uvv - (f + kill[i]!) * vc);
-    }
-  }
 }
 
 /** Copy the outermost real cells into the border (zero-flux edges). */

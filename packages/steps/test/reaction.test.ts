@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { applyStep, checkChain, defaultParams, type Image, type Ink, type StepContext, type StepWarning } from "@plotlab/engine";
 import { createRegistry, presetSteps, reaction } from "../src/index.ts";
-import { CELL_BUDGET, cellBudget, simGrid } from "../src/reaction/index.ts";
+import { CELL_BUDGET, cellBudget, grayScott, simGrid } from "../src/reaction/index.ts";
+import { pickKernel } from "../src/reaction/kernels.ts";
+import { generate as generateWasm } from "../scripts/gen-wasm.ts";
+import { readFileSync } from "node:fs";
 
 const ink: Ink = { id: "k", name: "k", color: "#000", mix: "multiply", widthMm: 0.5 };
 const ctx: StepContext = { paper: { widthMm: 100, heightMm: 100 }, target: { kind: "plotter" }, inks: [ink], inkFor: () => ink, passOrder: "light-to-dark" };
@@ -165,5 +168,35 @@ describe("reaction (Gray–Scott)", () => {
     const warnings: StepWarning[] = [];
     await applyStep(reaction, gray(40, 40, 1, () => 0.5), { params: { ...defaultParams(reaction.params), scale: 4, iterations: 100 } }, ctx, warnings);
     expect(warnings).toEqual([]);
+  });
+});
+
+describe("Gray–Scott kernels", () => {
+  // Odd width, so the two-cells-at-a-time WASM kernel has a lone cell at the end of each row.
+  const w = 37, h = 29;
+  const light = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) light[y * w + x] = 0.5 + 0.5 * Math.sin((x / w) * Math.PI * 3) * Math.cos((y / h) * Math.PI * 2);
+  const run = (kernel: "plain" | "slide" | "wasm") =>
+    new Uint32Array(grayScott({ light, width: w, height: h, lightPattern: "spots", darkPattern: "holes", iterations: 1500, seed: 7, kernel }).buffer);
+
+  it("WASM SIMD, the sliding-window JS and the plain kernel agree bit for bit", () => {
+    const plain = run("plain");
+    expect(run("slide")).toEqual(plain);
+    expect(run("wasm")).toEqual(plain);
+  });
+
+  it("the committed WASM kernel matches its generator", async () => {
+    const { wat, ts } = await generateWasm();
+    expect(readFileSync(new URL("../src/reaction/kernel-wasm.generated.ts", import.meta.url), "utf8"), "run pnpm --filter @plotlab/steps gen:wasm").toBe(ts);
+    expect(readFileSync(new URL("../src/reaction/gray-scott.wat", import.meta.url), "utf8"), "run pnpm --filter @plotlab/steps gen:wasm").toBe(wat);
+  });
+
+  it("picks WASM only where it exists and is faster, else the sliding-window JS", () => {
+    expect(pickKernel({ wasm: undefined })).toBe("slide");
+    // A clock that makes every WASM trial look slow.
+    let t = 0, inWasm = false;
+    const clock = () => (t += inWasm ? 100 : 1);
+    expect(pickKernel({ wasm: WebAssembly, now: clock, onTrial: (k) => { inWasm = k === "wasm"; } })).toBe("slide");
+    expect(pickKernel({ wasm: WebAssembly })).toMatch(/^(wasm|slide)$/);
   });
 });
