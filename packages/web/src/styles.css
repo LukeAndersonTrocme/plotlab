@@ -75,8 +75,12 @@ header.top > .spacer { flex: 1; }
 .modes button { border: 0; background: transparent; padding: 5px 16px; border-radius: 6px; color: var(--muted); }
 .modes button[aria-pressed="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px var(--shadow); font-weight: 600; }
 header.top .setup-chip { flex: 0 1 auto; }
+/* Short of room, the title and the image name give way faster than the chip, whose machine
+   name gives way too; once the machine name is hidden, the chip keeps its size (below). */
+header.top .work-title, header.top .project-name { flex: 0 4 auto; }
+header.top .work-title { min-width: 6ch; }
 .setup-chip { display: inline-flex; gap: 6px; align-items: center; min-width: 0; max-width: 460px; border-radius: 16px; background: var(--chip); border: 1px solid transparent; white-space: nowrap; overflow: hidden; padding: 5px 12px; }
-/* When the top bar is short of room, the chip gives way (machine name first); the time estimate stays. */
+/* Inside the chip only the machine name gives way; the time estimate stays. */
 .setup-chip > * { flex: none; }
 .setup-chip:hover { border-color: var(--line); }
 .setup-chip .sep { color: var(--muted); }
@@ -270,7 +274,7 @@ header button.on { background: var(--accent); color: var(--accent-ink); border-c
 /* As the top bar runs short, the chip drops parts (all are in Page mode and its tooltip):
    the pen count (the ink dots still show it), then the machine, then the orientation.
    The time estimate stays. */
-@media (max-width: 1440px) {
+@media (max-width: 1760px) {
   .history-btns .label { display: none; }
   /* "＋ Save" beside "Checkpoints"; the tooltip has the rest. */
   .cp-save .long, header.top .reset .label { display: none; }
@@ -280,21 +284,24 @@ header button.on { background: var(--accent); color: var(--accent-ink); border-c
   header a.manual-link .short { display: inline; font-weight: 600; }
   .setup-chip .pens { display: none; }
 }
-@media (max-width: 1240px) {
+@media (max-width: 1360px) {
   .setup-chip .machine, .setup-chip .machine-sep { display: none; }
+  header.top .setup-chip { flex-shrink: 0; }
 }
-@media (max-width: 1180px) {
-  :root { --side-w: 290px; }
+@media (max-width: 1240px) {
   header.top { gap: 8px; }
   header.top .label { display: none; }
   .setup-chip .orientation { display: none; }
   .project-name { max-width: 140px; }
   .work-title { max-width: 200px; }
 }
+@media (max-width: 1180px) {
+  :root { --side-w: 290px; }
+}
 /* Just above the phone layout, the top bar is tightest: the project name shortens (its
    tooltip has the full name) and the mode buttons close up. */
 @media (max-width: 1100px) {
-  .project-name { max-width: 80px; }
+  header.top .project-name { display: none; }
   .modes button { padding: 5px 7px; }
 }
 @media (max-width: 960px) {

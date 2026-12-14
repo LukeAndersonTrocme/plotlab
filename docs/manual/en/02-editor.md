@@ -24,6 +24,10 @@ From left to right:
 - **＋ Save** saves a checkpoint, **Checkpoints** shows or hides your saved versions
   (§5.5), and **↺ Reset** goes back to the default recipe and keeps your image (§5.4).
 
+In a narrower window the top bar makes room. The buttons drop their labels (their tooltips
+keep them), the setup chip drops the machine and then the orientation, and a long title or
+image name is cut short with *…*. The time estimate always stays.
+
 ## The canvas
 
 The canvas shows the picture as it will come out on paper. Above it is a line of figures:
