@@ -1,3 +1,4 @@
+import { readTip } from "./chisel.ts";
 import { DEFAULT_LAYOUT, type Layout } from "./layout.ts";
 import { resolveParams } from "./params.ts";
 import { stageAfter, stageMismatch, stageOf } from "./stages.ts";
@@ -218,6 +219,7 @@ function readInks(v: unknown, errors: RecipeWarning[]): Ink[] {
       color: k.color,
       mix: k.mix === "normal" ? "normal" : "multiply",
       widthMm: typeof k.widthMm === "number" && k.widthMm > 0 ? k.widthMm : 0.5,
+      ...(readTip(k.tip) && { tip: readTip(k.tip) }),
     });
   });
   return inks;

@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import type { Paper, Plot, Position } from "@plotlab/engine";
+import { createContext, useContext, useEffect, useState } from "react";
+import { sweptQuads, type ChiselTip, type Paper, type Plot, type Position } from "@plotlab/engine";
 import type { RasterView } from "./protocol.ts";
 import { drawOrder, type DrawOptions } from "./inkview.ts";
 import { FIT, viewBoxOf, type Zoom } from "./zoom.ts";
@@ -48,6 +48,26 @@ const pathD = (p: Position[]) => {
   return d;
 };
 
+/**
+ * Chisel-tip pens (#122), by ink id, from the current recipe: the canvas draws their lines
+ * as the shape the tip sweeps. Read here rather than from the plot's inks, so turning a tip
+ * only redraws; it never runs a step again (the tip is left out of the plot's cache key).
+ */
+export const InkTips = createContext<ReadonlyMap<string, ChiselTip>>(new Map());
+
+/** What a chisel tip covers along a stroke (`sweptQuads`), as SVG path data; kept per stroke and tip. */
+const tipCache = new WeakMap<Position[], { key: string; d: string }>();
+const sweptD = (p: Position[], tip: ChiselTip) => {
+  const key = `${tip.widthMm}|${tip.angleDeg}`;
+  const hit = tipCache.get(p);
+  if (hit?.key === key) return hit.d;
+  const d = sweptQuads(p, tip)
+    .map((q) => `M${q.map(([x, y]) => `${x.toFixed(2)} ${y.toFixed(2)}`).join("L")}Z`)
+    .join("");
+  tipCache.set(p, { key, d });
+  return d;
+};
+
 /** The CMYK views' drawing options (`inkview.ts`): one ink on top with the others faint, opaque inks in pass order. */
 export type InkDraw = Omit<DrawOptions, "hidden">;
 
@@ -59,6 +79,7 @@ export function StageLayers(props: { rasters: RasterView[]; plot: Plot | null; s
   const { plot } = props;
   const lines = plot?.layers.map((l) => ({ id: l.id, mix: l.ink.mix === "multiply" ? ("multiply" as const) : ("normal" as const) })) ?? [];
   const items = drawOrder(props.rasters, lines, { ...props.inks, hidden: props.hidden });
+  const tips = useContext(InkTips);
   return (
     <>
       {props.underlay && <Raster view={props.underlay} opacity={0.25} />}
@@ -70,8 +91,10 @@ export function StageLayers(props: { rasters: RasterView[]; plot: Plot | null; s
             return <Raster key={`r:${d.id}`} view={r} opacity={opacity} mix={d.mix} faint={d.faint} />;
           }
           const l = plot!.layers.find((x) => x.id === d.id)!;
+          const tip = tips.get(l.ink.id);
           return (
             <g key={`l:${d.id}`} data-ink={d.id} data-faint={d.faint || undefined} opacity={opacity} style={{ mixBlendMode: d.mix }}>
+              {tip && <path className="chisel" d={l.paths.map((p) => sweptD(p, tip)).join("")} fill={l.ink.color} stroke="none" />}
               <path d={l.paths.map(pathD).join("")} fill="none" stroke={l.ink.color} strokeWidth={l.ink.widthMm} strokeLinecap="round" strokeLinejoin="round" />
               {props.showTravel && !d.faint && (
                 <path

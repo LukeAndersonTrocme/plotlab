@@ -21,3 +21,4 @@ export * from "./features.ts";
 export * from "./defaults.ts";
 export * from "./svg.ts";
 export * from "./hpgl.ts";
+export * from "./chisel.ts";

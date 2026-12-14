@@ -1,3 +1,4 @@
+import type { ChiselTip } from "./chisel.ts";
 /**
  * Typed stage data. Every step declares which of these it consumes and produces.
  * See GLOSSARY.md for the canonical terms.
@@ -104,7 +105,10 @@ export interface Ink {
   name: string;
   color: string;
   mix: "multiply" | "normal";
+  /** Stroke width; for a chisel tip, the thinnest line (along the tip's edge). */
   widthMm: number;
+  /** A flat chisel tip held at a fixed angle (#122): lines are wider or thinner by direction. Preview only. */
+  tip?: ChiselTip;
 }
 
 /** One pass of the plot: one ink's ordered strokes. */

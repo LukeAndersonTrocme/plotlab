@@ -132,6 +132,13 @@ Click **Page** in the top bar, or click the setup chip.
 
 - Each pen has a colour, a name, a width in millimetres and a mix (**Multiply** or
   **Normal**, §3.5). **+ Add pen** adds one, **✕** removes one.
+- For a plotter, tick **Chisel tip** if the pen is a chisel-tip marker. A chisel draws wide
+  lines in one direction and thin lines in the other, so set **Tip width** (the broad edge,
+  in millimetres) and **Tip angle** (how the tip is turned in the holder, 0–180°). The
+  pen's width becomes the thinnest line it draws, along the tip's edge. The canvas draws
+  each stroke at the width the tip would give it, and the small star beside the angle shows
+  the width for each direction. Changing the tip redraws the canvas but doesn't run the
+  steps again. Thumbnails and exported files still show the pen's centre line.
 - **Which ink each layer uses** gives each layer its pen.
 
 **Machine**
