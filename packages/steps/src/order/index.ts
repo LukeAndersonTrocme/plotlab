@@ -16,7 +16,7 @@ function stoppedNote(layer: string, seconds: number, left: RouteStats): string {
 
 export const order = defineStep({
   id: "order",
-  version: 3,
+  version: 4,
   title: "Stroke order",
   summary: "Order each pass's strokes so the pen travels less between them.",
   input: "geometry",
@@ -44,7 +44,7 @@ export const order = defineStep({
     improve: {
       type: "boolean",
       label: "Polish the order",
-      help: "After nearest-first, look for runs of strokes that are shorter to draw backwards (2-opt). Needs reversing allowed.",
+      help: "After nearest-first, look across the whole page for shorter pen-up moves, reordering strokes and drawing some backwards (2-opt). Needs reversing allowed.",
       default: true,
       visibleWhen: { param: "method", equals: ["nearest"] },
     },
@@ -76,13 +76,16 @@ export const order = defineStep({
     });
     return toPlot(geo, ctx, paths);
   },
-  migrate: (params, from) => ({
-    params: { polish: 2, ...params },
-    note: [
+  migrate: (params, from) => {
+    const method = params.method ?? "nearest";
+    // Nearest first polishes only when strokes may be reversed and the polish is on (both default on).
+    const polished = method === "nearest" && params.allowReverse !== false && params.improve !== false;
+    const notes = [
       from < 2 ? "Adds 'Polish the order' (2-opt), on by default." : "",
-      params.method === "single"
-        ? "Single stroke now routes dots without long jumps or crossings, so this one-line drawing changes."
-        : from < 2 ? "" : "Only Single stroke changed; this order is the same.",
-    ].filter(Boolean).join(" "),
-  }),
+      method === "single" && from < 3 ? "Single stroke now routes dots without long jumps or crossings, so this one-line drawing changes." : "",
+      method === "single" && from < 4 ? "Single stroke through lines (not dots) now looks across the whole page for shorter joins, so the line changes." : "",
+      polished ? "Nearest first now looks across the whole page for shorter pen-up moves, so the strokes are drawn in a different order (the drawing looks the same)." : "",
+    ].filter(Boolean);
+    return { params: { polish: 2, ...params }, note: notes.length ? notes.join(" ") : "The order of this drawing is the same." };
+  },
 });
