@@ -1,3 +1,4 @@
+import { srgbToLinear } from "./colour.ts";
 import type { RawImage } from "./types.ts";
 
 /** Build an Image from 8-bit RGBA (canvas ImageData, pngjs, jpeg-js all give this). */
@@ -24,6 +25,15 @@ export function luminance(img: RawImage): Float32Array {
     const g = img.data[i * c + 1] ?? 0;
     const b = img.data[i * c + 2] ?? 0;
     out[i] = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  }
+  return out;
+}
+
+/** sRGB-decoded linear RGB, 3 per pixel, row-major; one channel is grey, a fourth is ignored. */
+export function linearRgbFromImage(img: RawImage): Float64Array {
+  const n = img.width * img.height, c = img.channels, out = new Float64Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    for (let k = 0; k < 3; k++) out[i * 3 + k] = srgbToLinear(img.data[i * c + (c === 1 ? 0 : k)] ?? 0);
   }
   return out;
 }

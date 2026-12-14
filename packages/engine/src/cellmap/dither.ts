@@ -5,8 +5,9 @@ import { hexGrid, squareGrid, triangleGrid } from "./grids.ts";
 import { geometricKernel, offsetKernel, type OffsetKernelName } from "./kernels.ts";
 import { CellIndex } from "./nearest.ts";
 import { hilbertOrder, scanOrder } from "./order.ts";
+import { paintCertainty, paletteProjector, paletteQuantise, type Paint } from "./palette.ts";
 import { sampleCells } from "./rasterise.ts";
-import type { CellMap } from "./types.ts";
+import type { CellMap, Quantise } from "./types.ts";
 import { voronoiCells } from "./voronoi.ts";
 
 export type CellFamily = "square" | "hex" | "triangle" | "voronoi";
@@ -80,16 +81,37 @@ export function cellDitherMono(ink: ArrayLike<number>, grid: Grid, o: CellDither
 /** `cellDitherMono` over a given map; `map.frame` should be `grid.frame`. */
 export function cellDitherMonoOnMap(ink: ArrayLike<number>, grid: Grid, map: CellMap, o: CellMapDitherOptions): { map: CellMap; target: Float64Array; assignment: Int32Array } {
   const target = sampleCells(map, ink, 1, grid);
+  return { map, target, assignment: ditherTarget(map, target, o, 1, monoQuantise) };
+}
+
+/**
+ * Dither linear RGB (3 per pixel of `grid`, row-major) over cells: each cell gets one of `paints`, the
+ * nearest in OKLab, and passes on its error in linear RGB. Each cell's mean is first moved to the nearest colour the
+ * paints can mix (error the paints cannot absorb would otherwise grow without bound). `target` is the raw mean linear
+ * RGB, 3 per cell, so the colour lost to the palette can be measured.
+ */
+export function cellDitherColour(rgb: ArrayLike<number>, grid: Grid, o: CellDitherOptions, paints: Paint[]): { map: CellMap; target: Float64Array; assignment: Int32Array } {
+  return cellDitherColourOnMap(rgb, grid, makeCellMap(grid.frame, o), o, paints);
+}
+
+/** `cellDitherColour` over a given map; `map.frame` should be `grid.frame`. */
+export function cellDitherColourOnMap(rgb: ArrayLike<number>, grid: Grid, map: CellMap, o: CellMapDitherOptions, paints: Paint[]): { map: CellMap; target: Float64Array; assignment: Int32Array } {
+  const target = sampleCells(map, rgb, 3, grid), reachable = new Float64Array(target.length), project = paletteProjector(paints);
+  for (let at = 0; at < target.length; at += 3) project(target, at, reachable);
+  return { map, target, assignment: ditherTarget(map, reachable, o, 3, paletteQuantise(paints), paintCertainty(paints)) };
+}
+
+/** Diffuse `target` (cells × channels) over `map` in the order and with the kernel `o` asks for. */
+function ditherTarget(map: CellMap, target: Float64Array, o: CellMapDitherOptions, channels: number, quantise: Quantise, certainty?: (v: Float64Array, at: number) => number): Int32Array {
   const square = o.family === "square";
   const cellMm = o.family === "custom" ? meanCellMm(map) : o.cellMm;
   if (o.order === "hilbert" || o.order === "priority") {
     // No scan direction to lean towards, and offset kernels assume rows: every family passes error on by shape.
     const kernel = geometricKernel(map, 0, { forwardBias: 0, strength: square ? 1 : o.spread, areaWeighted: o.shareByArea });
     const start = Float64Array.from(target), opts = { fallback: new CellIndex(map), fallbackStrength: square ? 1 : o.spread };
-    const assignment = o.order === "hilbert"
-      ? diffuse(map, start, 1, hilbertOrder(map, cellMm), kernel, monoQuantise, opts)
-      : diffusePriority(map, start, kernel, monoQuantise, o.seed, opts);
-    return { map, target, assignment };
+    return o.order === "hilbert"
+      ? diffuse(map, start, channels, hilbertOrder(map, cellMm), kernel, quantise, opts)
+      : diffusePriority(map, start, kernel, quantise, o.seed, opts, channels, certainty);
   }
   // Offset kernels assume rows scanned left to right, so squares always scan at angle 0 and, with
   // "By shape", pass on all the error: a rotated scan would drop error onto cells already visited.
@@ -97,10 +119,8 @@ export function cellDitherMonoOnMap(ink: ArrayLike<number>, grid: Grid, map: Cel
   const scan = scanOrder(map, { angleDeg, bandMm: map.rowPitchMm ?? meanCellMm(map), serpentine: o.serpentine });
   if (o.kernel !== "geometric" && !usesGeometricKernel(o)) {
     // Offset kernels get no fallback, so square + Floyd–Steinberg stays identical to Dither, edge losses included.
-    const assignment = diffuse(map, Float64Array.from(target), 1, scan, offsetKernel(map, o.kernel), monoQuantise);
-    return { map, target, assignment };
+    return diffuse(map, Float64Array.from(target), channels, scan, offsetKernel(map, o.kernel), quantise);
   }
   const kernel = geometricKernel(map, angleDeg, { strength: square ? 1 : o.spread, areaWeighted: o.shareByArea });
-  const assignment = diffuse(map, Float64Array.from(target), 1, scan, kernel, monoQuantise, { fallback: new CellIndex(map), fallbackStrength: square ? 1 : o.spread });
-  return { map, target, assignment };
+  return diffuse(map, Float64Array.from(target), channels, scan, kernel, quantise, { fallback: new CellIndex(map), fallbackStrength: square ? 1 : o.spread });
 }
