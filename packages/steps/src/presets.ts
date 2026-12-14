@@ -135,7 +135,7 @@ const chains: Array<Omit<Preset, "steps"> & { steps: Array<Omit<RecipeStep, "id"
     id: "tsp-line",
     title: "One-line stipple (TSP)",
     summary: "Stipple dots joined into a single continuous line that never lifts the pen (experimental).",
-    steps: [s(tone, { contrast: 1.5 }), s(stipple, { spacing: 1.6 }), s(order, { method: "single" })],
+    steps: [s(tone, { contrast: 1.5 }), s(stipple, { spacing: 1.4, curve: 2 }), s(order, { method: "single" })],
   },
 ];
 

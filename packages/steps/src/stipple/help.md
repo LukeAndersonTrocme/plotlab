@@ -25,6 +25,11 @@ when you press **Run**.
 - **Even out:** how many rounds of relaxation. 0 keeps the first scatter, which is even
   overall but grainy up close; around 10 is smooth. It goes up to 20, because by then the dots
   have stopped moving, and it stops early once they do.
+- **Density curve:** how fast the dots thin out as the tone gets lighter. At 1 the number of
+  dots follows the tone. Higher values leave fewer dots in the light and middle tones (the
+  darkest spacing stays the same). A line joined through the dots puts down more ink than the
+  dots alone, more so where they are sparse, so a one-line drawing looks flat and grey at 1;
+  the one-line preset uses 2, as Kaplan and Bosch did for their TSP art (2005).
 - **Dot:** a *pen tap* lowers the pen once and lifts it, so each dot is the width of the pen.
   A *small circle* draws a tiny ring, for dots bigger than the pen (a fine pen fills it in
   if the ring is not much wider than the line).

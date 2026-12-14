@@ -27,6 +27,12 @@ export interface StippleOptions {
   spacing: number;
   /** Lloyd relaxation rounds. */
   iterations: number;
+  /**
+   * Dot density goes as tone^curve (default 1). 2 is Kaplan & Bosch's tone² for one-line
+   * drawings: a line through evenly spaced dots inks about √(dot density), so tone² dots
+   * give a line whose ink follows the tone (spike #125).
+   */
+  curve?: number;
   seed: number;
   progress?: (fraction: number) => void;
   /** Told when the dot count is capped at MAX_DOTS. */
@@ -74,7 +80,8 @@ export function hashId(id: string): number {
 
 /** Dot centres in paper mm, inside `frame`. */
 export function stipplePoints(tone: Float32Array, w: number, h: number, frame: Frame, o: StippleOptions): Position[] {
-  const mean = boxMean(tone, w, h, frame);
+  const curve = o.curve ?? 1;
+  const mean = boxMean(curve === 1 ? tone : tone.map((t) => Math.pow(Math.max(0, t), curve)), w, h, frame);
   const W = frame.widthMm, H = frame.heightMm;
   const spacing = Math.max(0.05, o.spacing);
 
@@ -260,6 +267,16 @@ export const stipple = defineStep({
       ],
       default: "tap",
     },
+    curve: {
+      type: "number",
+      label: "Density curve",
+      help: "How fast the dots thin out in the lighter tones. 1 = dots follow the tone. 2 = fewer dots in the light and middle tones, which a one-line drawing needs to keep its contrast.",
+      min: 0.5,
+      max: 3,
+      step: 0.05,
+      default: 1,
+      unit: "",
+    },
     dotSize: {
       type: "number",
       label: "Dot size",
@@ -284,6 +301,7 @@ export const stipple = defineStep({
     const pts = stipplePoints(layer.values.data as Float32Array, grid.width, grid.height, grid.frame, {
       spacing: p.spacing,
       iterations: p.iterations,
+      curve: p.curve,
       seed: (p.seed ^ hashId(layer.id)) >>> 0,
       progress: ctx.progress,
       warn: ctx.warn,

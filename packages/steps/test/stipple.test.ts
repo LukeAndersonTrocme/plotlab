@@ -183,6 +183,23 @@ describe("stipple", () => {
     }
   });
 
+  it("with Density curve 2 the dots go as tone²: each strip of a ramp gets its share, within 5%", async () => {
+    // Same ramp as above. Strip k is owed the mean of tone² across it, (3k² + 3k + 1) / 300, of
+    // the full-ink count. The three lightest strips are too sparse to hold to 5%.
+    const rampFrame: Frame = { xMm: 0, yMm: 0, widthMm: 160, heightMm: 30 };
+    const ramp = toneLayers(640, 120, rampFrame, (x) => (x + 0.5) / 640);
+    const spacing = Math.sqrt((160 * 30) / 3 / 4000);
+    const dots = (await run(ramp, { spacing, curve: 2 })).map(centre);
+    for (let k = 3; k < 10; k++) {
+      const got = dots.filter(([x]) => x >= k * 16 && x < (k + 1) * 16).length;
+      const owed = ((3 * k * k + 3 * k + 1) / 300) * (16 * 30) / (spacing * spacing);
+      expect(Math.abs(got / owed - 1), `strip ${k}: ${got} dots, owed ${owed.toFixed(0)}`).toBeLessThan(0.05);
+    }
+    // Full ink keeps its spacing whatever the curve.
+    const full = toneLayers(120, 120, square, () => 1);
+    expect((await run(full, { curve: 2 })).length).toBe((await run(full, { curve: 1 })).length);
+  });
+
   it("caps Even out at 20, and clamps older recipes saved above it", () => {
     expect(stipple.params.iterations.max).toBe(20);
     expect(stipple.version).toBe(2);
