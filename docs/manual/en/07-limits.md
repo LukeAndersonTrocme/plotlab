@@ -14,6 +14,10 @@ This is a first version. These are the limits we know about.
   *One-line stipple (TSP)* can take a while on big images. A bar shows their progress, and
   **Cancel** stops them. After a cancel, the next run redoes the fast steps too, so it can
   take a moment longer.
+- **Very fine Turing patterns are limited.** On A4, features come out no finer than about
+  1.8 mm for a plotter or digital vector, and about 0.8 mm for a digital image or print prep;
+  the step's card says when this happens. A faster version that runs on the graphics card
+  is planned for finer patterns.
 - **Chisel tips are a preview.** Only the canvas draws a chisel tip's changing width; the
   thumbnails, **Preview as exported** and the exported files use the centre line.
 - **Atkinson print can't be plotted yet.** Picking it switches the output to Print prep.

@@ -17,6 +17,8 @@
   --error-ink: #8a2a1f;
   --notice-bg: #e8f0f8;
   --notice-ink: #223344;
+  --warning-bg: #fdf3e1;
+  --warning-ink: #8a5a00;
   --side-w: 340px;
   /* Stage colours (glossary stages), used by the step strip. */
   --st-image: #b7791f;
@@ -33,7 +35,7 @@
     --bg: #1b1a18; --panel: #24231f; --ink: #ece8df; --muted: #a39e93; --line: #3a3833;
     --accent: #7fa8d4; --accent-ink: #10151b; --changed: #e09a4f; --warn: #e2876d;
     --chip: #2e2c28; --canvas-bg: #141311; --shadow: rgba(0, 0, 0, 0.5);
-    --error-bg: #3a201b; --error-ink: #f2b8aa; --notice-bg: #1f2a36; --notice-ink: #d4e2f0;
+    --error-bg: #3a201b; --error-ink: #f2b8aa; --notice-bg: #1f2a36; --notice-ink: #d4e2f0; --warning-bg: #352a14; --warning-ink: #f0c879;
     --st-image: #d9a24a; --st-layers: #4fb8a6; --st-lines: #7d9be0; --st-plot: #e07a92;
     color-scheme: dark;
   }
@@ -42,7 +44,7 @@
   --bg: #1b1a18; --panel: #24231f; --ink: #ece8df; --muted: #a39e93; --line: #3a3833;
   --accent: #7fa8d4; --accent-ink: #10151b; --changed: #e09a4f; --warn: #e2876d;
   --chip: #2e2c28; --canvas-bg: #141311; --shadow: rgba(0, 0, 0, 0.5);
-  --error-bg: #3a201b; --error-ink: #f2b8aa; --notice-bg: #1f2a36; --notice-ink: #d4e2f0;
+  --error-bg: #3a201b; --error-ink: #f2b8aa; --notice-bg: #1f2a36; --notice-ink: #d4e2f0; --warning-bg: #352a14; --warning-ink: #f0c879;
   --st-image: #d9a24a; --st-layers: #4fb8a6; --st-lines: #7d9be0; --st-plot: #e07a92;
   color-scheme: dark;
 }
@@ -147,6 +149,7 @@ details.more > summary { cursor: pointer; color: var(--accent); font-size: 13px;
 .error, .notice { white-space: pre-wrap; padding: 8px 10px; border-radius: 6px; margin-top: 8px; font-size: 13px; }
 .error { background: var(--error-bg); color: var(--error-ink); }
 .notice { background: var(--notice-bg); color: var(--notice-ink); cursor: pointer; }
+.warning { white-space: pre-wrap; padding: 6px 10px; border-radius: 6px; margin-top: 8px; font-size: 13px; background: var(--warning-bg); color: var(--warning-ink); border-left: 3px solid var(--warning-ink); }
 .help { position: fixed; right: 0; top: 0; bottom: 0; width: min(440px, 100vw); background: var(--panel); border-left: 1px solid var(--line); padding: 16px 20px; overflow-y: auto; box-shadow: -4px 0 16px rgba(0, 0, 0, 0.08); }
 .help .close { position: absolute; right: 12px; top: 10px; }
 .spacer { flex: 1; }

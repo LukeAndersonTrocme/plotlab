@@ -1,4 +1,4 @@
-import { createRng, defineStep, luminance, seedParam, type EnumParam, type Frame, type Image } from "@plotlab/engine";
+import { createRng, defineStep, luminance, seedParam, type EnumParam, type Frame, type Image, type Target } from "@plotlab/engine";
 import { help } from "../help.generated.ts";
 
 /**
@@ -18,26 +18,36 @@ export type PatternId = keyof typeof PATTERNS;
  */
 export const PX_PER_FEATURE = 10;
 /**
- * Worst-case bound. At the cell cap a step costs about 14–15 ns per cell (Node 20, Apple
- * laptop), so cells × steps of 2e9 is about 30 s. Runs show progress and can be cancelled
- * (#114), so this now bounds the wait rather than guarding against a stuck tab; it is kept
- * as it is, and #115 revisits the cell cap (finer patterns, a bigger budget for digital
- * output). Past the cell cap features come out larger than asked.
+ * Most simulation cells a run may use, by output (#115). A step costs about 14–15 ns per
+ * cell (Node 20, Apple laptop) and 24 bytes per cell, so at the default 2000 growth steps:
+ * - lines (plotter, digital vector): 1.5 M cells, under a minute, about 36 MB. A4 reaches
+ *   about 1.8 mm features; finer stripes than that fill in under a 0.3–0.5 mm pen anyway.
+ * - pixels (digital image, print prep): 8 M cells, about 4 minutes, about 190 MB. A4 reaches
+ *   about 0.8 mm.
+ * Runs show progress and can be cancelled (#114). Past the budget the grid gets coarser and
+ * features come out larger than asked; the step warns. The GPU version (#62) is the real
+ * fix for finer patterns.
  */
-export const MAX_SIM_PIXELS = 400_000;
+export const CELL_BUDGET = { lines: 1_500_000, pixels: 8_000_000 } as const;
 export const MAX_STEPS = 5000;
-export const MAX_CELL_STEPS = MAX_SIM_PIXELS * MAX_STEPS;
+/** Fewest working pixels across one feature before the pattern blurs in the picture. */
+const MIN_PX_PER_FEATURE = 4;
 
-/** The simulation grid for a frame: PX_PER_FEATURE cells per feature, at most MAX_SIM_PIXELS. */
-export function simGrid(frame: Frame, scaleMm: number): { width: number; height: number } {
+/** The cell budget for an output target: pixels get more than pen lines. */
+export function cellBudget(target: Target): number {
+  return target.kind === "raster" || target.kind === "print" ? CELL_BUDGET.pixels : CELL_BUDGET.lines;
+}
+
+/** The simulation grid for a frame: PX_PER_FEATURE cells per feature, at most `maxCells`. */
+export function simGrid(frame: Frame, scaleMm: number, maxCells: number): { width: number; height: number } {
   let cellMm = scaleMm / PX_PER_FEATURE;
   const area = (frame.widthMm / cellMm) * (frame.heightMm / cellMm);
-  const capped = area > MAX_SIM_PIXELS;
-  if (capped) cellMm *= Math.sqrt(area / MAX_SIM_PIXELS);
+  const capped = area > maxCells;
+  if (capped) cellMm *= Math.sqrt(area / maxCells);
   const fit = capped ? Math.floor : Math.round;
   const height = Math.max(4, fit(frame.heightMm / cellMm));
   let width = Math.max(4, fit(frame.widthMm / cellMm));
-  if (width * height > MAX_SIM_PIXELS) width = Math.max(1, Math.floor(MAX_SIM_PIXELS / height));
+  if (width * height > maxCells) width = Math.max(1, Math.floor(maxCells / height));
   return { width, height };
 }
 
@@ -184,7 +194,7 @@ const patternParam = (label: string, help: string, def: PatternId): EnumParam<Pa
 
 export const reaction = defineStep({
   id: "reaction",
-  version: 1,
+  version: 2,
   title: "Reaction–diffusion",
   experimental: true,
   summary: "Grow a Turing pattern (Gray–Scott) whose spots and stripes follow the picture's light and dark.",
@@ -198,12 +208,14 @@ export const reaction = defineStep({
       type: "number",
       label: "Feature size",
       help: "Distance from one spot or stripe to the next, on the paper.",
-      min: 2,
+      min: 0.5,
       max: 30,
-      step: 0.5,
+      step: 0.1,
       default: 4,
       unit: "mm",
       scale: "log",
+      // 2–4 mm is where the patterns look best (bosny), so it gets 40% of the slider.
+      focus: { from: 2, to: 4, share: 0.4 },
     },
     iterations: {
       type: "number",
@@ -221,7 +233,21 @@ export const reaction = defineStep({
   run(img, p, ctx): Image {
     // The simulation grid is set by the feature size in mm, not by the working pixels, so a
     // proxy and the full-resolution run grow the same pattern (ADR 0005).
-    const { width: sw, height: sh } = simGrid(img.frame, p.scale);
+    const budget = cellBudget(ctx.target);
+    const { width: sw, height: sh } = simGrid(img.frame, p.scale, budget);
+    // Past the budget the grid gets coarser, so features grow (it depends only on the frame
+    // in mm and the target, so a proxy run warns exactly when the full run does).
+    const actual = (img.frame.widthMm / sw) * PX_PER_FEATURE;
+    const mm = (x: number) => `${Number(x.toFixed(1))} mm`;
+    if (actual > p.scale * 1.05) {
+      const finer = budget < CELL_BUDGET.pixels ? " Digital image and Print prep can grow finer patterns." : "";
+      ctx.warn?.(`The picture is too big on the paper for ${mm(p.scale)} features, so they came out about ${mm(actual)}. Set Feature size to ${mm(actual)} or more to get what you see, or make the picture smaller on the paper.${finer}`);
+    }
+    // Too few working pixels per feature and the stripes blur together in the picture.
+    const pxMm = img.frame.widthMm / img.width;
+    if (actual < MIN_PX_PER_FEATURE * pxMm) {
+      ctx.warn?.(`At the working detail (${Number(pxMm.toFixed(3))} mm per pixel) features under ${mm(MIN_PX_PER_FEATURE * pxMm)} blur together. Set a finer Working detail in Page, or a Feature size of ${mm(MIN_PX_PER_FEATURE * pxMm)} or more.`);
+    }
     const light = resampleGrid(luminance(img), img.width, img.height, sw, sh);
     const v = grayScott({ light, width: sw, height: sh, lightPattern: p.light, darkPattern: p.dark, iterations: p.iterations, seed: p.seed, progress: ctx.progress });
     let lo = Infinity, hi = -Infinity;

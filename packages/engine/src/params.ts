@@ -25,6 +25,12 @@ export interface NumberParam extends ParamBase {
    * (0.1–1 as much as 1–10); needs min > 0. Only the slider changes: values are stored as is.
    */
   scale?: "linear" | "log";
+  /**
+   * With scale "log": a favourite part of the range that gets `share` (0..1) of the slider.
+   * The rest is split between the parts below and above it as a log slider would split
+   * them, and each part stays log inside. Ignored unless min < from < to < max.
+   */
+  focus?: { from: number; to: number; share: number };
 }
 
 export interface BooleanParam extends ParamBase {
