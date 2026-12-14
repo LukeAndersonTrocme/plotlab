@@ -27,8 +27,8 @@ export interface MachineProfile {
     /** Acceleration used for trapezoidal move timing. */
     accelMmS2: number;
     /**
-     * Fraction of draw speed kept through a corner (0 = full stop at every vertex,
-     * 1 = no slowdown). Crude stand-in for junction deviation / lookahead.
+     * Fraction of draw speed kept through a right-angle (or sharper) corner: 0 = full stop,
+     * 1 = no slowdown. Gentler turns keep more; curves are also held to √(accel × radius).
      */
     cornerSpeedFactor: number;
   };

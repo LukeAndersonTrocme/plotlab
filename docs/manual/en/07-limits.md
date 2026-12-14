@@ -7,7 +7,9 @@ This is a first version. These are the limits we know about.
 - **Browsers.** Most testing so far has been in Chrome on a laptop. Safari, Firefox and
   real phones have barely been tried.
 - **The plotter is a stand-in.** The time estimate uses a generic A3 plotter with
-  placeholder speeds, so treat the times as rough. **Send to plotter** saves a file; it
+  placeholder speeds, so treat the times as rough. It slows the pen for corners and for
+  small curves (a 1 mm circle draws much slower than a straight line), using a guessed
+  acceleration. **Send to plotter** saves a file; it
   doesn't talk to a machine. The *GCC Expert II 24* profile and its HPGL files are
   untested guesses until they have been tried on the machine.
 - **Experimental presets are slow.** *Turing pattern*, *Turing print*, *Stipple portrait* and
