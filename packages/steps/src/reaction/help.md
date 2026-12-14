@@ -17,7 +17,8 @@ prints them solid, so each stripe keeps its own weight, fat or thin as it grew; 
 screen printing or a digital image.
 
 This step is **experimental** and slow: it runs when you press **Run**, not on every
-slider move. The method may still change, so a recipe made with it may look different after
+slider move. In the browser a big pattern is split into bands, one per processor core (all but
+one, up to 8), which share their edges as they go; the result is exactly what one core gives. The method may still change, so a recipe made with it may look different after
 an update.
 
 **The science:** Alan Turing (1952) showed how two chemicals that react and spread at

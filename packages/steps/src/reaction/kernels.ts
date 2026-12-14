@@ -31,14 +31,14 @@ export interface Fields {
   kill: Float32Array;
 }
 
-/** Fields plus the sweep that computes rows 1..h of (u2, v2) from (u, v). */
+/** Fields plus the sweep that computes rows y0..y1-1 (1-based) of (u2, v2) from (u, v). */
 export interface Grid extends Fields {
-  sweep(u: Float32Array, v: Float32Array, u2: Float32Array, v2: Float32Array, w: number, h: number): void;
+  sweep(u: Float32Array, v: Float32Array, u2: Float32Array, v2: Float32Array, w: number, y0: number, y1: number): void;
 }
 
-function sweepPlain(u: Float32Array, v: Float32Array, u2: Float32Array, v2: Float32Array, feed: Float32Array, kill: Float32Array, w: number, h: number): void {
+function sweepPlain(u: Float32Array, v: Float32Array, u2: Float32Array, v2: Float32Array, feed: Float32Array, kill: Float32Array, w: number, y0: number, y1: number): void {
   const W = w + 2;
-  for (let y = 1; y <= h; y++) {
+  for (let y = y0; y < y1; y++) {
     const end = y * W + w + 1;
     for (let i = y * W + 1; i < end; i++) {
       const n = i - W, s = i + W;
@@ -53,9 +53,9 @@ function sweepPlain(u: Float32Array, v: Float32Array, u2: Float32Array, v2: Floa
   }
 }
 
-function sweepSlide(u: Float32Array, v: Float32Array, u2: Float32Array, v2: Float32Array, feed: Float32Array, kill: Float32Array, w: number, h: number): void {
+function sweepSlide(u: Float32Array, v: Float32Array, u2: Float32Array, v2: Float32Array, feed: Float32Array, kill: Float32Array, w: number, y0: number, y1: number): void {
   const W = w + 2;
-  for (let y = 1; y <= h; y++) {
+  for (let y = y0; y < y1; y++) {
     let i = y * W + 1, n = i - W, s = i + W;
     let un0 = u[n - 1]!, uc0 = u[i - 1]!, us0 = u[s - 1]!, un1 = u[n]!, uc1 = u[i]!, us1 = u[s]!;
     let vn0 = v[n - 1]!, vc0 = v[i - 1]!, vs0 = v[s - 1]!, vn1 = v[n]!, vc1 = v[i]!, vs1 = v[s]!;
@@ -85,7 +85,7 @@ export function makeGrid(kernel: KernelId, N: number, wasm: typeof WebAssembly =
   if (kernel !== "wasm") {
     const f: Fields = { u: new Float32Array(N), v: new Float32Array(N), u2: new Float32Array(N), v2: new Float32Array(N), feed: new Float32Array(N), kill: new Float32Array(N) };
     const sweep = kernel === "slide" ? sweepSlide : sweepPlain;
-    return { ...f, sweep: (u, v, u2, v2, w, h) => sweep(u, v, u2, v2, f.feed, f.kill, w, h) };
+    return { ...f, sweep: (u, v, u2, v2, w, y0, y1) => sweep(u, v, u2, v2, f.feed, f.kill, w, y0, y1) };
   }
   // Six fields, each padded past its end (the kernel reads one cell past the bottom ghost
   // row on odd widths) and 16-byte aligned.
@@ -96,7 +96,7 @@ export function makeGrid(kernel: KernelId, N: number, wasm: typeof WebAssembly =
   const at = (k: number) => new Float32Array(memory.buffer, 64 + k * stride, N);
   const f: Fields = { u: at(0), v: at(1), u2: at(2), v2: at(3), feed: at(4), kill: at(5) };
   // Views on WASM memory carry their address as byteOffset, so swapped arrays need no bookkeeping.
-  return { ...f, sweep: (u, v, u2, v2, w, h) => rows64(u.byteOffset, v.byteOffset, u2.byteOffset, v2.byteOffset, f.feed.byteOffset, f.kill.byteOffset, w, 1, h + 1) };
+  return { ...f, sweep: (u, v, u2, v2, w, y0, y1) => rows64(u.byteOffset, v.byteOffset, u2.byteOffset, v2.byteOffset, f.feed.byteOffset, f.kill.byteOffset, w, y0, y1) };
 }
 
 export interface PickEnv {
@@ -120,7 +120,7 @@ function race(env: Required<Pick<PickEnv, "now">> & PickEnv): { wasm: number; sl
   for (const g of Object.values(grids)) {
     g.u.fill(1);
     for (let i = 0; i < N; i++) { g.v[i] = (i % 7) * 0.01; g.feed[i] = 0.03; g.kill[i] = 0.06; }
-    for (let k = 0; k < 6; k++) g.sweep(g.u, g.v, g.u2, g.v2, w, h);
+    for (let k = 0; k < 6; k++) g.sweep(g.u, g.v, g.u2, g.v2, w, 1, h + 1);
   }
   const best = { wasm: Infinity, slide: Infinity };
   for (let round = 0; round < 3; round++) {
@@ -130,7 +130,7 @@ function race(env: Required<Pick<PickEnv, "now">> & PickEnv): { wasm: number; sl
       const t0 = env.now();
       let sweeps = 0, dt = 0;
       do {
-        g.sweep(g.u, g.v, g.u2, g.v2, w, h);
+        g.sweep(g.u, g.v, g.u2, g.v2, w, 1, h + 1);
         sweeps++;
         dt = env.now() - t0;
       } while (dt < 4 && sweeps < 400);
