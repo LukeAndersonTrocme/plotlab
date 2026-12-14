@@ -7,7 +7,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { featurePaths, loadRecipe, Pipeline, type Geometry, type Position } from "@plotlab/engine";
+import { featurePaths, loadRecipe, Pipeline, type Geometry, type Layers, type Position } from "@plotlab/engine";
 import { applyPreset, createRegistry } from "@plotlab/steps";
 import { readSource } from "../packages/cli/src/io.ts";
 
@@ -39,15 +39,72 @@ function crossings(line: Position[]): number {
   return seen.size;
 }
 
+/**
+ * How well a line's ink follows the tone (spike #125's measure): ink (mm of line per mm²) per
+ * 4 mm cell against the mean tone there, and the power g in ink ∝ tone^g that correlates best.
+ */
+function inkExponent(line: Position[], tone: Layers): number {
+  const { frame, width: w, height: h } = tone;
+  const data = tone.layers[0]!.values.data as Float32Array;
+  const cell = 4, gw = Math.ceil(frame.widthMm / cell), gh = Math.ceil(frame.heightMm / cell);
+  const at = (x: number, y: number) => {
+    const i = Math.floor((x - frame.xMm) / cell), j = Math.floor((y - frame.yMm) / cell);
+    return i < 0 || j < 0 || i >= gw || j >= gh ? -1 : j * gw + i;
+  };
+  const t = new Float64Array(gw * gh), n = new Float64Array(gw * gh), ink = new Float64Array(gw * gh);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const c = at(frame.xMm + ((x + 0.5) / w) * frame.widthMm, frame.yMm + ((y + 0.5) / h) * frame.heightMm);
+    if (c >= 0) { t[c] = t[c]! + data[y * w + x]!; n[c] = n[c]! + 1; }
+  }
+  for (let k = 1; k < line.length; k++) {
+    const [a, b] = [line[k - 1]!, line[k]!];
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]), steps = Math.max(1, Math.ceil(L / 0.25));
+    for (let s = 0; s < steps; s++) {
+      const f = (s + 0.5) / steps, c = at(a[0] + f * (b[0] - a[0]), a[1] + f * (b[1] - a[1]));
+      if (c >= 0) ink[c] = ink[c]! + L / steps;
+    }
+  }
+  const cells = [...t.keys()].filter((c) => n[c]! > 0);
+  const r = (g: number) => {
+    let sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0;
+    for (const c of cells) { const x = Math.pow(t[c]! / n[c]!, g), y = ink[c]!; sx += x; sy += y; sxx += x * x; syy += y * y; sxy += x * y; }
+    const m = cells.length;
+    return (sxy / m - (sx / m) * (sy / m)) / Math.sqrt((sxx / m - (sx / m) ** 2) * (syy / m - (sy / m) ** 2));
+  };
+  let best = 1;
+  for (let g = 0.2; g <= 1.5001; g += 0.05) if (r(g) > r(best)) best = g;
+  return best;
+}
+
+/** The tsp-line preset on A4, with changes to its Stipple step. */
+async function runPreset(stipple: Record<string, unknown> = {}) {
+  const raw = JSON.parse(readFileSync(join(root, "cases", "mona-tsp-line.recipe.json"), "utf8"));
+  const { fixture, preset, ...json } = raw;
+  const registry = createRegistry();
+  const loaded = loadRecipe({ ...json, paper: { widthMm: 210, heightMm: 297 } }, registry).recipe;
+  const base = applyPreset(loaded, preset);
+  const recipe = { ...base, steps: base.steps.map((s) => (s.step === "stipple" ? { ...s, params: { ...s.params, ...stipple } } : s)) };
+  return new Pipeline(registry).run(readSource(join(root, "fixtures", fixture)), recipe);
+}
+
+describe("one-line stipple tone on the Mona Lisa", () => {
+  it("the preset's line inks in proportion to the tone; with dots that follow the tone it would not", async () => {
+    const exponent = async (stipple: Record<string, unknown>) => {
+      const { results, plot } = await runPreset(stipple);
+      return inkExponent(plot!.layers[0]!.paths[0]!, results.find((r) => r.step === "tone")!.output as Layers);
+    };
+    const preset = await exponent({});
+    expect(preset).toBeGreaterThanOrEqual(0.8);
+    expect(preset).toBeLessThanOrEqual(1.2);
+    expect(await exponent({ curve: 1 })).toBeLessThan(0.6);
+  }, 60000);
+});
+
 describe("one-line stipple route on the Mona Lisa", () => {
   it("at about 30k dots visits every dot once, with no crossings and no pen move over 5 mm", async () => {
-    const raw = JSON.parse(readFileSync(join(root, "cases", "mona-tsp-line.recipe.json"), "utf8"));
-    const { fixture, preset, ...json } = raw;
-    const registry = createRegistry();
-    const loaded = loadRecipe({ ...json, paper: { widthMm: 210, heightMm: 297 } }, registry).recipe;
-    const base = applyPreset(loaded, preset);
-    const recipe = { ...base, steps: base.steps.map((s) => (s.step === "stipple" ? { ...s, params: { ...s.params, spacing: 0.895 } } : s)) };
-    const { results, plot } = await new Pipeline(registry).run(readSource(join(root, "fixtures", fixture)), recipe);
+    // Dots that follow the tone (curve 1), so no gap in the light areas is wider than 5 mm:
+    // this checks the route, not the placement.
+    const { results, plot } = await runPreset({ spacing: 0.895, curve: 1 });
 
     const dots = (results.find((r) => r.step === "stipple")!.output as Geometry).layers[0]!.features.features.flatMap(featurePaths).map((p) => p[0]!);
     expect(dots.length).toBeGreaterThan(28000);
