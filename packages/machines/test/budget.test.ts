@@ -23,7 +23,7 @@ describe("estimatePlot time split", () => {
       ],
     };
     const e = estimatePlot(plot, m);
-    // Computed with main's estimatePlot (before the time split) for this plot.
+    // Computed once for this plot (below), so the split can be checked against the whole.
     expect(e.passes.map((p) => p.timeS)).toEqual(EXPECTED_PASS_S.map((x) => expect.closeTo(x, 9)));
     expect(e.totalS).toBeCloseTo(EXPECTED_TOTAL_S, 9);
     const parts = timeBreakdown(e);
@@ -101,6 +101,7 @@ describe("budgetCheck", () => {
   });
 });
 
-// main's estimatePlot (before the time split), generic machine, the plot in "estimatePlot time split".
-const EXPECTED_PASS_S = [4.404335095321299, 7.35641116804408];
-const EXPECTED_TOTAL_S = 71.76074626336538;
+// estimatePlot with the stroke planner (#146), generic machine, the plot in "estimatePlot time
+// split". (Before #146, when every vertex was a corner: 4.4043, 7.3564 and 71.7607.)
+const EXPECTED_PASS_S = [4.44499872939949, 7.357235503174636];
+const EXPECTED_TOTAL_S = 71.80223423257412;
