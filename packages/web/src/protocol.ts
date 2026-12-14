@@ -103,4 +103,6 @@ export type FromWorker =
   | { type: "gallery-thumb"; id: number; key: string; png: Blob | null }
   | { type: "exported"; id: number; name: string; mime: string; data: Uint8Array | string; notes: string[] }
   | { type: "export-error"; id: number; message: string }
+  /** How far a slow step in run (or export) `id` has got, 0..1 (#114); sent while it works. */
+  | { type: "progress"; id: number; index: number; fraction: number }
   | { type: "error"; id: number; index?: number; message: string };

@@ -32,6 +32,8 @@ export interface RunOptions {
    * Run button instead). Default true: the CLI and tests run everything.
    */
   runOnDemand?: boolean;
+  /** How far a slow step has got (0..1), by its place in the chain (#114): for a progress bar. */
+  onProgress?: (index: number, fraction: number) => void;
 }
 
 export interface RunOutput<P extends Placed = Placed> {
@@ -174,7 +176,8 @@ export class Pipeline {
       } else {
         try {
           // Params were validated by loadRecipe; the registry erases their static type.
-          data = await applyStep(def, data, rs, ctx);
+          const progress = opts.onProgress && ((f: number) => opts.onProgress!(index, f));
+          data = await applyStep(def, data, rs, progress ? { ...ctx, progress } : ctx);
         } catch (e) {
           if (e instanceof StepError) throw e;
           throw new StepError(index, e instanceof Error ? e.message : String(e));
