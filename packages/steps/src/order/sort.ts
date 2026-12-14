@@ -1,4 +1,5 @@
 import type { Position } from "@plotlab/engine";
+import { routeDots, type RouteOptions } from "./route.ts";
 
 /**
  * Stroke ordering (ADR 0011): greedy nearest neighbour over a uniform grid of stroke
@@ -140,13 +141,27 @@ function twoOpt(
   }
 }
 
+/** A pen tap: every point the same (stipple dots are [p, p]). */
+const isTap = (p: Position[]) => p.length > 0 && p.every((q) => q[0] === p[0]![0] && q[1] === p[0]![1]);
+
 /**
- * Single stroke (a TSP tour, open-ended): order every stroke with nearest-first and 2-opt
- * (reversing allowed), then join them end to start into one continuous line. Pen taps
- * ([p, p]) become plain vertices. Returns [] for no strokes, otherwise exactly one path.
+ * Single stroke (a TSP tour, open-ended), joined into one continuous line. When every stroke
+ * is a pen tap (stipple dots), the dots are routed with `routeDots` (Hilbert start, then
+ * 2-opt + Or-opt over neighbour lists). Otherwise the strokes are ordered with nearest-first
+ * and the windowed 2-opt (reversing allowed), so each stroke stays an unbroken run. Pen taps
+ * become plain vertices. Returns [] for no strokes, otherwise exactly one path.
  */
-export function singleStroke(paths: Position[][]): Position[][] {
-  const ordered = orderPaths(paths, { allowReverse: true, improve: true });
+export function singleStroke(paths: Position[][], opts: RouteOptions = {}): Position[][] {
+  let ordered: Position[][];
+  const strokes = paths.filter((p) => p.length > 0);
+  if (strokes.length && strokes.every(isTap)) {
+    const xs = Float64Array.from(strokes, (p) => p[0]![0]), ys = Float64Array.from(strokes, (p) => p[0]![1]);
+    const { order } = routeDots(xs, ys, opts);
+    ordered = Array.from(order, (i) => strokes[i]!);
+  } else {
+    ordered = orderPaths(paths, { allowReverse: true, improve: true });
+    opts.progress?.(1);
+  }
   if (!ordered.length) return [];
   const line: Position[] = [];
   for (const p of ordered) {

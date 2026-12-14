@@ -4,9 +4,12 @@ import { orderPaths, singleStroke } from "./sort.ts";
 export { orderPaths, singleStroke, travelLength } from "./sort.ts";
 import { help } from "../help.generated.ts";
 
+/** How long the one-line route may polish, per layer. */
+const POLISH_MS = 2000;
+
 export const order = defineStep({
   id: "order",
-  version: 2,
+  version: 3,
   title: "Stroke order",
   summary: "Order each pass's strokes so the pen travels less between them.",
   input: "geometry",
@@ -41,12 +44,21 @@ export const order = defineStep({
   },
   help: help.order ?? "",
   run(geo, p, ctx): Plot {
-    const paths = geo.layers.map((l) => {
+    const L = geo.layers.length;
+    const paths = geo.layers.map((l, li) => {
       const ps = l.features.features.flatMap(featurePaths);
-      if (p.method === "single") return singleStroke(ps);
+      if (p.method === "single") return singleStroke(ps, { budgetMs: POLISH_MS, progress: ctx.progress && ((f) => ctx.progress!((li + f) / L)) });
       return p.method === "nearest" ? orderPaths(ps, { allowReverse: p.allowReverse, improve: p.improve }) : ps;
     });
     return toPlot(geo, ctx, paths);
   },
-  migrate: (params) => ({ params, note: "Adds 'Polish the order' (2-opt), on by default." }),
+  migrate: (params, from) => ({
+    params,
+    note: [
+      from < 2 ? "Adds 'Polish the order' (2-opt), on by default." : "",
+      params.method === "single"
+        ? "Single stroke now routes dots without long jumps or crossings, so this one-line drawing changes."
+        : from < 2 ? "" : "Only Single stroke changed; this order is the same.",
+    ].filter(Boolean).join(" "),
+  }),
 });
