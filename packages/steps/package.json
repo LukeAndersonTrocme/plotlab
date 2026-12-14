@@ -11,6 +11,10 @@
     "@plotlab/machines": "workspace:*"
   },
   "scripts": {
-    "gen:help": "tsx scripts/gen-help.ts"
+    "gen:help": "tsx scripts/gen-help.ts",
+    "gen:wasm": "tsx scripts/gen-wasm.ts"
+  },
+  "devDependencies": {
+    "wabt": "^1.0.39"
   }
 }
