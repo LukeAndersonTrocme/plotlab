@@ -15,6 +15,16 @@ export interface RouteOptions {
   progress?: (fraction: number) => void;
   /** Where the pen starts, mm: the open path begins near it. Default [0, 0]. */
   from?: [number, number];
+  /** Told what is left when the budget stops the polish. */
+  stopped?: (left: RouteStats) => void;
+}
+
+/** What a route looks like: for the note when the polish stops early. */
+export interface RouteStats {
+  /** Pairs of pen moves that cross. */
+  crossings: number;
+  lengthMm: number;
+  longestMm: number;
 }
 
 export interface Route {
@@ -228,8 +238,8 @@ function polish(xs: Float64Array, ys: Float64Array, tour: Int32Array, nbr: Int32
   const t0 = performance.now();
   let it = 0, shown = 0;
   while (qlen > 0) {
-    if ((++it & 1023) === 0) {
-      if (performance.now() - t0 > budgetMs) return false;
+    if ((it++ & 1023) === 0) {
+      if (performance.now() - t0 >= budgetMs) return false;
       // The queue only roughly shrinks, so report the best so far.
       const f = 1 - qlen / n;
       if (f > shown) { shown = f; progress?.(f); }
@@ -265,5 +275,49 @@ export function routeDots(xs: Float64Array, ys: Float64Array, opts: RouteOptions
   const tour = hilbertOrder(xs, ys);
   const done = polish(xs, ys, tour, neighbours(xs, ys), opts.budgetMs ?? Infinity, opts.progress);
   opts.progress?.(1);
-  return { order: openNear(xs, ys, tour, opts.from ?? [0, 0]), done };
+  const order = openNear(xs, ys, tour, opts.from ?? [0, 0]);
+  if (!done) opts.stopped?.(routeStats(xs, ys, order));
+  return { order, done };
+}
+
+/** Length, longest move and crossings of an open path (crossings found with a uniform grid). */
+export function routeStats(xs: Float64Array, ys: Float64Array, order: Int32Array): RouteStats {
+  const n = order.length - 1;
+  let lengthMm = 0, longestMm = 0;
+  for (let s = 0; s < n; s++) {
+    const d = Math.hypot(xs[order[s + 1]!]! - xs[order[s]!]!, ys[order[s + 1]!]! - ys[order[s]!]!);
+    lengthMm += d;
+    longestMm = Math.max(longestMm, d);
+  }
+  if (n < 3) return { crossings: 0, lengthMm, longestMm };
+  // Cells about two mean moves wide; each move is listed in every cell its box touches.
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (let i = 0; i < xs.length; i++) {
+    minX = Math.min(minX, xs[i]!); maxX = Math.max(maxX, xs[i]!);
+    minY = Math.min(minY, ys[i]!); maxY = Math.max(maxY, ys[i]!);
+  }
+  const cell = Math.max(2 * (lengthMm / n), 1e-6);
+  const gw = Math.min(4096, Math.ceil((maxX - minX) / cell) + 1), gh = Math.min(4096, Math.ceil((maxY - minY) / cell) + 1);
+  const cw = (maxX - minX) / gw || 1, ch = (maxY - minY) / gh || 1;
+  const cells = new Map<number, number[]>();
+  const X = (s: number) => xs[order[s]!]!, Y = (s: number) => ys[order[s]!]!;
+  for (let s = 0; s < n; s++) {
+    const x0 = Math.min(gw - 1, Math.floor((Math.min(X(s), X(s + 1)) - minX) / cw)), x1 = Math.min(gw - 1, Math.floor((Math.max(X(s), X(s + 1)) - minX) / cw));
+    const y0 = Math.min(gh - 1, Math.floor((Math.min(Y(s), Y(s + 1)) - minY) / ch)), y1 = Math.min(gh - 1, Math.floor((Math.max(Y(s), Y(s + 1)) - minY) / ch));
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const k = y * gw + x, list = cells.get(k);
+      if (list) list.push(s); else cells.set(k, [s]);
+    }
+  }
+  const orient = (ax: number, ay: number, bx: number, by: number, cx: number, cy: number) => Math.sign((bx - ax) * (cy - ay) - (by - ay) * (cx - ax));
+  const seen = new Set<number>();
+  for (const list of cells.values()) {
+    for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+      const s = Math.min(list[i]!, list[j]!), t = Math.max(list[i]!, list[j]!);
+      if (t - s < 2) continue;
+      const [ax, ay, bx, by, cx, cy, dx, dy] = [X(s), Y(s), X(s + 1), Y(s + 1), X(t), Y(t), X(t + 1), Y(t + 1)];
+      if (orient(ax, ay, bx, by, cx, cy) * orient(ax, ay, bx, by, dx, dy) < 0 && orient(cx, cy, dx, dy, ax, ay) * orient(cx, cy, dx, dy, bx, by) < 0) seen.add(s * (n + 1) + t);
+    }
+  }
+  return { crossings: seen.size, lengthMm, longestMm };
 }

@@ -22,7 +22,7 @@ export { BundleError, MAX_BUNDLE_BYTES, sizeLimitText } from "./storage/bundle.t
 export const FROM_BUNDLE = "From bundle";
 export const NO_SOURCE = "This bundle leaves out its image. Open the image first, then open the bundle again.";
 
-const UNITS: Record<string, string> = { mm: " mm", px: " px", "%": "%", deg: "°", "": "" };
+const UNITS: Record<string, string> = { mm: " mm", px: " px", "%": "%", deg: "°", s: " s", "": "" };
 
 function paramText(d: ParamDecl, v: unknown): string {
   switch (d.type) {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createRng, type Position } from "@plotlab/engine";
-import { applyStep, defaultParams, type Geometry, type Ink, type Plot, type StepContext } from "@plotlab/engine";
+import { applyStep, defaultParams, type Geometry, type Ink, type Plot, type StepContext, type StepWarning } from "@plotlab/engine";
 import { orderPaths, singleStroke, travelLength } from "../src/order/sort.ts";
 import { order } from "../src/index.ts";
 
@@ -105,6 +105,27 @@ describe("single stroke", () => {
     expect(order.migrate!({ method: "single" }, 2).note).toMatch(/Single stroke now routes dots/);
     expect(order.migrate!({ method: "nearest" }, 2).note).toMatch(/this order is the same/);
     expect(order.migrate!({ method: "nearest" }, 1).note).toMatch(/Polish the order/);
+  });
+  it("has a 'Polish for up to' budget for Single stroke, 2 s by default", () => {
+    const b = order.params.polish;
+    expect(b).toMatchObject({ type: "number", label: "Polish for up to", min: 0.5, max: 10, default: 2, unit: "s" });
+    expect(b.visibleWhen).toEqual({ param: "method", equals: ["single"] });
+    expect(order.migrate!({ method: "single" }, 2).params.polish).toBe(2);
+  });
+  it("says when the budget stops the polish, with what is left, and is quiet otherwise", async () => {
+    const params = { ...defaultParams(order.params), method: "single" };
+    const quiet: StepWarning[] = [];
+    await applyStep(order, geo, { params }, ctx, quiet);
+    expect(quiet).toEqual([]);
+    // A step that allows a zero budget, so the polish stops at once.
+    const hasty = { ...order, params: { ...order.params, polish: { ...order.params.polish, min: 0 } } };
+    const warned: StepWarning[] = [];
+    await applyStep(hasty, geo, { params: { ...params, polish: 0 } }, ctx, warned);
+    expect(warned).toHaveLength(1);
+    expect(warned[0]!.message).toMatch(/^Dots: polish stopped at 0 s with \d+ crossings? left/);
+    expect(warned[0]!.message).toMatch(/line \d+(\.\d)? m/);
+    expect(warned[0]!.message).toMatch(/longest pen move \d+(\.\d)? mm/);
+    expect(warned[0]!.message).toMatch(/Polish for up to/);
   });
   it("empty layers stay empty", () => {
     expect(singleStroke([])).toEqual([]);

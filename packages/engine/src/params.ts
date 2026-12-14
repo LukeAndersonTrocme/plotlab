@@ -17,7 +17,7 @@ export interface NumberParam extends ParamBase {
   max: number;
   step?: number;
   default: number;
-  unit?: "mm" | "px" | "%" | "deg" | "";
+  unit?: "mm" | "px" | "%" | "deg" | "s" | "";
   /** This number is a random seed (see `seedParam`); the UI adds a reroll button. */
   seed?: true;
   /**

@@ -14,6 +14,11 @@ This is a first version. These are the limits we know about.
   *One-line stipple (TSP)* can take a while on big images. A bar shows their progress, and
   **Cancel** stops them. After a cancel, the next run redoes the fast steps too, so it can
   take a moment longer.
+- **The one line is polished for a set time.** *Single stroke* in **Stroke order** keeps
+  improving the line for up to 2 s per ink (**Polish for up to**). That is plenty for 60 000
+  dots on a recent laptop. If it runs out first, the card says how many crossings are left;
+  give it longer and press **Run** again. A line that stopped early has no long jumps, only a
+  few small tangles.
 - **Very fine Turing patterns are limited.** On A4, features come out no finer than about
   1.8 mm for a plotter or digital vector, and about 0.8 mm for a digital image or print prep;
   the step's card says when this happens. A faster version that runs on the graphics card
