@@ -43,7 +43,8 @@ function buildGrid(xs: Float64Array, ys: Float64Array, perCell: number) {
     minY = Math.min(minY, ys[i]!); maxY = Math.max(maxY, ys[i]!);
   }
   const w = maxX - minX || 1, h = maxY - minY || 1;
-  const cell = Math.sqrt((w * h * perCell) / n) || 1;
+  // About perCell points per cell, but never more than ~4√n cells a side (thin, flat drawings).
+  const cell = Math.max(Math.sqrt((w * h * perCell) / n), Math.max(w, h) / (4 * Math.ceil(Math.sqrt(n))), 1e-9);
   const gw = Math.ceil(w / cell) + 1, gh = Math.ceil(h / cell) + 1;
   const cx = (x: number) => Math.min(gw - 1, Math.floor((x - minX) / cell));
   const cy = (y: number) => Math.min(gh - 1, Math.floor((y - minY) / cell));
@@ -129,7 +130,7 @@ function hilbertOrder(xs: Float64Array, ys: Float64Array): Int32Array {
  * work queue holds the dots whose edges changed ("don't-look bits"). Each reversal or
  * segment move walks the shorter side of the loop. Returns false if the budget ran out.
  */
-function polish(xs: Float64Array, ys: Float64Array, tour: Int32Array, nbr: Int32Array, budgetMs: number, progress?: (f: number) => void): boolean {
+function polish(xs: Float64Array, ys: Float64Array, tour: Int32Array, nbr: Int32Array, budgetMs: number, progress?: (f: number) => void, fixed?: (a: number, b: number) => boolean): boolean {
   const n = tour.length;
   if (n < 5) return true;
   const pos = new Int32Array(n);
@@ -161,13 +162,14 @@ function polish(xs: Float64Array, ys: Float64Array, tour: Int32Array, nbr: Int32
   const try2 = (a: number): boolean => {
     for (let dir = 0; dir < 2; dir++) {
       const b = dir === 0 ? next(a) : prev(a), dab = d(a, b);
+      if (fixed?.(a, b)) continue;
       for (let k = 0; k < K; k++) {
         const c = nbr[a * K + k]!;
         if (c < 0) break;
         const dac = d(a, c);
         if (dac >= dab) break;
         const e = dir === 0 ? next(c) : prev(c);
-        if (c === b || e === a) continue;
+        if (c === b || e === a || fixed?.(c, e)) continue;
         if (dac + d(b, e) - dab - d(c, e) < -1e-9) {
           if (dir === 0) reverse(pos[b]!, pos[c]!); else reverse(pos[a]!, pos[e]!);
           push(a); push(b); push(c); push(e);
@@ -208,6 +210,8 @@ function polish(xs: Float64Array, ys: Float64Array, tour: Int32Array, nbr: Int32
         for (let l = 1; l < L; l++) sL = next(sL);
         const p = prev(s1), nx = next(sL);
         if (p === sL || nx === s1 || p === nx) continue;
+        // Only a run of whole strokes moves: it is cut out at pen-up moves.
+        if (fixed && (fixed(p, s1) || fixed(sL, nx))) continue;
         const gain = d(p, s1) + d(sL, nx) - d(p, nx);
         if (gain <= 1e-9) continue;
         for (let end = 0; end < 2; end++) {
@@ -218,7 +222,7 @@ function polish(xs: Float64Array, ys: Float64Array, tour: Int32Array, nbr: Int32
             if (inSeg(c, s1, L)) continue;
             for (let side = 0; side < 2; side++) {
               const u = side === 0 ? c : prev(c), w = next(u);
-              if (inSeg(u, s1, L) || inSeg(w, s1, L)) continue;
+              if (inSeg(u, s1, L) || inSeg(w, s1, L) || fixed?.(u, w)) continue;
               const duw = d(u, w);
               const addF = d(u, s1) + d(sL, w) - duw, addR = d(u, sL) + d(s1, w) - duw;
               const rev = addR < addF, add = rev ? addR : addF;
@@ -320,4 +324,41 @@ export function routeStats(xs: Float64Array, ys: Float64Array, order: Int32Array
     }
   }
   return { crossings: seen.size, lengthMm, longestMm };
+}
+
+/**
+ * Stroke order for strokes that may be drawn either way (#152). Each stroke is two nodes, its
+ * start (2i) and its end (2i + 1), joined by a fixed pen-down edge; a last node is the pen's
+ * home. The same 2-opt + Or-opt as `routeDots` then shortens the pen-up moves only: a move
+ * removes two pen-up edges, never a stroke, and reversing a run of the loop flips each stroke
+ * in it. Starts from `order`/`flip` (nearest first) and returns them improved, starting from
+ * home. The loop includes the trip home, which the plot time counts too.
+ */
+export function routeStrokes(
+  sx: Float64Array, sy: Float64Array, ex: Float64Array, ey: Float64Array,
+  order: Int32Array, flip: Uint8Array, from: [number, number] = [0, 0],
+): { order: Int32Array; flip: Uint8Array } {
+  const n = order.length, home = 2 * n;
+  const xs = new Float64Array(2 * n + 1), ys = new Float64Array(2 * n + 1);
+  for (let i = 0; i < n; i++) { xs[2 * i] = sx[i]!; ys[2 * i] = sy[i]!; xs[2 * i + 1] = ex[i]!; ys[2 * i + 1] = ey[i]!; }
+  xs[home] = from[0]; ys[home] = from[1];
+  const tour = new Int32Array(2 * n + 1);
+  tour[0] = home;
+  for (let k = 0; k < n; k++) {
+    const s = order[k]!;
+    tour[1 + 2 * k] = flip[k] ? 2 * s + 1 : 2 * s;
+    tour[2 + 2 * k] = flip[k] ? 2 * s : 2 * s + 1;
+  }
+  const fixed = (a: number, b: number) => a !== home && b !== home && a >> 1 === b >> 1;
+  polish(xs, ys, tour, neighbours(xs, ys), Infinity, undefined, fixed);
+  // Read the strokes off from home, in the direction the first one runs.
+  const at = tour.indexOf(home), m = tour.length;
+  const fwd = fixed(tour[(at + 1) % m]!, tour[(at + 2) % m]!);
+  const outOrder = new Int32Array(n), outFlip = new Uint8Array(n);
+  for (let k = 0; k < n; k++) {
+    const node = tour[fwd ? (at + 1 + 2 * k) % m : (at - 1 - 2 * k + 2 * m) % m]!;
+    outOrder[k] = node >> 1;
+    outFlip[k] = node & 1;
+  }
+  return { order: outOrder, flip: outFlip };
 }
