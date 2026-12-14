@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyStep, checkChain, defaultParams, type Image, type Ink, type StepContext, type StepWarning } from "@plotlab/engine";
 import { createRegistry, presetSteps, reaction } from "../src/index.ts";
-import { MAX_CELL_STEPS, simGrid } from "../src/reaction/index.ts";
+import { CELL_BUDGET, cellBudget, simGrid } from "../src/reaction/index.ts";
 
 const ink: Ink = { id: "k", name: "k", color: "#000", mix: "multiply", widthMm: 0.5 };
 const ctx: StepContext = { paper: { widthMm: 100, heightMm: 100 }, target: { kind: "plotter" }, inks: [ink], inkFor: () => ink, passOrder: "light-to-dark" };
@@ -88,16 +88,35 @@ describe("reaction (Gray–Scott)", () => {
     expect(diff / 1600).toBeLessThan(0.15);
   });
 
-  it("bounds the worst case: the largest paper at the smallest features and most steps stays within budget", () => {
-    // The worker can't be cancelled, so cells × steps must stay under MAX_CELL_STEPS (~30 s).
-    expect(MAX_CELL_STEPS).toBeLessThanOrEqual(2.5e9);
-    const { scale, iterations } = reaction.params;
-    for (const [wMm, hMm] of [[1000, 1000], [297, 420], [180, 180], [5000, 20]] as const) {
-      const g = simGrid({ xMm: 0, yMm: 0, widthMm: wMm, heightMm: hMm }, scale.min);
-      expect(g.width * g.height * iterations.max, `${wMm}×${hMm}`).toBeLessThanOrEqual(MAX_CELL_STEPS);
-    }
+  it("the cell budget depends on the output: pen lines get less than pixels", () => {
+    expect(cellBudget({ kind: "plotter" })).toBe(CELL_BUDGET.lines);
+    expect(cellBudget({ kind: "vector" })).toBe(CELL_BUDGET.lines);
+    expect(cellBudget({ kind: "raster", dpi: 300 })).toBe(CELL_BUDGET.pixels);
+    expect(cellBudget({ kind: "print", dpi: 600, mode: "bitmap", halftone: null } as never)).toBe(CELL_BUDGET.pixels);
+    // A4 landscape inside 15 mm margins: 2 mm fits a plotter's budget, 1 mm only a print's.
+    const a4 = { xMm: 0, yMm: 0, widthMm: 267, heightMm: 180 };
+    const cells = (g: { width: number; height: number }) => g.width * g.height;
+    expect(cells(simGrid(a4, 2, CELL_BUDGET.lines))).toBe(1335 * 900);
+    expect(cells(simGrid(a4, 1, CELL_BUDGET.lines))).toBeLessThan(2670 * 1800);
+    expect(cells(simGrid(a4, 1, CELL_BUDGET.pixels))).toBe(2670 * 1800);
+  });
+
+  it("never goes over the budget: the largest paper at the smallest features stays within it", () => {
+    const { scale } = reaction.params;
+    for (const budget of [CELL_BUDGET.lines, CELL_BUDGET.pixels])
+      for (const [wMm, hMm] of [[1000, 1000], [297, 420], [180, 180], [5000, 20]] as const) {
+        const g = simGrid({ xMm: 0, yMm: 0, widthMm: wMm, heightMm: hMm }, scale.min, budget);
+        expect(g.width * g.height, `${wMm}×${hMm}`).toBeLessThanOrEqual(budget);
+      }
     // Below the cap the feature size is honoured: 10 cells per feature.
-    expect(simGrid({ xMm: 0, yMm: 0, widthMm: 100, heightMm: 50 }, 4)).toEqual({ width: 250, height: 125 });
+    expect(simGrid({ xMm: 0, yMm: 0, widthMm: 100, heightMm: 50 }, 4, CELL_BUDGET.lines)).toEqual({ width: 250, height: 125 });
+  });
+
+  it("the Feature size slider reaches below 2 mm and gives 2–4 mm a bigger share", () => {
+    const { scale } = reaction.params;
+    expect(scale.min).toBeLessThan(2);
+    expect(scale.focus).toMatchObject({ from: 2, to: 4 });
+    expect(scale.focus!.share).toBeGreaterThan(Math.log(2) / Math.log(scale.max / 2));
   });
 
   it("reports progress up to 1", async () => {
@@ -116,13 +135,30 @@ describe("reaction (Gray–Scott)", () => {
   });
 
   it("warns when the paper is too big for the feature size, so features come out larger", async () => {
-    // 200 × 200 mm at 2 mm features would need a million cells; the cap is 400,000.
-    const img = gray(40, 40, 5, () => 0.5);
+    // 400 × 400 mm at 2 mm features would need 4 million cells; a plotter gets 1.5 million.
+    const img = gray(800, 800, 0.5, () => 0.5);
     const warnings: StepWarning[] = [];
-    await applyStep(reaction, img, { params: { ...defaultParams(reaction.params), scale: 2, iterations: 100 } }, ctx, warnings);
+    await applyStep(reaction, img, { params: { ...defaultParams(reaction.params), scale: 2, iterations: 10 } }, ctx, warnings);
     expect(warnings).toHaveLength(1);
-    expect(warnings[0]!.message).toMatch(/about 3\.2 mm/);
+    expect(warnings[0]!.message).toMatch(/about 3\.3 mm/);
     expect(warnings[0]!.message).toMatch(/Feature size/);
+    expect(warnings[0]!.message).toMatch(/Digital image and Print prep/);
+  });
+
+  it("a print target gets the bigger budget, so the same page doesn't warn", async () => {
+    const warnings: StepWarning[] = [];
+    const print: StepContext = { ...ctx, target: { kind: "raster", dpi: 300 } };
+    await applyStep(reaction, gray(800, 800, 0.5, () => 0.5), { params: { ...defaultParams(reaction.params), scale: 2, iterations: 10 } }, print, warnings);
+    expect(warnings).toEqual([]);
+  });
+
+  it("warns when features are too small for the working detail to show", async () => {
+    // 1 mm features on 0.5 mm pixels: two pixels per feature, which blurs.
+    const warnings: StepWarning[] = [];
+    await applyStep(reaction, gray(40, 40, 0.5, () => 0.5), { params: { ...defaultParams(reaction.params), scale: 1, iterations: 10 } }, ctx, warnings);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]!.message).toMatch(/Working detail/);
+    expect(warnings[0]!.message).toMatch(/2 mm/);
   });
 
   it("does not warn when the grid fits", async () => {

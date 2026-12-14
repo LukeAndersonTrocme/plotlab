@@ -60,7 +60,9 @@ What the sidebar shows depends on the mode:
   Each number has a slider and a box to type in. A typed number is kept as typed, and
   pulled back into range when you leave the box. Sizes that matter most when small (Dither
   dot size, Stipple spacing and dot size, Turing feature size) have sliders that give the
-  small values more room.
+  small values more room. Turing's feature size gives most of its slider to 2–4 mm.
+  When a step can't give you quite what you asked for (too many dots, features too fine
+  for the page), its card says so in an amber note, with what to change.
   Slow steps (Reaction–diffusion, Stipple, Stroke order) wait for their **Run** button.
   While one runs, a bar shows how far it has got, on its card, on its box in the recipe
   strip and over the canvas. **Cancel** stops it and leaves the canvas as it was. Any run

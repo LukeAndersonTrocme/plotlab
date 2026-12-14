@@ -33,6 +33,43 @@ describe("slider scale", () => {
   });
 });
 
+describe("a log slider with a focus range", () => {
+  // Turing's Feature size: 0.5–30 mm, with 2–4 mm (the favourite range) on 40% of the slider.
+  const size: NumberParam = { type: "number", label: "Feature size", help: "", min: 0.5, max: 30, step: 0.1, default: 4, unit: "mm", scale: "log", focus: { from: 2, to: 4, share: 0.4 } };
+
+  it("gives the focus range its share of the travel", () => {
+    expect((toSlider(size, 4) - toSlider(size, 2)) / SLIDER_STEPS).toBeCloseTo(0.4);
+  });
+
+  it("splits the rest as a log slider would: below and above in proportion to their log spans", () => {
+    const below = toSlider(size, 2) / SLIDER_STEPS;
+    const above = 1 - toSlider(size, 4) / SLIDER_STEPS;
+    expect(below + above).toBeCloseTo(0.6);
+    expect(below / above).toBeCloseTo(Math.log(2 / 0.5) / Math.log(30 / 4));
+    // Each part is log inside: 1 mm sits halfway (in log) between 0.5 and 2 mm.
+    expect(toSlider(size, 1)).toBeCloseTo(toSlider(size, 2) / 2);
+  });
+
+  it("still runs from min to max, is monotonic, and round-trips values on the step", () => {
+    expect(toSlider(size, 0.5)).toBe(0);
+    expect(toSlider(size, 30)).toBe(SLIDER_STEPS);
+    expect(fromSlider(size, 0)).toBe(0.5);
+    expect(fromSlider(size, SLIDER_STEPS)).toBe(30);
+    let last = -Infinity;
+    for (let pos = 0; pos <= SLIDER_STEPS; pos += 5) {
+      const v = fromSlider(size, pos);
+      expect(v).toBeGreaterThanOrEqual(last);
+      last = v;
+    }
+    for (const v of [0.5, 0.8, 2, 2.5, 3.3, 4, 12, 30]) expect(fromSlider(size, toSlider(size, v))).toBe(v);
+  });
+
+  it("ignores a focus that doesn't fit inside the range", () => {
+    const bad = { ...size, focus: { from: 0.1, to: 4, share: 0.4 } };
+    expect(toSlider(bad, 4)).toBeCloseTo(toSlider({ ...size, focus: undefined }, 4));
+  });
+});
+
 describe("typed numbers", () => {
   it("a half-typed number waits; a finished one inside the limits counts", () => {
     expect(typedValue(dot, "0", false)).toBeNull();

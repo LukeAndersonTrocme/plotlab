@@ -136,9 +136,10 @@ export function StepList(props: {
     change(res.recipe, false);
     setSaid(movedText(title, shownPlace(res.to, hidden)));
   };
-  /** Layers arriving at step `index`: the output of the last step before it that ran. */
+  /** What step `index` warned about on its last run, and the layers it made (to name them). */
   const warningsFor = (index: number) => props.steps.find((s) => s.index === index)?.warnings ?? [];
   const layersFor = (index: number) => props.steps.find((s) => s.index === index)?.layers ?? [];
+  /** Layers arriving at step `index`: the output of the last step before it that ran. */
   const inputLayers = (index: number): LayerInfo[] => [...props.steps].reverse().find((s) => s.index < index)?.layers ?? [];
 
   let kind: StageKind = recipe.input;
