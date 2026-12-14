@@ -3,6 +3,7 @@ import { applyStep, checkChain, defaultParams, type Image, type Ink, type StepCo
 import { createRegistry, presetSteps, reaction } from "../src/index.ts";
 import { CELL_BUDGET, cellBudget, grayScott, simGrid } from "../src/reaction/index.ts";
 import { pickKernel } from "../src/reaction/kernels.ts";
+import { grayScottStrips, stripMain, type StripWorker } from "../src/reaction/strips.ts";
 import { generate as generateWasm } from "../scripts/gen-wasm.ts";
 import { readFileSync } from "node:fs";
 
@@ -198,5 +199,41 @@ describe("Gray–Scott kernels", () => {
     const clock = () => (t += inWasm ? 100 : 1);
     expect(pickKernel({ wasm: WebAssembly, now: clock, onTrial: (k) => { inWasm = k === "wasm"; } })).toBe("slide");
     expect(pickKernel({ wasm: WebAssembly })).toMatch(/^(wasm|slide)$/);
+  });
+});
+
+describe("Gray–Scott over several workers (halo exchange)", () => {
+  // Strips in this thread, talking over real MessageChannels: the same messages as workers.
+  const live = new Set<StripWorker>();
+  const inProcess = (): StripWorker => {
+    const ch = new MessageChannel();
+    stripMain(ch.port2 as never);
+    const wk: StripWorker = { port: ch.port1 as never, terminate: () => { ch.port1.close(); ch.port2.close(); live.delete(wk); } };
+    live.add(wk);
+    return wk;
+  };
+  // 67 rows split 1–4 ways; 301 steps, so the last block of 8 is a short one.
+  const w = 41, h = 67;
+  const light = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) light[y * w + x] = 0.5 + 0.5 * Math.sin((x / w) * Math.PI * 3) * Math.cos((y / h) * Math.PI * 2);
+  const opts = { light, width: w, height: h, lightPattern: "spots", darkPattern: "mazes", iterations: 301, seed: 3 } as const;
+
+  it("gives the same pattern on 1, 2, 3 and 4 workers as on one thread, bit for bit", async () => {
+    const one = new Uint32Array(grayScott({ ...opts, kernel: "plain" }).buffer);
+    for (const n of [1, 2, 3, 4]) {
+      for (const kernel of ["slide", "wasm"] as const) {
+        const got = await grayScottStrips({ ...opts, kernel }, { strips: n, spawn: inProcess });
+        expect(new Uint32Array(got.buffer), `${n} workers, ${kernel}`).toEqual(one);
+      }
+    }
+    expect(live.size, "every worker is stopped afterwards").toBe(0);
+  });
+
+  it("reports progress from the first strip, rising to 1", async () => {
+    const seen: number[] = [];
+    await grayScottStrips({ ...opts, kernel: "slide", progress: (f) => seen.push(f) }, { strips: 3, spawn: inProcess });
+    expect(seen.length).toBeGreaterThan(5);
+    for (let i = 1; i < seen.length; i++) expect(seen[i]!).toBeGreaterThanOrEqual(seen[i - 1]!);
+    expect(seen[seen.length - 1]).toBe(1);
   });
 });
