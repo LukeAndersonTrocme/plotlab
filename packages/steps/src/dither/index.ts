@@ -1,4 +1,4 @@
-import { createRng, defineStep, luminance, seedParam, type Layers } from "@plotlab/engine";
+import { createRng, defineStep, luminance, OFFSET_KERNELS, seedParam, type Layers } from "@plotlab/engine";
 import { help } from "../help.generated.ts";
 
 /** Bayer's ordered-dither index matrix (row-major, values 0..n²-1), built recursively. */
@@ -92,13 +92,6 @@ export function blueNoiseTile(seed: number, size = BLUE_SIZE): Uint16Array {
   return rank;
 }
 
-/** Error-diffusion kernels: [dx, dy, weight] for a left-to-right scan. */
-const KERNELS: Record<"floyd-steinberg" | "atkinson", Array<[number, number, number]>> = {
-  "floyd-steinberg": [[1, 0, 7 / 16], [-1, 1, 3 / 16], [0, 1, 5 / 16], [1, 1, 1 / 16]],
-  // Atkinson spreads only 6/8 of the error, which keeps highlights and shadows clean.
-  atkinson: [[1, 0, 1 / 8], [2, 0, 1 / 8], [-1, 1, 1 / 8], [0, 1, 1 / 8], [1, 1, 1 / 8], [0, 2, 1 / 8]],
-};
-
 /** Dither ink densities (0..1, w×h) to 0/1. Ink wherever the running value reaches one half. */
 export function ditherTone(t: Float64Array, w: number, h: number, method: DitherMethod, matrix: number, serpentine: boolean, seed = 1): Uint8Array {
   const out = new Uint8Array(w * h);
@@ -122,7 +115,7 @@ export function ditherTone(t: Float64Array, w: number, h: number, method: Dither
     }
     return out;
   }
-  const kernel = KERNELS[method];
+  const kernel = OFFSET_KERNELS[method];
   const v = Float64Array.from(t);
   for (let y = 0; y < h; y++) {
     const back = serpentine && y % 2 === 1;

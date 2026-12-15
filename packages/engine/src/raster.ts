@@ -190,7 +190,7 @@ export function renderPlates(output: StageData, plot: Plot | null, s: RenderSett
   type Item = { id: string; name: string; ink: Ink; draw: (cov: Uint8Array) => void };
   const items: Item[] = [];
   for (const l of plot?.layers ?? []) items.push({ id: l.id, name: l.name, ink: l.ink, draw: (cov) => drawStrokes(cov, W, H, pxPerMm, l.paths, l.ink.widthMm) });
-  layers?.layers.forEach((l, i) => items.push({ id: l.id, name: l.name, ink: s.inkFor(l.id), draw: (cov) => drawLayer(cov, W, H, pxPerMm, layers, i) }));
+  layers?.layers.forEach((l, i) => items.push({ id: l.id, name: l.name, ink: l.ink ?? s.inkFor(l.id), draw: (cov) => drawLayer(cov, W, H, pxPerMm, layers, i) }));
   const sorted = sortPasses(items, s.passOrder);
 
   const plates: Plate[] = [];

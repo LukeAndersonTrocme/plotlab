@@ -20,6 +20,7 @@
     "@plotlab/engine": "workspace:^",
     "@plotlab/machines": "workspace:^",
     "@plotlab/steps": "workspace:^",
+    "@types/d3-delaunay": "6.0.4",
     "@types/node": "^20.17.0",
     "@types/pngjs": "^6.0.5",
     "@types/react": "^18.3.12",

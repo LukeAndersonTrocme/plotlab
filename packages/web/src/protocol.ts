@@ -54,6 +54,8 @@ export type ToWorker =
       /** Plot mode's strip: also draw one picture per pass, in the background, at this size; null = none. */
       passes: number | null;
     }
+  /** Suggest a palette from the source picture; answered with `suggested`. */
+  | { type: "suggest"; id: number; n: number; seed: number }
   /** Full-resolution run (on-demand steps included) → files for the target. */
   | { type: "export"; id: number; recipe: Recipe; format: ExportFormat; stem: string }
   /** A checkpoint's picture: the end result of `recipe`, `side` px on the paper's long side. */
@@ -104,6 +106,7 @@ export type FromWorker =
   /** One preset gallery picture; null if that preset couldn't be drawn on this source. */
   | { type: "gallery-thumb"; id: number; key: string; png: Blob | null }
   | { type: "exported"; id: number; name: string; mime: string; data: Uint8Array | string; notes: string[] }
+  | { type: "suggested"; id: number; text: string | null; error: string | null }
   | { type: "export-error"; id: number; message: string }
   /** How far a slow step in run (or export) `id` has got, 0..1 (#114); sent while it works. */
   | { type: "progress"; id: number; index: number; fraction: number }

@@ -16,6 +16,7 @@ const ICONS: Record<string, string> = {
   levels: "≡",
   pixelate: "▦",
   dither: "⁙",
+  "cell-dither": "⬡",
   reaction: "∿",
   cmyk: "◧",
   cells: "▩",

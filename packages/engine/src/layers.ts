@@ -1,12 +1,14 @@
 import type { RecipeStep } from "./recipe.ts";
 import type { AnyStep, StepContext, StepWarning } from "./step.ts";
-import type { Geometry, GeometryLayer, Image, Layer, Layers, LayerValueKind, StageData } from "./types.ts";
+import type { Geometry, GeometryLayer, Image, Ink, Layer, Layers, LayerValueKind, StageData } from "./types.ts";
 
 /** A layer as the UI sees it in a step's output. */
 export interface LayerInfo {
   id: string;
   name: string;
   kind: LayerValueKind | "lines";
+  /** The layer's own ink (a paint): shown read-only (ADR 0016). */
+  ink?: Ink;
 }
 
 const KIND_WORDS: Record<LayerValueKind, string> = { tone: "tone", categories: "categories" };
@@ -141,7 +143,7 @@ export async function applyStep(
 
 /** The layers in a stage's output, for selectors and ink assignment in the UI. */
 export function describeLayers(data: StageData): LayerInfo[] {
-  const raster = (ls: Layers | undefined): LayerInfo[] => (ls?.layers ?? []).map((l) => ({ id: l.id, name: l.name, kind: l.values.kind }));
+  const raster = (ls: Layers | undefined): LayerInfo[] => (ls?.layers ?? []).map((l) => ({ id: l.id, name: l.name, kind: l.values.kind, ...(l.ink && { ink: l.ink }) }));
   switch (data.kind) {
     case "image":
       return [];

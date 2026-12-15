@@ -1,0 +1,96 @@
+# Cell dither
+
+**What it does:** dithers the image over cells of any shape instead of square pixels. The
+picture is cut into squares, hexagons, triangles or irregular Voronoi tiles; each cell
+becomes either full ink or bare paper, and the rounding error is passed on to the cells
+that touch it. Dark areas get many inked cells and light areas few. Without a palette the
+result is one layer: one ink. With a palette it is one layer per paint.
+
+This step is **experimental**: its look and settings may still change. The idea came from
+bosny, who asked why every dither starts from a square pixel.
+
+Cell size means the side of a square with the same area, so at one size every shape gives
+about the same number of cells and you can compare shapes fairly.
+
+**Analog history:** *To be written with bosny.* (Mosaic tesserae, hexagonal halftone
+screens…)
+
+**What the sliders do physically:**
+- **Cell shape:** squares, hexagons, triangles, or irregular (Voronoi) tiles of uneven
+  size, like stones in a mosaic.
+- **Cell size:** the side of a square of the same area as one cell, in mm. Very small cells
+  on a big picture are refused (the limit is 250 000 cells).
+- **Evenness (irregular only):** how far the tiles are smoothed towards equal sizes. 0 is
+  wild; higher is more regular.
+- **Seed:** for irregular tiles, a different seed gives a different arrangement. For
+  "Most certain first", it breaks ties. The same seed always gives the same result.
+- **How error is passed on (squares only):** Floyd–Steinberg gives fine organic grain;
+  Atkinson passes on only part of the error for cleaner highlights and shadows; "By shape"
+  works from the cells' shared edges, like the other shapes.
+- **Error passed on (other shapes):** how much of each cell's rounding error goes to its
+  neighbours. 100% is the most faithful to the tones; less gives more contrast.
+- **Scan direction (hexagons, triangles, irregular):** the way the dither sweeps across the
+  picture. It changes the grain, not the tones. Squares always scan along rows, left to
+  right, so they have no scan direction.
+- **Visit order:** the order the cells are dithered in. "Rows" sweeps across the picture,
+  as above. "Hilbert curve" visits the cells along a space-filling curve that wanders
+  through the picture in small loops. This is only a visit order; it is not Riemersma's
+  error queue. "Most certain first" dithers the clearest light and dark cells first and
+  leaves the in-between ones to absorb the error, following Li and Mould, who process the
+  pixels closest to black or white first. In this order a cell often comes up after all the
+  cells around it; it then passes its error to the nearest cells not yet done. (Li and
+  Mould instead carry it to the next pixel processed, wherever that is; ours keeps it
+  local.) Both of these pass error on by shape, even for squares, so Scan direction,
+  Serpentine scan and the square recipes do not apply to them. Measurements comparing the
+  orders are still in progress, so treat them as experiments. The seed breaks ties in "Most
+  certain first". "Fewest open neighbours first" (experimental, after Alexa and
+  Kyprianidis 2015) always takes next the cell with the fewest neighbours still to do; it
+  passes error on by shape and ignores Scan direction and Serpentine scan too.
+- **Share error by cell area:** gives bigger neighbours a bigger share of each cell's
+  error, so small cells stop collecting most of the dots in light areas. It helps when cells
+  differ a little in size, as irregular tiles do; with very mixed sizes it can make the grain
+  coarser. Squares, hexagons and triangles are all the same size except where the picture's
+  edge cuts them, so it mainly matters for irregular tiles (Voronoi, custom cells).
+- **Serpentine scan:** sweeps alternate rows in opposite directions, which breaks up the
+  diagonal "worms" a one-way scan leaves. Only for the "Rows" visit order.
+- **Invert:** put ink on the light areas instead (light ink on dark paper). It is not used
+  when there is a palette.
+- **Palette:** the paints for this piece, each written as a hex colour and a name, separated
+  by commas, for example `#f4f1ea white, #1d1d1b black, #c8102e red`. At least two. Every
+  cell gets exactly one of these paints, and only these: no colour you did not list ever
+  appears. Every paint becomes a layer, white included, so a white paint is printed like
+  any other (leave it out and use the paper if you would rather not). The layers are named
+  after the paints and follow the palette's order, so reordering the palette moves the
+  layers (and their colours) between positions. Leave it empty to dither in a single ink as
+  before. A palette of just `#ffffff, #000000` is close to the empty palette but not the
+  same: it matches colours rather than lightness, so the tones come out slightly different.
+- **Error shares (experimental):** how each cell's error is split among its neighbours.
+  "By shape" is the default. "By shared edge" weights by the length of edge two cells share
+  (Alliez et al. 2003); cells touching only at a corner get nothing. "Distance falloff"
+  weights by distance between cell centres (Alexa and Kyprianidis 2015). "None" passes no
+  error on at all: every cell is rounded on its own, which is a plain threshold and shows
+  what the error passing buys you.
+- **Error carried as (experimental):** whether the error handed on is the cell's ink mass
+  (the default, so a big cell passes on more) or its tone (the same whatever the cell's
+  size).
+- **Error kept back (experimental):** the share of each cell's error held in the cell
+  instead of passed on, the zeta of Alexa and Kyprianidis 2015. 0 passes it all on.
+- **Linear tone (experimental):** measures the picture's brightness in linear light rather
+  than as stored, which makes midtones lighter. Off by default. Hidden when there is a palette, which
+  already reads the picture's colours in linear light.
+- **Colours to suggest:** how many paints the suggest action chooses from the picture. The
+  suggestion fills in the Palette for you to edit. It reads the source picture, not the
+  result of earlier steps such as a crop or levels.
+
+**Limits:** some things cells cannot do, whatever the settings.
+- Cells too big for the distance you view from can't show a grey: they no longer
+  blur together, so you see separate black and white cells instead of a tone.
+- A big cell surrounded only by much smaller ones prints as a block: it is all ink or all
+  paper, a solid patch among fine grain.
+- With "Rows", cells in the same row that don't touch can make bands across the picture.
+  "Hilbert curve" or "Most certain first" avoid it.
+- Small cells tend to take the dots in light areas and the gaps in dark ones. "Share error
+  by cell area" softens this.
+- A cell that touches nothing passes its error to the nearest cells instead, so the tone
+  around it stays right. The cell itself doesn't hold a grey: it prints as plain paper in
+  light areas and solid ink in dark ones, and the cells around it make up the tone.

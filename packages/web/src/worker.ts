@@ -8,6 +8,7 @@ import { shownAt, STACK_KEY, stripBoxes, stripLanes } from "./strip.ts";
 import { Jobs } from "./jobs.ts";
 import { drawResult, laneOf } from "./pictures.ts";
 import { laneKey } from "./lanes.ts";
+import { suggestText } from "./suggest.ts";
 import { ThumbnailRenderer } from "./thumbs.ts";
 
 /** Longest side of the low-res proxy used while dragging. */
@@ -57,7 +58,7 @@ async function layerViews(ls: Layers | undefined, recipe: Recipe): Promise<Raste
   if (!ls) return [];
   return Promise.all(
     ls.layers.map(async (l) => {
-      const ink = inkFor(recipe, l.id);
+      const ink = l.ink ?? inkFor(recipe, l.id);
       const blob = await png(l.values.data, ink.color, ls.width, ls.height, () => layerToRGBA(l, ls.width, ls.height, ink.color));
       return { id: l.id, name: l.name, color: ink.color, mix: ink.mix, frame: ls.frame, png: blob };
     }),
@@ -204,6 +205,15 @@ async function handle(msg: Exclude<ToWorker, { type: "gallery" | "thumbnail" }>)
     jobs.background("passes", []);
     pngCache = new WeakMap();
     thumbnails.reset();
+    return;
+  }
+  if (msg.type === "suggest") {
+    try {
+      if (!src) throw new Error("No picture loaded");
+      post({ type: "suggested", id: msg.id, text: suggestText(src.source, msg.n, msg.seed), error: null });
+    } catch (e) {
+      post({ type: "suggested", id: msg.id, text: null, error: e instanceof Error ? e.message : String(e) });
+    }
     return;
   }
   if (!src) return;
