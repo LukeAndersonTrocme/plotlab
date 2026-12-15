@@ -25,6 +25,8 @@ import {
   type CellMap,
   type CellMapDitherOptions,
   type Frame,
+  type CellTransfer,
+  type CellWeights,
   type GeometricOptions,
   type Paint,
   type Position,
@@ -39,8 +41,10 @@ export interface CellDitherJson {
   version: number;
   frame: Frame;
   params: Record<string, unknown>;
-  /** The geometric kernel's constants as used, with the strength actually applied (squares always use 1). */
+  /** The geometric kernel's constants, with the strength actually applied (squares always use 1). They describe the kernel used only when `diffusion.weights` is "shape" and no offset kernel ran. */
   kernelConstants: GeometricOptions;
+  /** How error was passed on: neighbour weights, what is carried (ink mass or tone), and ζ as a fraction 0..1. */
+  diffusion: { weights: CellWeights; transfer: CellTransfer; zeta: number };
   /** Whether error with no touching unvisited cell went to the nearest unvisited cells (geometric kernel runs only). */
   fallback: boolean;
   /** Short git hash of the code that made this file, else the package version, else "unknown". */
@@ -223,6 +227,7 @@ function cellDitherRun(img: RawImage, rawParams: Record<string, unknown>, widthM
     frame,
     params,
     kernelConstants,
+    diffusion: { weights: options.weights ?? "shape", transfer: options.transfer ?? "mass", zeta: options.zeta ?? 0 },
     fallback: options.weights !== "none" && usesGeometricKernel(options),
     codeVersion: codeVersion(),
   };

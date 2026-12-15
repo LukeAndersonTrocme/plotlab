@@ -76,7 +76,8 @@ screens…)
 - **Error kept back (experimental):** the share of each cell's error held in the cell
   instead of passed on, the zeta of Alexa and Kyprianidis 2015. 0 passes it all on.
 - **Linear tone (experimental):** measures the picture's brightness in linear light rather
-  than as stored, which makes midtones lighter. Off by default.
+  than as stored, which makes midtones lighter. Off by default. Hidden when there is a palette, which
+  already reads the picture's colours in linear light.
 - **Colours to suggest:** how many paints the suggest action chooses from the picture. The
   suggestion fills in the Palette for you to edit. It reads the source picture, not the
   result of earlier steps such as a crop or levels.

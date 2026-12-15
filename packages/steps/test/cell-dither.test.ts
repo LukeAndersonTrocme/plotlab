@@ -1,9 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { applyStep, cellDitherMono, isVisible, loadRecipe, defaultParams, diffuse, geometricKernel, monoQuantise, resolveParams, scanOrder, type Image, type Ink, type Layers, type StepContext } from "@plotlab/engine";
+import { applyStep, cellDitherMono, isVisible, linearLuminance, loadRecipe, luminance, defaultParams, diffuse, geometricKernel, monoQuantise, resolveParams, scanOrder, type Image, type Ink, type Layers, type RawImage, type StepContext } from "@plotlab/engine";
 import { cellDither, createRegistry, dither } from "../src/index.ts";
 import { cellDitherInk, cellDitherOptions } from "../src/cell-dither/index.ts";
-import { linearLuminance, luminance, type RawImage } from "@plotlab/engine";
 
 const ink: Ink = { id: "k", name: "k", color: "#000", mix: "multiply", widthMm: 0.5 };
 const ctx: StepContext = { paper: { widthMm: 100, heightMm: 100 }, target: { kind: "raster", dpi: 300 }, inks: [ink], inkFor: () => ink, passOrder: "light-to-dark" };
@@ -334,6 +333,8 @@ describe("cell-dither", () => {
       const out = await run(inkImage(24, 24, (x) => x / 23), { family: "hex", cellMm: 2, order: "warnsdorff" });
       expect([...out].every((v) => v === 0 || v === 1)).toBe(true);
       expect(out.some((v) => v === 1)).toBe(true);
+      // A different visit order must reach the engine: the result differs from Hilbert's on the same picture.
+      expect(out).not.toEqual(await run(inkImage(24, 24, (x) => x / 23), { family: "hex", cellMm: 2, order: "hilbert" }));
     });
     it("linear changes ink density for colour images; step run uses it", async () => {
       const rgb: RawImage = { width: 4, height: 1, channels: 3, data: new Float32Array([0.5, 0.5, 0.5, 1, 0, 0, 0, 1, 0, 0, 0, 1]) };

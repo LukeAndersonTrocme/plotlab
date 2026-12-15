@@ -127,7 +127,7 @@ export const cellDither = defineStep({
       default: "mass",
     },
     zeta: { type: "number", label: "Error kept back", help: "Experimental. The share of each cell's error that is not passed on and is held in the cell instead (the zeta of Alexa & Kyprianidis 2015). 0 passes it all on.", min: 0, max: 100, step: 1, default: 0, unit: "%" },
-    linear: { type: "boolean", label: "Linear tone", help: "Experimental. Measure the picture's brightness in linear light rather than as stored, which makes midtones lighter. Off keeps the usual behaviour.", default: false },
+    linear: { type: "boolean", label: "Linear tone", help: "Experimental. Measure the picture's brightness in linear light rather than as stored, which makes midtones lighter. Off keeps the usual behaviour. Not used when there is a palette, which already reads the picture's colours in linear light.", default: false, visibleWhen: { param: "palette", equals: [""] } },
     suggestColours: { type: "number", label: "Colours to suggest", help: "How many paints the suggest action picks from the picture.", min: 2, max: 16, step: 1, default: 6, unit: "" },
   },
   migrate: (params, from) => ({

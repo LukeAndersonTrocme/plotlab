@@ -68,6 +68,10 @@ describe("cellDitherJson ablation params", () => {
     expect(j.params.order).toBe("warnsdorff");
     expect(j.counts["0"] + j.counts["1"]).toBe(j.cells.length);
   });
+  it("reports the diffusion settings, zeta as a fraction", () => {
+    expect(cellDitherJson(grey(20, 10, 0.5), { family: "hex", cellMm: 2 }).diffusion).toEqual({ weights: "shape", transfer: "mass", zeta: 0 });
+    expect(cellDitherJson(grey(20, 10, 0.5), { family: "hex", cellMm: 2, weights: "ak", transfer: "tone", zeta: 25 }).diffusion).toEqual({ weights: "ak", transfer: "tone", zeta: 0.25 });
+  });
   it("linear tone changes the target of a colour image", () => {
     const rgb: RawImage = { width: 20, height: 10, channels: 3, data: new Float32Array(20 * 10 * 3).fill(0.5) };
     const a = cellDitherJson(rgb, { family: "hex", cellMm: 2 }), b = cellDitherJson(rgb, { family: "hex", cellMm: 2, linear: true });

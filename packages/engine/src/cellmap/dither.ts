@@ -15,7 +15,7 @@ export type CellFamily = "square" | "hex" | "triangle" | "voronoi";
 /** The order cells are visited in: sweeping rows, along a Hilbert curve, the most certain cells first, or Warnsdorff's rule (experimental). */
 export type CellOrder = "scan" | "hilbert" | "priority" | "warnsdorff";
 
-/** How neighbours share a cell's error: by shape (default), Alliez edge length, Alliez & Kaplan Eq. 3, or not at all (plain threshold). Experimental. */
+/** How neighbours share a cell's error: by shape (default), shared edge length (Alliez et al. 2003), Gaussian distance × area ratio (Alexa & Kyprianidis 2015, Eq. 3), or not at all (plain threshold). Experimental. */
 export type CellWeights = "shape" | "edge" | "ak" | "none";
 
 export interface CellDitherOptions {
@@ -38,7 +38,7 @@ export interface CellDitherOptions {
   weights?: CellWeights;
   /** Experimental. Default "mass". */
   transfer?: CellTransfer;
-  /** Experimental, 0..1, default 0: share of the error sent to the next cell in scan or Hilbert order. */
+  /** Experimental, 0..1, default 0: share of the error sent to the next cell in visit order (scan, Hilbert or Warnsdorff; priority has no next cell), the rest going to the neighbours. */
   zeta?: number;
 }
 
@@ -61,9 +61,10 @@ export function makeCellMap(frame: Frame, o: CellDitherOptions): CellMap {
 }
 
 /**
- * Whether these options use the geometric kernel (every family but square, squares "By shape", and the
- * Hilbert and priority orders). Only geometric runs use the nearest-cells fallback; the offset kernels
- * (Floyd–Steinberg, Atkinson) keep their classic edge losses.
+ * Whether these options pass error on by cell shape rather than with an offset kernel: every family but
+ * square, squares "By shape", every order but scan, and any `weights` other than "shape". Only these runs
+ * use the nearest-cells fallback (unless `weights` is "none"); the offset kernels (Floyd–Steinberg,
+ * Atkinson) keep their classic edge losses.
  */
 export function usesGeometricKernel(o: Pick<CellMapDitherOptions, "family" | "kernel" | "order" | "weights">): boolean {
   return (o.weights ?? "shape") !== "shape" || o.order !== "scan" || o.family !== "square" || o.kernel === "geometric";

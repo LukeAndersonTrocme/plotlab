@@ -88,8 +88,8 @@ export function edgeKernel(map: CellMap, o: { strength: number }): Kernel {
 }
 
 /**
- * Ostromoukhov-style weights after Alliez & Kaplan (Eq. 3): each touching unvisited neighbour j gets
- * (aⱼ/aᵢ)·exp(−rᵢⱼ²/(2σ²)), r the centroid distance, normalised to sum to `strength`.
+ * Weights after Alexa & Kyprianidis 2015 (Eq. 3): each unvisited neighbour j, corner-only contacts
+ * included, gets (aⱼ/aᵢ)·exp(−rᵢⱼ²/(2σ²)), r the centroid distance, normalised to sum to `strength`.
  */
 export function akKernel(map: CellMap, o: { sigmaMm: number; strength: number }): Kernel {
   return {

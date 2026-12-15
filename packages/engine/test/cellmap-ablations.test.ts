@@ -79,6 +79,14 @@ describe("akKernel follows Eq. 3", () => {
     for (const { j, raw } of want) expect(taps.find((t) => t.j === j)!.w).toBeCloseTo((raw / total) * strength, 12);
     expect(taps.reduce((s, t) => s + t.w, 0)).toBeCloseTo(strength, 12);
   });
+  it("matches hand-worked weights on three cells in a row", () => {
+    // Areas 1, 1, 2; centroids at x = 0.5, 1.5, 3. From the middle cell, σ = 1:
+    // raw₀ = (1/1)·e^(−1/2) ≈ 0.6065, raw₂ = (2/1)·e^(−1.5²/2) ≈ 0.6493, normalised to 0.48297 and 0.51703.
+    const m = buildCellMap([rect(0, 1), rect(1, 2), rect(2, 4)], { xMm: 0, yMm: 0, widthMm: 4, heightMm: 1 });
+    const taps = akKernel(m, { sigmaMm: 1, strength: 1 }).taps(1, false, new Uint8Array(3));
+    expect(taps.find((t) => t.j === 0)!.w).toBeCloseTo(0.4829698, 6);
+    expect(taps.find((t) => t.j === 2)!.w).toBeCloseTo(0.5170302, 6);
+  });
 });
 
 describe("transfer", () => {
