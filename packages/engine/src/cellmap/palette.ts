@@ -1,4 +1,6 @@
-import { linearToOklab, parseHex, srgbToLinear } from "../colour.ts";
+import { linearToOklab, linearToSrgb, oklabToLinear, parseHex, srgbToLinear } from "../colour.ts";
+import { createRng } from "../rng.ts";
+import type { RawImage } from "../types.ts";
 import type { Quantise } from "./types.ts";
 
 export interface Paint {
@@ -142,4 +144,65 @@ function nearestOnTriangle(p: Vec3, a: Vec3, b: Vec3, c: Vec3): Vec3 {
   if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) return nearestOnSegment(p, b, c);
   const denom = 1 / (va + vb + vc), v = vb * denom, w = vc * denom;
   return [a[0] + ab[0] * v + ac[0] * w, a[1] + ab[1] * v + ac[1] * w, a[2] + ab[2] * v + ac[2] * w];
+}
+
+const SUGGEST_PIXELS = 20000, SUGGEST_ITERATIONS = 30;
+
+/**
+ * Up to `n` (2..16) paints that stand for the picture: k-means in OKLab over at most 20 000 pixels taken at a fixed
+ * stride, seeded k-means++ from `createRng(seed)`, at most 30 rounds. Duplicate colours merge; light to dark.
+ */
+export function suggestPalette(img: RawImage, n: number, seed: number): Paint[] {
+  if (!Number.isInteger(n) || n < 2 || n > 16) throw new Error("Ask for 2 to 16 paints");
+  const { channels, data } = img, total = img.width * img.height;
+  if (total === 0) throw new Error("The picture is empty");
+  const stride = Math.ceil(total / SUGGEST_PIXELS), count = Math.ceil(total / stride);
+  const pts = new Float64Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    const at = i * stride * channels;
+    const c = (k: number) => srgbToLinear(data[at + (channels === 1 ? 0 : k)]!);
+    pts.set(linearToOklab(c(0), c(1), c(2)), i * 3);
+  }
+  const rng = createRng(seed), centres = new Float64Array(n * 3), d2 = new Float64Array(count).fill(Infinity);
+  const distTo = (i: number, c: number): number =>
+    (pts[i * 3]! - centres[c * 3]!) ** 2 + (pts[i * 3 + 1]! - centres[c * 3 + 1]!) ** 2 + (pts[i * 3 + 2]! - centres[c * 3 + 2]!) ** 2;
+  let pick = Math.floor(rng() * count);
+  for (let c = 0; c < n; c++) {
+    centres.set(pts.subarray(pick * 3, pick * 3 + 3), c * 3);
+    let sum = 0;
+    for (let i = 0; i < count; i++) { d2[i] = Math.min(d2[i]!, distTo(i, c)); sum += d2[i]!; }
+    if (sum === 0) pick = Math.floor(rng() * count);
+    else {
+      let r = rng() * sum;
+      pick = count - 1;
+      for (let i = 0; i < count; i++) { r -= d2[i]!; if (r < 0) { pick = i; break; } }
+    }
+  }
+  const owner = new Int32Array(count).fill(-1);
+  for (let iter = 0; iter < SUGGEST_ITERATIONS; iter++) {
+    let moved = false;
+    for (let i = 0; i < count; i++) {
+      let best = 0, bestD = Infinity;
+      for (let c = 0; c < n; c++) { const d = distTo(i, c); if (d < bestD) { bestD = d; best = c; } }
+      if (owner[i] !== best) { owner[i] = best; moved = true; }
+    }
+    if (!moved) break;
+    const sums = new Float64Array(n * 3), sizes = new Int32Array(n);
+    for (let i = 0; i < count; i++) {
+      const c = owner[i]!;
+      sizes[c]!++;
+      for (let k = 0; k < 3; k++) sums[c * 3 + k]! += pts[i * 3 + k]!;
+    }
+    for (let c = 0; c < n; c++) if (sizes[c]! > 0) for (let k = 0; k < 3; k++) centres[c * 3 + k] = sums[c * 3 + k]! / sizes[c]!;
+  }
+  const hexes = new Set<string>();
+  for (let c = 0; c < n; c++) {
+    const lin = oklabToLinear(centres[c * 3]!, centres[c * 3 + 1]!, centres[c * 3 + 2]!);
+    hexes.add("#" + lin.map((v) => Math.round(clamp01(linearToSrgb(clamp01(v))) * 255).toString(16).padStart(2, "0")).join(""));
+  }
+  const paints = [...hexes].map((hex): Paint => {
+    const linear = parseHex(hex)!.map(srgbToLinear) as [number, number, number];
+    return { hex, name: hex, linear, lab: linearToOklab(...linear) };
+  });
+  return paints.sort((a, b) => b.lab[0] - a.lab[0]);
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { paintCertainty, paletteQuantise, parsePalette, projectToPalette, type Paint } from "../src/cellmap/index.ts";
+import { paintCertainty, paletteQuantise, parsePalette, projectToPalette, suggestPalette, type Paint } from "../src/cellmap/index.ts";
+import type { RawImage } from "../src/types.ts";
 
 describe("parsePalette", () => {
   it("returns [] for empty text", () => {
@@ -99,5 +100,36 @@ describe("projectToPalette", () => {
     const out = new Float64Array(6);
     projectToPalette(parsePalette("#ff0000, #000000"), Float64Array.of(9, 9, 9, 0.5, 0.1, 0.1), 3, out);
     close(Array.from(out), [0, 0, 0, 0.5, 0, 0]);
+  });
+});
+
+describe("suggestPalette", () => {
+  const flat = (): RawImage => {
+    const colours = [[1, 0, 0], [0, 0.5, 0], [0, 0, 1]];
+    const width = 30, height = 10, data = new Float32Array(width * height * 3);
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+      data.set(colours[Math.floor(x / 10)]!, (y * width + x) * 3);
+    }
+    return { width, height, channels: 3, data };
+  };
+  it("same image and seed give the same palette", () => {
+    const img = flat();
+    expect(suggestPalette(img, 4, 7)).toEqual(suggestPalette(img, 4, 7));
+  });
+  it("a picture of three flat colours, asked for 6, returns those 3", () => {
+    const got = suggestPalette(flat(), 6, 1).map((p) => p.hex);
+    const expected = [[1, 0, 0], [0, 0.5, 0], [0, 0, 1]].map((c) => c.map((v) => v * 255));
+    expect(got).toHaveLength(3);
+    const lab = (hex: string) => parsePalette(hex + ", #000")[0]!.lab[0];
+    const sorted = [...got].sort((a, b) => lab(b) - lab(a));
+    expect(got).toEqual(sorted);
+    for (const e of expected) {
+      const near = got.some((h) => [1, 3, 5].every((i, k) => Math.abs(parseInt(h.slice(i, i + 2), 16) - e[k]!) <= 1));
+      expect(near).toBe(true);
+    }
+  });
+  it("n out of range throws", () => {
+    expect(() => suggestPalette(flat(), 1, 1)).toThrow();
+    expect(() => suggestPalette(flat(), 17, 1)).toThrow();
   });
 });
