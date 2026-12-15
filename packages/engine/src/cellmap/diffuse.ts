@@ -126,7 +126,7 @@ export function diffusePriority(map: CellMap, values: Float64Array, kernel: Kern
  * For a visited cell i whose error no tap can take: search outwards through visited cells, ring by ring
  * over `map.neighbours`, and stop at the first ring R holding any unvisited cells. Each j in R gets
  * err·aᵢ/A (per channel, err = value − chosen) with A = Σ_{j∈R} aⱼ, so Σ aⱼ·(err·aᵢ/A) = err·aᵢ and mass is conserved. Returns the cells
- * changed (none when err is zero or no unvisited cell is reachable). Under "tone" each j in R gets err/|R| instead, whatever its area.
+ * changed (none when err is zero or no unvisited cell is reachable). Under "tone" the same weights apply without the aᵢ/aⱼ factor: each j in R gets err·aⱼ/A.
  */
 function passToNearestUnvisited(map: CellMap, v: Float64Array, channels: number, i: number, chosen: Float64Array, visited: Uint8Array, fallback: CellIndex | undefined, strength: number, transfer: CellTransfer = "mass"): number[] {
   const at = i * channels;
@@ -143,8 +143,8 @@ function passToNearestUnvisited(map: CellMap, v: Float64Array, channels: number,
       let area = 0;
       for (const j of reached) area += map.areas[j]!;
       for (let c = 0; c < channels; c++) {
-        const share = transfer === "tone" ? err[c]! / reached.length : (err[c]! * map.areas[i]!) / area;
-        for (const j of reached) v[j * channels + c]! += share;
+        const share = (err[c]! * map.areas[i]!) / area;
+        for (const j of reached) v[j * channels + c]! += transfer === "tone" ? (err[c]! * map.areas[j]!) / area : share;
       }
       return reached;
     }

@@ -113,6 +113,20 @@ describe("transfer", () => {
   });
 });
 
+describe("priority ring with unequal areas", () => {
+  // Cell 0 (area 1) touches cells 1 (area 2) and 2 (area 3); both are in the first ring.
+  const m = buildCellMap([rect(2, 3), rect(0, 2), rect(3, 6)], { xMm: 0, yMm: 0, widthMm: 6, heightMm: 1 });
+  it("gives each reached cell err·aj/A under tone, err·ai/A under mass", () => {
+    for (const [transfer, f] of [["tone", [2 / 5, 3 / 5]], ["mass", [1 / 5, 1 / 5]]] as const) {
+      const p = probe();
+      // Cell 0 (0.1) is the most certain; its error 0.1 rings out to cells 1 and 2, whose values start at 0.45.
+      diffusePriority(m, Float64Array.from([0.1, 0.45, 0.45]), { taps: () => [] }, p.quantise, 1, { transfer });
+      expect(p.seen[1]![1]! - 0.45).toBeCloseTo(0.1 * f[0]!, 12);
+      expect(p.seen[1]![2]! - 0.45).toBeCloseTo(0.1 * f[1]!, 12);
+    }
+  });
+});
+
 describe("zeta", () => {
   const strip = () => squareGrid({ xMm: 0, yMm: 0, widthMm: 5, heightMm: 1 }, 1);
   const kernel = (m: CellMap) => geometricKernel(m, 0, { forwardBias: 0 });
@@ -158,13 +172,17 @@ describe("mass is conserved under every weights × zeta", () => {
 
 describe("cellDitherMono accepts the new options", () => {
   const weights: CellWeights[] = ["shape", "edge", "ak", "none"];
-  for (const w of weights) {
-    it(`weights ${w} on squares with an offset kernel uses cells when not shape`, () => {
-      const ink = new Array(400).fill(0.4), o = { ...base, family: "square" as const, kernel: "floyd-steinberg" as const, weights: w };
-      const { assignment } = cellDitherMono(ink, grid, o);
-      expect(assignment.length).toBe(400);
+  const fs = () => cellDitherMono(new Array(400).fill(0.4), grid, { ...base, family: "square", kernel: "floyd-steinberg" }).assignment;
+  for (const w of weights.filter((x) => x === "edge" || x === "ak")) {
+    it(`weights ${w} on squares with an offset kernel uses cells, not the offset kernel`, () => {
+      const { assignment } = cellDitherMono(new Array(400).fill(0.4), grid, { ...base, family: "square", kernel: "floyd-steinberg", weights: w });
+      expect(Array.from(assignment)).not.toEqual(Array.from(fs()));
     });
   }
+  it("weights none on squares with an offset kernel is the per-cell threshold", () => {
+    const ink = Array.from(ramp()), { assignment, target } = cellDitherMono(ink, grid, { ...base, family: "square", kernel: "floyd-steinberg", weights: "none" });
+    for (let i = 0; i < 400; i++) expect(assignment[i]).toBe(target[i]! >= 0.5 ? 1 : 0);
+  });
   it("squares + floyd-steinberg differ from the offset kernel once weights is not shape", () => {
     const ink = new Array(400).fill(0.4), o = { ...base, family: "square" as const, kernel: "floyd-steinberg" as const };
     const a = cellDitherMono(ink, grid, o).assignment, b = cellDitherMono(ink, grid, { ...o, weights: "edge" }).assignment;
