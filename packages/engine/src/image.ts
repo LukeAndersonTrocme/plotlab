@@ -29,6 +29,19 @@ export function luminance(img: RawImage): Float32Array {
   return out;
 }
 
+/** Rec. 709 luminance of sRGB-decoded channels, one value per pixel, 0..1 (experimental tone option). A 1-channel image is grey and decoded the same way. */
+export function linearLuminance(img: RawImage): Float32Array {
+  const n = img.width * img.height, c = img.channels;
+  const out = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const r = srgbToLinear(img.data[i * c] ?? 0);
+    const g = c === 1 ? r : srgbToLinear(img.data[i * c + 1] ?? 0);
+    const b = c === 1 ? r : srgbToLinear(img.data[i * c + 2] ?? 0);
+    out[i] = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  }
+  return out;
+}
+
 /** sRGB-decoded linear RGB, 3 per pixel, row-major; one channel is grey, a fourth is ignored. */
 export function linearRgbFromImage(img: RawImage): Float64Array {
   const n = img.width * img.height, c = img.channels, out = new Float64Array(n * 3);

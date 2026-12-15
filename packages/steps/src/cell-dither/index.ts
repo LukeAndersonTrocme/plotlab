@@ -1,4 +1,4 @@
-import { cellDitherColour, cellDitherMono, defineStep, linearRgbFromImage, luminance, parsePalette, type RawImage, ownerRaster, seedParam, type CellDitherOptions, type CellFamily, type CellOrder, type Layer, type Layers, type OffsetKernelName, type ParamValues } from "@plotlab/engine";
+import { cellDitherColour, cellDitherMono, defineStep, linearLuminance, linearRgbFromImage, luminance, parsePalette, type RawImage, ownerRaster, seedParam, type CellDitherOptions, type CellFamily, type CellOrder, type Layer, type Layers, type OffsetKernelName, type ParamValues } from "@plotlab/engine";
 import { help } from "../help.generated.ts";
 
 const FAMILIES = ["square", "hex", "triangle", "voronoi"];
@@ -139,9 +139,9 @@ export const cellDither = defineStep({
   },
 });
 
-/** Ink density per pixel (0..1): 1 - luminance, or the luminance itself when inverted. Shared with the command line. */
-export function cellDitherInk(img: RawImage, invert: boolean): Float64Array {
-  const lum = luminance(img);
+/** Ink density per pixel (0..1): 1 - luminance, or the luminance itself when inverted. `linear` takes the luminance of sRGB-decoded channels (experimental). Shared with the command line. */
+export function cellDitherInk(img: RawImage, invert: boolean, linear = false): Float64Array {
+  const lum = linear ? linearLuminance(img) : luminance(img);
   const ink = new Float64Array(img.width * img.height);
   for (let i = 0; i < ink.length; i++) ink[i] = invert ? lum[i]! : 1 - lum[i]!;
   return ink;

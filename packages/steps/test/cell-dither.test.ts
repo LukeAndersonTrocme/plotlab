@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { applyStep, cellDitherMono, isVisible, loadRecipe, defaultParams, diffuse, geometricKernel, monoQuantise, resolveParams, scanOrder, type Image, type Ink, type Layers, type StepContext } from "@plotlab/engine";
 import { cellDither, createRegistry, dither } from "../src/index.ts";
 import { cellDitherInk, cellDitherOptions } from "../src/cell-dither/index.ts";
+import { linearLuminance, luminance, type RawImage } from "@plotlab/engine";
 
 const ink: Ink = { id: "k", name: "k", color: "#000", mix: "multiply", widthMm: 0.5 };
 const ctx: StepContext = { paper: { widthMm: 100, heightMm: 100 }, target: { kind: "raster", dpi: 300 }, inks: [ink], inkFor: () => ink, passOrder: "light-to-dark" };
@@ -145,6 +146,33 @@ describe("cell-dither", () => {
       return inked / area;
     };
     expect(Math.abs(tone(v2) - tone(v1)), `v1 ${tone(v1)} v2 ${tone(v2)}`).toBeLessThan(0.002);
+  });
+
+  describe("cellDitherInk tone option", () => {
+    // A 3-channel colour gradient: every pixel distinct, so each tone path is exercised.
+    const colour: RawImage = {
+      width: 16, height: 4, channels: 3,
+      data: Float32Array.from({ length: 16 * 4 * 3 }, (_, i) => ((i * 37) % 256) / 255),
+    };
+
+    it("with linear gives 1 - linearLuminance", () => {
+      const ink = cellDitherInk(colour, false, true);
+      const lin = linearLuminance(colour);
+      for (let i = 0; i < ink.length; i++) expect(ink[i]).toBeCloseTo(1 - lin[i]!, 12);
+    });
+
+    it("with linear and invert gives linearLuminance itself", () => {
+      const ink = cellDitherInk(colour, true, true);
+      const lin = linearLuminance(colour);
+      for (let i = 0; i < ink.length; i++) expect(ink[i]).toBeCloseTo(lin[i]!, 12);
+    });
+
+    it("default is unchanged: same as linear = false and as 1 - luminance", () => {
+      const def = cellDitherInk(colour, false);
+      expect(def).toEqual(cellDitherInk(colour, false, false));
+      const enc = luminance(colour);
+      for (let i = 0; i < def.length; i++) expect(def[i]).toBeCloseTo(1 - enc[i]!, 12);
+    });
   });
 
   it("shareByArea reaches the kernel", async () => {
