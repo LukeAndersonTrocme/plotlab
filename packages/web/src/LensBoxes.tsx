@@ -3,6 +3,7 @@ import type { Paper } from "@plotlab/engine";
 import { addBox, applyBox, applyLens, bandView, boxRect, fitLens, MAX_BOXES, moveBox, moveLens, removeBox, resizeBox, resizeLens, type Band, type Box, type Compare, type Rect } from "./compare.ts";
 import type { InspectTarget, InspectView } from "./protocol.ts";
 import { StageLayers } from "./StageView.tsx";
+import { FIT, visibleBox, viewBoxOf, type Zoom } from "./zoom.ts";
 
 const hits = (b: Rect, p: { x: number; y: number }, ex: number, ey: number) => p.x >= b.x && p.x <= b.x + b.w + ex && p.y >= b.y && p.y <= b.y + b.h + ey;
 
@@ -26,6 +27,8 @@ export type OverlayProps = {
   /** The step being looked at: what a newly drawn box shows. */
   looking: Band;
   onChange: (c: Compare) => void;
+  /** The canvas zoom (#107): labels and handles stay the same size on screen. */
+  zoom?: Zoom;
 };
 
 /**
@@ -39,7 +42,10 @@ export function LensBoxesCanvas(props: OverlayProps) {
   const { widthMm: w, heightMm: h } = props.paper;
   const aspect = w / h;
   const side = Math.min(w, h);
-  const fs = side * 0.035;
+  const zoom = props.zoom ?? FIT;
+  const full = { x: -5, y: -5, w: w + 10, h: h + 10 };
+  const vis = visibleBox(full, zoom);
+  const fs = (side * 0.035) / zoom.scale;
   const svg = useRef<SVGSVGElement>(null);
   const lensEl = useRef<SVGCircleElement>(null);
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, "");
@@ -49,7 +55,7 @@ export function LensBoxesCanvas(props: OverlayProps) {
   const under = c.bands[0] ?? "source";
   const inLens = c.bands[1] ?? under;
   const L = fitLens(c.lens, aspect);
-  const corner = side * 0.045;
+  const corner = (side * 0.045) / zoom.scale;
 
   // The scroll wheel resizes the lens, only while the pointer is over it (the page scrolls elsewhere).
   const latest = useRef(props);
@@ -58,7 +64,11 @@ export function LensBoxesCanvas(props: OverlayProps) {
     const el = lensEl.current;
     if (!el) return;
     const wheel = (e: WheelEvent) => {
+      // With ⌘ or Ctrl held, or a trackpad pinch (a ctrl-wheel), the canvas zooms instead (#107):
+      // let it through to the frame.
+      if (e.metaKey || e.ctrlKey) return;
       e.preventDefault();
+      e.stopPropagation();
       const p = latest.current;
       // In pixels: a wheel that scrolls by lines (about 3 a notch) or pages resizes as much as one by pixels.
       const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 800 : 1);
@@ -152,8 +162,11 @@ export function LensBoxesCanvas(props: OverlayProps) {
   const pill = (text: string, x: number, y: number, key: string, centre = false): ReactNode => {
     if (!text) return null; // a removed step, until the view catches up
     const tw = text.length * fs * 0.58 + fs;
-    const left = Math.max(0, Math.min(w - tw, centre ? x - tw / 2 : x));
-    const top = Math.max(0, Math.min(h - fs * 1.6, y));
+    // Kept on the paper, and in view when zoomed in.
+    const x0 = Math.max(0, vis.x), x1 = Math.min(w, vis.x + vis.w);
+    const y0 = Math.max(0, vis.y), y1 = Math.min(h, vis.y + vis.h);
+    const left = Math.max(x0, Math.min(x1 - tw, centre ? x - tw / 2 : x));
+    const top = Math.max(y0, Math.min(y1 - fs * 1.6, y));
     return (
       <g key={key} className="cmp-label" aria-hidden="true">
         <rect x={left} y={top} width={tw} height={fs * 1.6} rx={fs * 0.8} />
@@ -170,7 +183,7 @@ export function LensBoxesCanvas(props: OverlayProps) {
     <svg
       ref={svg}
       className={`preview compare-canvas ${c.layout}`}
-      viewBox={`-5 -5 ${w + 10} ${h + 10}`}
+      viewBox={viewBoxOf(full, zoom)}
       preserveAspectRatio="xMidYMid meet"
       aria-label="Compare stages"
       onPointerDown={down}
@@ -243,7 +256,7 @@ export function LensBoxesCanvas(props: OverlayProps) {
           </g>
         ))
       )}
-      {pill(props.labelOf(under) && `Under: ${props.labelOf(under)}`, fs * 0.5, fs * 0.5, "under")}
+      {pill(props.labelOf(under) && `Under: ${props.labelOf(under)}`, Math.max(0, vis.x) + fs * 0.5, Math.max(0, vis.y) + fs * 0.5, "under")}
     </svg>
   );
 }

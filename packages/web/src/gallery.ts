@@ -1,5 +1,5 @@
 import type { Recipe } from "@plotlab/engine";
-import { applyPreset, presets } from "@plotlab/steps";
+import { allSteps, applyPreset, presets, starterSteps } from "@plotlab/steps";
 import { autoCheckpoint } from "./checkpoints.ts";
 import { targetLabel } from "./setup.ts";
 import type { Checkpoint, ProjectStore } from "./storage/index.ts";
@@ -20,7 +20,28 @@ export interface GalleryItem {
   recipe: Recipe;
   /** What else it changes besides the steps (the output), or null. */
   change: string | null;
+  /**
+   * A ready-made picture of the real result (a path under the site's base), for a preset whose
+   * slow steps the gallery skips on your picture (#110); drawn on the sample, so it says Example.
+   */
+  example?: string;
 }
+
+/** The gallery's first tile (#110): start over from Ink density alone. Not a preset. */
+export const BUILD_OWN = "build-your-own";
+const BUILD_TITLE = "Build your own";
+
+/** Slow steps (run on demand), except Stroke order: drawing in traced order looks the same. */
+const SLOW = new Set(allSteps.filter((d) => d.cost === "on-demand" && d.id !== "order").map((d) => d.id));
+
+/** The recipe a tile gives you: the preset's, or Build your own's (untitled, from no preset). */
+function startFrom(current: Recipe, id: string): Recipe {
+  if (id !== BUILD_OWN) return applyPreset(current, id);
+  const { title: _t, preset: _p, edited: _e, ...rest } = current;
+  return { ...rest, input: "image", steps: starterSteps() };
+}
+
+const titleOf = (id: string) => (id === BUILD_OWN ? BUILD_TITLE : presets.find((x) => x.id === id)?.title);
 
 /** "Switches the output to …" when a preset changes the output; null when it keeps it. */
 export function presetChange(before: Recipe, after: Recipe): string | null {
@@ -30,10 +51,21 @@ export function presetChange(before: Recipe, after: Recipe): string | null {
 }
 
 export function galleryItems(current: Recipe, fit: Fit): GalleryItem[] {
-  return presets.map((p) => {
-    const recipe = fit(applyPreset(current, p.id)).recipe;
-    return { id: p.id, title: p.title, summary: p.summary, recipe, change: presetChange(current, recipe) };
-  });
+  const own: GalleryItem = {
+    id: BUILD_OWN,
+    title: BUILD_TITLE,
+    summary: "Just your picture and Ink density. Add the steps you want with +.",
+    recipe: fit(startFrom(current, BUILD_OWN)).recipe,
+    change: null,
+  };
+  return [
+    own,
+    ...presets.map((p) => {
+      const recipe = fit(applyPreset(current, p.id)).recipe;
+      const slow = p.steps.some((s) => SLOW.has(s.step));
+      return { id: p.id, title: p.title, summary: p.summary, recipe, change: presetChange(current, recipe), ...(slow && { example: `presets/${p.id}.png` }) };
+    }),
+  ];
 }
 
 /**
@@ -49,13 +81,17 @@ export async function pickPreset(
   fit: Fit,
   now?: number,
 ): Promise<{ recipe: Recipe; saved: { checkpoint: Checkpoint; created: boolean } | null; message: string }> {
-  const p = presets.find((x) => x.id === id);
-  if (!p) throw new Error(`unknown preset "${id}"`);
-  const saved = project ? await autoCheckpoint(project, { recipe: current, name: `Before “${p.title}”`, now }) : null;
-  const { recipe, note } = fit(applyPreset(current, id));
+  const title = titleOf(id);
+  if (!title) throw new Error(`unknown preset "${id}"`);
+  const saved = project ? await autoCheckpoint(project, { recipe: current, name: `Before “${title}”`, now }) : null;
+  const fitted = fit(startFrom(current, id));
+  const note = fitted.note;
+  // The work takes the preset's name; "· edited" shows after the first change (#108).
+  // Build your own is untitled.
+  const recipe: Recipe = id === BUILD_OWN ? fitted.recipe : { ...fitted.recipe, title, preset: id, edited: false };
   // "Switches the output to …" → "… and switched the output to …".
   const change = presetChange(current, recipe)?.replace(/^Switches/, "switched").replace(/^Changes/, "changed");
-  const applied = `Applied “${p.title}”${change ? ` and ${change}` : ""}.`;
+  const applied = id === BUILD_OWN ? "Started over with just Ink density: add the steps you want with +." : `Applied “${title}”${change ? ` and ${change}` : ""}.`;
   const after = saved ? " Your previous settings are saved as a checkpoint." : " Checkpoints are off, so it wasn't saved first: Back undoes this.";
   return { recipe, saved, message: applied + after + (note ? `\n${note}` : "") };
 }

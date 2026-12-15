@@ -1,15 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { budgetOnlyChange, describeEntry, enterAt, loadRecipe, sourceLabel, sourceStage, type AnyStep, type ExportFormat, type Recipe, type Source, type StageKind } from "@plotlab/engine";
-import { budgetCheck } from "@plotlab/machines";
-import { createRegistry } from "@plotlab/steps";
+import { budgetOnlyChange, describeEntry, enterAt, exportFormats, loadRecipe, sourceLabel, sourceStage, type AnyStep, type ExportFormat, type Recipe, type Source, type StageKind } from "@plotlab/engine";
+import { budgetCheck, builtinMachines, exportDevice } from "@plotlab/machines";
+import { createRegistry, presets } from "@plotlab/steps";
 import { defaultRecipe } from "./defaults.ts";
 import { HelpPanel } from "./Help.tsx";
+import { wikiLinks } from "./wikiLinks.generated.ts";
 import { PagePanel } from "./PagePanel.tsx";
 import { PassStrip, PlotPanel, usePlayback } from "./PlotPanel.tsx";
 import { fitSolo, framePlot, passBoxes, soloPlot } from "./plotmode.ts";
 import { fmtTime, setupSummary } from "./setup.ts";
 import { ModeSwitch, SetupChip } from "./Shell.tsx";
-import { canvasTarget, clickBox, lookingBand, compareTargetsOf, fitView, fromViewBlock, initialView, isPinned, openSetup, pin, readThumbSize, resizeThumbs, RESULT, select, selectedIndex, setCompare, setInkMix, setMode, sidebarSteps, SOURCE, stepSelection, toggleCompare, toggleSelect, togglePin, toggleSolo, toViewBlock, writeThumbSize, type ViewState } from "./view.ts";
+import { canvasTarget, clickBox, lookingBand, compareTargetsOf, fitView, fromViewBlock, initialView, isPinned, openSetup, pin, readThumbSize, resizeThumbs, RESULT, select, selectedIndex, setCompare, setZoom, pictureSpan, presetView, afterTravel, type PresetMark, setInkMix, setMode, sidebarSteps, SOURCE, stepSelection, toggleCompare, toggleSelect, togglePin, toggleSolo, toViewBlock, writeThumbSize, type ViewState } from "./view.ts";
 import { Strip } from "./Strip.tsx";
 import { addAt, moveToGap } from "./gaps.ts";
 import { STACK_KEY, STEP_DRAG, stripBoxes, thumbRenderSide, toggleBypass, type StripBox } from "./strip.ts";
@@ -17,6 +18,8 @@ import { isSplit, linkInks, markSplit, splitIntoCmyk, undoSplit, type SplitMark 
 import { laneProps } from "./laneProps.ts";
 import { StackPanel } from "./StackPanel.tsx";
 import { FourPanels, InkViewBar, panelsTitle } from "./InkViews.tsx";
+import { useZoomGestures, ZoomBar } from "./ZoomControls.tsx";
+import { RunProgress, useAfter } from "./Progress.tsx";
 import { inkCanvas } from "./inkview.ts";
 import { bandView, shiftRefusal, shownBands } from "./compare.ts";
 import { EMPTY_RUN, Runner, type RunState } from "./runner.ts";
@@ -24,7 +27,7 @@ import { decodeFile, loadSample, sampleSource } from "./sample.ts";
 import { canRedo, canUndo, commit, createHistory, preview, redo, undo, type History } from "./history.ts";
 import type { InspectTarget } from "./protocol.ts";
 import { failedRunCue } from "./failedRun.ts";
-import { StageView } from "./StageView.tsx";
+import { InkTips, StageView } from "./StageView.tsx";
 import { CompareBar, CompareCanvas, shiftHint, type BandOption } from "./Compare.tsx";
 import { StepList, type SidebarCards } from "./StepList.tsx";
 import { CheckpointSidebar } from "./CheckpointSidebar.tsx";
@@ -37,7 +40,10 @@ import { once } from "./once.ts";
 import { registerKeeper } from "./prune.ts";
 import { attachThumbnail, checkpointLabel, createCheckpoint, restoreSafely } from "./checkpoints.ts";
 import { galleryItems, pickPreset, type GalleryItem } from "./gallery.ts";
+import { labelOnlyChange, markEdited, renamed } from "./title.ts";
+import { WorkTitle } from "./WorkTitle.tsx";
 import { focusOf, shortcut } from "./keys.ts";
+import { presetFromUrl } from "./presetUrl.ts";
 import { PresetGallery, type GalleryThumb } from "./PresetGallery.tsx";
 import { openImage, readView, SAMPLE_NAME, saveView, startSession } from "./session.ts";
 import { defaultLocalStorage, openLibrary, type Checkpoint, type Library, type ProjectStore, type Source as StoredSource } from "./storage/index.ts";
@@ -141,8 +147,11 @@ function Editor(props: { hidden: boolean }) {
     const e = enterAt(r, entry.current.stage, registry);
     return { recipe: e.recipe, note: describeEntry(entry.current.label, entry.current.stage, e) };
   };
+  const sourceShape = useRef<{ width: number; height: number } | null>(null);
   /** Show a decoded source. Every way in (startup, open, restore) goes through here, then `enter`. */
   const takeSource = (src: Source, name: string, key: string) => {
+    // The picture's shape, to share it out between a preset's strips (#109); an SVG has none.
+    sourceShape.current = "widthMm" in src ? null : { width: src.width, height: src.height };
     entry.current = { stage: sourceStage(src), label: name === "sample" ? "the sample" : sourceLabel(name, src) };
     runner.setSource(src, key);
     setSourceName(name);
@@ -190,6 +199,17 @@ function Editor(props: { hidden: boolean }) {
       runner.dispose();
     };
   }, [runner]);
+
+  // A link like /plotlab/?preset=<id> opens that preset once the project is up; the parameter is then dropped from the URL.
+  const urlPresetDone = useRef(false);
+  useEffect(() => {
+    if (!ready || urlPresetDone.current) return;
+    urlPresetDone.current = true;
+    const { id, unknown, rest } = presetFromUrl(window.location.search, presets.map((p) => p.id));
+    if (id) void choosePreset(id, true);
+    else if (unknown !== null) setNotice((n) => (n ? `${n}\nNo preset called "${unknown}".` : `No preset called "${unknown}".`));
+    if (id || unknown !== null) window.history.replaceState(null, "", window.location.pathname + rest + window.location.hash);
+  }, [ready]);
 
   // Autosave what's committed (not every mid-drag preview) into the open project.
   useEffect(() => {
@@ -242,7 +262,8 @@ function Editor(props: { hidden: boolean }) {
     }
     const r = recipeRef.current;
     try {
-      const cp = await createCheckpoint(project, { recipe: r, name });
+      // A checkpoint is named after the work unless a name is given (#108).
+      const cp = await createCheckpoint(project, { recipe: r, name: name ?? r.title });
       addPicture(project, cp, r);
       setSaved((n) => n + 1);
       confirmSaved(message ?? (sidebar ? "Checkpoint saved." : "Checkpoint saved. Press S to see your checkpoints."));
@@ -311,7 +332,8 @@ function Editor(props: { hidden: boolean }) {
     setGallery(items);
     setGalleryThumbs({});
     runner.gallery(
-      items.map((i) => ({ key: i.id, recipe: i.recipe })),
+      // Presets with an example picture aren't drawn on yours (their slow steps would be skipped).
+      items.filter((i) => !i.example).map((i) => ({ key: i.id, recipe: i.recipe })),
       gallerySide(),
       (key, png) => setGalleryThumbs((t) => ({ ...t, [key]: png })),
     );
@@ -321,7 +343,8 @@ function Editor(props: { hidden: boolean }) {
     runner.closeGallery();
   };
   /** Picking a preset saves the current settings as a checkpoint first, then replaces the steps. */
-  const choosePreset = async (id: string) => {
+  const choosePreset = async (id: string, keepNotice = false) => {
+    const say = (m: string) => setNotice((n) => (keepNotice && n ? `${n}\n${m}` : m));
     const before = recipeRef.current;
     closeGallery();
     try {
@@ -333,10 +356,18 @@ function Editor(props: { hidden: boolean }) {
         setSaved((n) => n + 1);
       }
       setDirty(false);
-      apply(r.recipe, false);
-      setNotice(r.message);
+      // The preset opens compare with all its steps (#109). Set the view first, so the run
+      // this sends already draws the strips; Back across the pick brings back the old view.
+      const was = viewRef.current;
+      const from = historyRef.current.base;
+      const v = presetView(was, r.recipe, pictureSpan(r.recipe.paper, r.recipe.layout, sourceShape.current));
+      viewRef.current = v;
+      setView(v);
+      const after = apply(r.recipe, false);
+      presetMark.current = after ? { before: from, after, was: was.compare, now: v.compare } : null;
+      say(r.message);
     } catch (e) {
-      setNotice(`Couldn't save your settings as a checkpoint first, so the preset wasn't applied: ${errText(e)}`);
+      say(`Couldn't save your settings as a checkpoint first, so the preset wasn't applied: ${errText(e)}`);
     }
   };
 
@@ -390,23 +421,37 @@ function Editor(props: { hidden: boolean }) {
     }
   };
 
-  const apply = (next: Recipe, proxy: boolean, _step?: AnyStep) => {
+  /** The last preset pick, so Back and Forward across it bring its comparison along (#109). */
+  const presetMark = useRef<PresetMark | null>(null);
+  /** Records an edit (a Back step unless `proxy`) and runs it; returns the recipe as recorded. */
+  const apply = (proposed: Recipe, proxy: boolean, _step?: AnyStep): Recipe | undefined => {
     if (!ready) return;
+    // After a preset, the first real change shows "· edited" by the title (#108).
+    const next = markEdited(recipeRef.current, proposed);
     // A drag previews; releasing commits, so one drag is one Back step.
     setHistory((h) => (proxy ? preview(h, next) : commit(h, next)));
     // The time budget only changes the readout, which is computed from the last estimate.
-    if (budgetOnlyChange(recipe, next)) return;
+    if (budgetOnlyChange(recipe, next) || labelOnlyChange(recipe, next)) return next;
     // On-demand steps' own settings wait for their Run button; the worker holds them back.
     if (!live) {
       setDirty(true);
-      return;
+      return next;
     }
+    // A run that goes out replaces one that was cancelled (its Update button).
+    if (!proxy) setDirty(false);
     send(next, proxy);
+    return next;
   };
 
   const travel = (move: typeof undo) => {
     const h = move(history);
     if (h === history) return;
+    const across = afterTravel(presetMark.current, history.base, h.base);
+    if (across) {
+      const v = setCompare(viewRef.current, across.compare);
+      viewRef.current = v;
+      setView(v);
+    }
     setHistory(h);
     setNotice(null);
     if (live) send(h.present, false);
@@ -436,6 +481,24 @@ function Editor(props: { hidden: boolean }) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  // A slow run (#114): its progress, and Cancel. Shown once a run reports progress, or has
+  // taken more than a second (a step that doesn't report still gets Cancel).
+  const working = run.busy || exporting !== null;
+  const slowRun = useAfter(working, 1000);
+  const progressDef = run.progress ? registry.get(recipe.steps[run.progress.index]?.step ?? "") : undefined;
+  const cancelRun = () => {
+    if (!runner.cancel()) return;
+    // A cancelled export says so itself (its promise fails with "Export cancelled.").
+    if (exporting) return;
+    if (progressDef?.cost === "on-demand") setNotice(`Cancelled ${progressDef.title}. What was on the canvas stays; press Run when you're ready.`);
+    else {
+      setDirty(true);
+      setNotice("Cancelled. The canvas shows the last finished result, which may not match your settings: press Update to run again.");
+    }
+  };
+  // Chisel-tip pens (#122): the canvas draws their lines as the tip sweeps them.
+  const inkTips = useMemo(() => new Map(recipe.inks.flatMap((k) => (k.tip ? [[k.id, k.tip] as const] : []))), [recipe.inks]);
+
   const inspect = canvasTarget(view, recipe);
   /** Chain position of the selected step, or -1. */
   const selected = selectedIndex(view, recipe);
@@ -450,6 +513,9 @@ function Editor(props: { hidden: boolean }) {
     const strips = JSON.stringify(compareTargetsOf(next, r)) !== JSON.stringify(runner.compare);
     if (canvasTarget(next, r) !== runner.inspect || strips || thumbSide(next) !== runner.thumbs || passSide(next) !== runner.passes) send(r, false);
   };
+  // Canvas zoom (#107): the wheel, pinch and drag on the canvas, and the bar under it.
+  const zoomTo = (z: ViewState["zoom"]) => changeView(setZoom(viewRef.current, z));
+  const zoomer = useZoomGestures(view.zoom, zoomTo);
   /** A chain edit from the strip that ends with a step selected (in lane `lane`, if given): the canvas shows that step. */
   const applySelecting = (next: Recipe, id: string, lane?: string) => {
     if (!ready) return;
@@ -585,23 +651,24 @@ function Editor(props: { hidden: boolean }) {
       download(f.name, f.data, f.mime);
       setNotice(f.notes.length ? f.notes.join("\n") : null);
     } catch (e) {
-      setNotice(`Export failed: ${e instanceof Error ? e.message : String(e)}`);
+      setNotice(e instanceof Error && e.message === "Export cancelled." ? e.message : `Export failed: ${e instanceof Error ? e.message : String(e)}`);
     } finally {
       setExporting(null);
     }
   };
 
   /**
-   * Send to plotter. No plotter driver exists yet (ADR 0004: drivers come later; the machine
-   * profile's protocol is "svg"), so sending is the existing plotter export: the SVG to open in
-   * the plotter's own software. `PlotPanel` keeps it off for digital targets (`sendState`).
+   * Send to plotter. No plotter driver exists yet (ADR 0004: drivers come later), so sending
+   * is the machine's own plotter export: HPGL for an HPGL machine, else the SVG to open in the
+   * plotter's own software. `PlotPanel` keeps it off for digital targets (`sendState`).
    */
   const sendToPlotter = async () => {
-    setExporting("svg");
+    const format = exportFormats(recipe.target, exportDevice(builtinMachines[recipe.machine]))[0]!;
+    setExporting(format);
     try {
-      const f = await runner.export(recipe, "svg", stem);
+      const f = await runner.export(recipe, format, stem);
       download(f.name, f.data, f.mime);
-      setNotice([`Saved ${f.name} for the plotter. plotlab can't drive a plotter directly yet: open this file in your plotter's own software to plot it.`, ...f.notes].join("\n"));
+      setNotice([`Saved ${f.name} for the plotter. plotlab can't drive a plotter directly yet: send this file with your plotter's own software.`, ...f.notes].join("\n"));
     } catch (e) {
       setNotice(`Couldn't make the plotter file: ${errText(e)}`);
     } finally {
@@ -678,7 +745,8 @@ function Editor(props: { hidden: boolean }) {
     >
       <header className="top">
         <strong className="brand">plotlab</strong>
-        <span className="project-name" title={projectName}>
+        <WorkTitle recipe={recipe} onRename={(title) => apply(renamed(recipe, title), false)} />
+        <span className="project-name" title={`Image: ${projectName}`}>
           {projectName}
         </span>
         <span className="history-btns">
@@ -825,7 +893,12 @@ function Editor(props: { hidden: boolean }) {
             )}
             {compare && <CompareBar compare={compare} chain={recipe} selected={selected} options={boxes.map(bandOption)} looking={lookingBand(view, recipe)} aspect={recipe.paper.widthMm / recipe.paper.heightMm} onChange={(c) => changeView(setCompare(viewRef.current, c))} />}
           </div>
-          <div className={`canvas-frame${failCue?.dim ? " failed" : ""}`}>
+          <div
+            ref={zoomer.frame}
+            className={`canvas-frame${failCue?.dim ? " failed" : ""}${view.zoom.scale > 1 ? " zoomed" : ""}${zoomer.space ? " space-pan" : ""}${zoomer.panning ? " panning" : ""}`}
+            {...zoomer.handlers}
+          >
+          <InkTips.Provider value={inkTips}>
           {failCue && (
             <div className="failed-note" role="alert">
               {failCue.message}
@@ -846,6 +919,7 @@ function Editor(props: { hidden: boolean }) {
               showTravel={showTravel && recipe.target.kind === "plotter"}
               busy={run.busy}
               onChange={(c) => changeView(setCompare(viewRef.current, c))}
+              zoom={view.zoom}
             />
           ) : inks?.panels ? (
             <FourPanels
@@ -858,6 +932,7 @@ function Editor(props: { hidden: boolean }) {
               hidden={hidden}
               showTravel={showTravel && recipe.target.kind === "plotter" && (!inspected || inspected.kind === "plot")}
               underlay={showSource && inspect !== "source" ? run.underlay : null}
+              zoom={view.zoom}
             />
           ) : (
           <StageView
@@ -870,7 +945,18 @@ function Editor(props: { hidden: boolean }) {
             inks={inks ? { focus: inks.focus, otherInks: inks.otherInks, opaque: inks.opaque, order: inks.order } : undefined}
             empty={run.busy ? "Working…" : "Nothing to show at this stage"}
             head={head}
+            zoom={view.zoom}
           />
+          )}
+          </InkTips.Provider>
+          <ZoomBar zoom={view.zoom} onZoom={zoomTo} />
+          {working && (run.progress || slowRun) && (
+            <RunProgress
+              className="on-canvas"
+              label={progressDef ? `${exporting ? "Exporting" : "Running"}: ${progressDef.title}…` : exporting ? "Exporting…" : "Working…"}
+              fraction={run.progress?.fraction ?? null}
+              onCancel={cancelRun}
+            />
           )}
           </div>
         </section>
@@ -958,8 +1044,11 @@ function Editor(props: { hidden: boolean }) {
                 onChange={(r, proxy, step) => apply(r, proxy, step)}
                 onRun={() => {
                   setDirty(false);
+                  setNotice(null);
                   send(recipe, false, true);
                 }}
+                progress={run.busy ? run.progress : null}
+                onCancel={cancelRun}
                 onHelp={setHelp}
                 onNotice={setNotice}
                 onSuggest={(n, seed) => runner.suggest(n, seed)}
@@ -1010,6 +1099,7 @@ function Editor(props: { hidden: boolean }) {
       </main>
       {view.mode === "design" && (
         <Strip
+          progress={run.busy ? run.progress : null}
           recipe={recipe}
           registry={registry}
           boxes={boxes}
@@ -1069,7 +1159,7 @@ function Editor(props: { hidden: boolean }) {
         </div>
       )}
       {gallery && <PresetGallery items={gallery} thumbs={galleryThumbs} onPick={(id) => void choosePreset(id)} onClose={closeGallery} />}
-      {help && <HelpPanel markdown={help.help} onClose={() => setHelp(null)} />}
+      {help && <HelpPanel markdown={help.help} links={wikiLinks[help.id]} onClose={() => setHelp(null)} />}
     </div>
   );
 }

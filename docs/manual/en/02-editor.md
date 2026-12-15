@@ -9,7 +9,10 @@ right, and the **recipe strip** along the bottom.
 
 From left to right:
 
-- **The project name.** The sample is called *Sample image*.
+- **The title** of your work. Picking a preset names it after the preset, and *· edited*
+  appears once you change anything. Click the title to rename it. **Save checkpoint**
+  uses it as the checkpoint's name.
+- **The image name.** The sample is called *Sample image*.
 - **Back** (←) and **Forward** (→): undo and redo. See §5.4.
 - **Presets**: ready-made looks. See §5.1.
 - **The three modes**, **Design**, **Page** and **Plot** (§2.5).
@@ -20,6 +23,10 @@ From left to right:
   slow recipes; an **Update** button then appears when there are changes to apply.
 - **＋ Save** saves a checkpoint, **Checkpoints** shows or hides your saved versions
   (§5.5), and **↺ Reset** goes back to the default recipe and keeps your image (§5.4).
+
+In a narrower window the top bar makes room. The buttons drop their labels (their tooltips
+keep them), the setup chip drops the machine and then the orientation, and a long title or
+image name is cut short with *…*. The time estimate always stays.
 
 ## The canvas
 
@@ -34,6 +41,19 @@ Beside the figures are these switches:
 - **Compare stages**: look at two or more steps at once (§5.2). This switch is only there
   in Design mode.
 
+**Zoom in** to check fine detail, for example whether hatching lines cross. Lines are drawn
+at the pen's real width, so what you see close up is what the pen will draw.
+
+- Scroll, or pinch on a trackpad, over the picture. It zooms around the pointer.
+- Drag to move around while zoomed in. Where a drag already does something (moving the
+  lens, drawing a box), hold Space while you drag, or drag with the middle mouse button.
+- The bar at the bottom right has **−**, a slider and **+**. The percentage shows how close
+  you are; click it to see the whole page again (100%).
+- When comparing stages, all the strips zoom together. Over the lens, scrolling still
+  resizes the lens; hold ⌘ (Ctrl on Windows and Linux) or pinch to zoom there instead.
+
+The zoom is only how you look at the work: it isn't saved with the recipe.
+
 ## The sidebar
 
 What the sidebar shows depends on the mode:
@@ -41,6 +61,16 @@ What the sidebar shows depends on the mode:
 - **Design**: a card for each step, with its settings. On each card, **?** opens the step's
   help, **Pin** keeps the card in view while you look at another step, **↑** and **↓**
   move the step, and **✕** removes it. At the top is **Open image, SVG or recipe…**.
+  Each number has a slider and a box to type in. A typed number is kept as typed, and
+  pulled back into range when you leave the box. Sizes that matter most when small (Dither
+  dot size, Stipple spacing and dot size, Turing feature size) have sliders that give the
+  small values more room. Turing's feature size gives most of its slider to 2–4 mm.
+  When a step can't give you quite what you asked for (too many dots, features too fine
+  for the page), its card says so in an amber note, with what to change.
+  Slow steps (Reaction–diffusion, Stipple, Stroke order) wait for their **Run** button.
+  While one runs, a bar shows how far it has got, on its card, on its box in the recipe
+  strip and over the canvas. **Cancel** stops it and leaves the canvas as it was. Any run
+  that takes more than a second gets a **Cancel** too.
 - **Page**: paper, pens and machine (§5.7).
 - **Plot**: the time breakdown, the replay and the downloads (§5.8).
 
@@ -77,3 +107,5 @@ On Windows and Linux, use Ctrl where this says ⌘.
 | **⌘S** | Save a checkpoint |
 | **S** | Show or hide the checkpoints |
 | **Alt+←** / **Alt+→** | Move the selected step left or right in the strip |
+| **Space** + drag | Move around the zoomed-in canvas |
+| **⌘** + scroll | Zoom over the lens, instead of resizing it |

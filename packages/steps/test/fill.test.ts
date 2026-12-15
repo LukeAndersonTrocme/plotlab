@@ -24,6 +24,30 @@ describe("bandPattern", () => {
     const p = { ...P, mapping: "cycle", skipLightest: true };
     expect([2, 3, 4, 5].map((l) => bandPattern(l, 0.5, 5, p).angle)).toEqual([0, 90, 45, 135]);
   });
+  it("cycle: turn with darkness adds to each band's direction (#112)", () => {
+    const p = { ...P, mapping: "cycle", skipLightest: true, angleSpread: 40 };
+    // Tones 0.25, 0.5, 0.75, 1 → 10°, 20°, 30°, 40° on top of 0, 90, 45, 135.
+    expect([2, 3, 4, 5].map((l) => bandPattern(l, l / 4 - 0.25, 5, p).angle)).toEqual([10, 110, 75, 175]);
+  });
+  it("the curve puts most of the turn in the dark bands; 0 is steady", () => {
+    const steady = { ...P, angle: 0, angleSpread: 90, turnCurve: 0 };
+    expect(bandPattern(2, 0.5, 3, steady).angle).toBe(45);
+    const curved = { ...steady, turnCurve: 1 };
+    // t^(1 + 4c): half-dark turns 90 · 0.5⁵ ≈ 2.8°, the darkest still the whole 90°.
+    expect(bandPattern(2, 0.5, 3, curved).angle).toBeCloseTo(90 * 0.5 ** 5);
+    expect(bandPattern(3, 1, 3, curved).angle).toBe(90);
+    const cyc = { ...curved, angle: 45, mapping: "cycle", skipLightest: true };
+    expect(bandPattern(3, 0.5, 5, cyc).angle).toBeCloseTo(90 + 90 * 0.5 ** 5);
+  });
+  it("v1 recipes in cycle mode keep their look: a hidden turn is set to 0", () => {
+    const m = fill.migrate!({ ...P, mapping: "cycle", angleSpread: 30 }, 1);
+    expect(m.params.angleSpread).toBe(0);
+    expect(fill.migrate!({ ...P, mapping: "continuous", angleSpread: 30 }, 1).params.angleSpread).toBe(30);
+  });
+  it("the per-band table sits right after the angle settings", () => {
+    const names = Object.keys(fill.params);
+    expect(names.indexOf("overrides")).toBe(names.indexOf("turnCurve") + 1);
+  });
   it("an override for one band wins", () => {
     const p = { ...P, overrides: { "3": { spacing: 7, angle: 12 } } };
     expect(bandPattern(3, 0.9, 3, p)).toEqual({ spacing: 7, angle: 12 });

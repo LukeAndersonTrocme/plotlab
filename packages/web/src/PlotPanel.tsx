@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { FORMAT_LABEL, type ExportFormat, type Plot, type Recipe, type StepRegistry } from "@plotlab/engine";
-import type { PlotEstimate } from "@plotlab/machines";
+import { builtinMachines, exportDevice, type PlotEstimate } from "@plotlab/machines";
 import { advance, frameLabel, movePass, orderedPasses, outputFormats, sendState, startPlay, timeRows, type PassBox } from "./plotmode.ts";
 import type { StepInfo } from "./protocol.ts";
 import { fmtTime } from "./setup.ts";
@@ -77,7 +77,7 @@ export function PlotPanel(props: {
   const { recipe: r, plot, estimate: e, playback: pb } = props;
   const plotter = r.target.kind === "plotter";
   const send = sendState(r.target, !!plot && plot.layers.some((l) => l.paths.length > 0));
-  const formats = outputFormats(r.target);
+  const formats = outputFormats(r.target, exportDevice(builtinMachines[r.machine]));
   const lines = !!props.shown?.layers.some((l) => l.paths.length > 0);
 
   return (

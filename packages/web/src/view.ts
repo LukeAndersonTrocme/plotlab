@@ -1,5 +1,7 @@
 import type { InspectTarget } from "./protocol.ts";
-import { compareTargets, pruneCompare, readCompare, shiftAdd, shiftRefusal, thisVsBefore, type Band, type Compare } from "./compare.ts";
+import { FIT, type Zoom } from "./zoom.ts";
+import { placeOnPaper, type Layout as PageLayout, type Paper } from "@plotlab/engine";
+import { allStages, compareTargets, pruneCompare, readCompare, shiftAdd, shiftRefusal, thisVsBefore, type Band, type Compare, type Span } from "./compare.ts";
 
 /**
  * The web UI's view state: what the screen shows, as opposed to the recipe (what gets made).
@@ -57,6 +59,8 @@ export interface ViewState {
   otherInks: boolean;
   /** How the stacked inks mix on the canvas: see-through (multiply), or opaque in pass order. Not saved; never the export. */
   inkMix: InkMix;
+  /** How far the canvas is zoomed in, and where (`zoom.ts`); every canvas shares it. Not saved. */
+  zoom: Zoom;
 }
 
 export type InkPanels = "stacked" | "four";
@@ -74,6 +78,7 @@ export const initialView: ViewState = {
   inkPanels: "stacked",
   otherInks: true,
   inkMix: "see-through",
+  zoom: FIT,
 };
 
 const clampThumb = (px: number) => Math.round(Math.min(THUMB.max, Math.max(THUMB.min, px)));
@@ -205,6 +210,47 @@ export function fitView(v: ViewState, before: Chain, after: Chain): ViewState {
 /** The “Compare stages” toggle: on, it compares the selected step with the one before it. */
 export function toggleCompare(v: ViewState, chain: Chain): ViewState {
   return { ...v, compare: v.compare ? null : thisVsBefore(chain, selectedIndex(v, chain)) };
+}
+
+/** Where the picture lies on the paper, as fractions of its width (across) and height (down). */
+export type PictureSpan = { across: Span; down: Span };
+
+/** The picture's place on the paper, from its shape (pixels) and the page layout; undefined without one. */
+export function pictureSpan(paper: Paper, layout: PageLayout, shape: { width: number; height: number } | null): PictureSpan | undefined {
+  if (!shape) return undefined;
+  const { frame: f } = placeOnPaper(shape, paper, layout);
+  return {
+    across: [f.xMm / paper.widthMm, (f.xMm + f.widthMm) / paper.widthMm],
+    down: [f.yMm / paper.heightMm, (f.yMm + f.heightMm) / paper.heightMm],
+  };
+}
+
+/**
+ * Picking a preset compares all its steps (#109): side by side, or top to bottom if you were,
+ * the strips sharing out the picture (`span`; the paper without one).
+ */
+export function presetView(v: ViewState, chain: Chain, span?: PictureSpan): ViewState {
+  const layout = v.compare?.layout === "rows" ? "rows" : "cols";
+  return { ...v, compare: allStages(chain, layout, layout === "rows" ? span?.down : span?.across) };
+}
+
+/**
+ * The comparisons on either side of a preset pick. History holds recipes, not the view, so
+ * the pick is remembered here: Back across it brings back the comparison you had, Forward
+ * the preset's. Recipes are matched by identity, as History keeps them.
+ */
+export type PresetMark = { before: Chain; after: Chain; was: Compare | null; now: Compare | null };
+
+/** The comparison to show after Back or Forward from `from` to `to`, or undefined to keep it. */
+export function afterTravel(mark: PresetMark | null, from: Chain, to: Chain): { compare: Compare | null } | undefined {
+  if (mark && from === mark.after && to === mark.before) return { compare: mark.was };
+  if (mark && from === mark.before && to === mark.after) return { compare: mark.now };
+  return undefined;
+}
+
+/** Zoom the canvas (#107): a view change, never a recipe edit. */
+export function setZoom(v: ViewState, zoom: Zoom): ViewState {
+  return zoom === v.zoom ? v : { ...v, zoom };
 }
 
 export function setCompare(v: ViewState, compare: Compare | null): ViewState {

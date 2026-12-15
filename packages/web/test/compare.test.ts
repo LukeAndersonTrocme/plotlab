@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addBox, applyBox, applyLens, bandView, boxRect, DEFAULT_BOX, fitLens, MAX_BOXES, MAX_LENS, MIN_BOX, MIN_LENS, moveBox, moveLens, removeBox, resizeBox, resizeLens, setBoxStep, setInLens, setUnder, shiftAdd, shiftRefusal, shownBands } from "../src/compare.ts";
-import { applySplits, bandInUse, stripView, nextBand, addBand, compareTargets, dragSplit, everyStep, evenSplits, makeCompare, MAX_STRIPS, MIN_GAP, pruneCompare, readCompare, removeBand, setBand, setLayout, thisVsBefore, type Compare } from "../src/compare.ts";
+import { allStages, applySplits, bandInUse, evenOut, snapSplit, SNAP_ZONE, stripView, nextBand, addBand, compareTargets, dragSplit, everyStep, evenSplits, makeCompare, MAX_STRIPS, MIN_GAP, pruneCompare, readCompare, removeBand, setBand, setLayout, thisVsBefore, type Compare } from "../src/compare.ts";
 
 /** Only the step ids (and whether a step is on) matter to the comparison. */
 const chain = (...ids: string[]) => ({ steps: ids.map((id) => ({ id, enabled: !id.endsWith("-off") })) });
@@ -39,6 +39,33 @@ describe("compare: a new comparison", () => {
     const long = chain("a", "b", "c", "d", "e", "f", "g");
     expect(everyStep(long).bands).toEqual(["source", "c", "d", "e", "f", "g"]);
     expect(everyStep(long).bands).toHaveLength(MAX_STRIPS);
+  });
+
+  it("a preset's first look (#109): the source, then every step that's on, evenly spaced side by side", () => {
+    const c = allStages(chain("tone", "dither-off", "fill", "order"));
+    expect(c.layout).toBe("cols");
+    expect(c.bands).toEqual(["source", "tone", "fill", "order"]);
+    expect(c.splits).toEqual(evenSplits(4));
+  });
+
+  it("a preset's first look drops the source first when the steps fill all six strips", () => {
+    expect(allStages(chain("a", "b", "c", "d", "e", "f")).bands).toEqual(["a", "b", "c", "d", "e", "f"]);
+    expect(allStages(chain("a", "b", "c", "d", "e")).bands).toEqual(["source", "a", "b", "c", "d", "e"]);
+  });
+
+  it("a preset's first look with more than six steps keeps the last six", () => {
+    expect(allStages(chain("a", "b", "c", "d", "e", "f", "g")).bands).toEqual(["b", "c", "d", "e", "f", "g"]);
+  });
+
+  it("a preset's first look spreads the strips evenly over the picture, not the paper", () => {
+    // The picture covers the middle half of the paper: each strip shows a quarter of it.
+    const c = allStages(chain("tone", "fill", "order"), "cols", [0.25, 0.75]);
+    expect(c.splits).toEqual([0.375, 0.5, 0.625]);
+  });
+
+  it("a picture too narrow for its strips gets them spread over the paper instead", () => {
+    const c = allStages(chain("a", "b", "c", "d", "e", "f"), "cols", [0.45, 0.55]);
+    expect(c.splits).toEqual(evenSplits(6));
   });
 
   it("a shortcut keeps the layout you were using", () => {
@@ -524,5 +551,43 @@ describe("compare: review fixes (#76)", () => {
     expect(out.boxes).toEqual(c.boxes);
     // With no boxes left either, comparing turns off as before.
     expect(pruneCompare(boxesOf("fill", { x: 0.1, y: 0.1, w: 0.2, h: 0.2, step: "fill" }), chain("tone"))).toBeNull();
+  });
+});
+
+describe("compare: dividers snap to even splits", () => {
+  it("a divider within the snap zone of an even position lands on it; elsewhere it moves freely", () => {
+    expect(SNAP_ZONE).toBe(0.02);
+    expect(snapSplit(0.345, 3)).toBeCloseTo(1 / 3);
+    expect(snapSplit(0.66, 3)).toBeCloseTo(2 / 3);
+    expect(snapSplit(0.36, 3)).toBe(0.36);
+    expect(snapSplit(0.49, 2)).toBe(0.5);
+    expect(snapSplit(0.47, 2)).toBe(0.47);
+  });
+
+  it("dragging snaps unless snapping is off (Alt); the keyboard nudge never snaps", () => {
+    const c = makeCompare(["source", "tone", "order"]);
+    const off = dragSplit(c, 0, 0.1);
+    expect(dragSplit(off, 0, 0.32, { snap: true }).splits[0]).toBeCloseTo(1 / 3);
+    expect(dragSplit(off, 0, 0.32).splits[0]).toBe(0.32);
+  });
+
+  it("a snap never pushes a divider past its neighbour", () => {
+    let c = makeCompare(["source", "tone", "order"]);
+    c = dragSplit(c, 1, 0.4);
+    // Divider 0 near 1/3, but its neighbour sits at 0.4: the snap still respects the gap.
+    const snapped = dragSplit(c, 0, 0.35, { snap: true });
+    expect(snapped.splits[0]).toBeLessThanOrEqual(0.4 - MIN_GAP + 1e-9);
+  });
+
+  it("works the same top to bottom", () => {
+    const rows = setLayout(makeCompare(["source", "tone"]), "rows");
+    expect(dragSplit(rows, 0, 0.515, { snap: true }).splits[0]).toBe(0.5);
+  });
+
+  it("evening out puts every divider back on even spacing", () => {
+    const c = dragSplit(dragSplit(makeCompare(["source", "tone", "order"]), 0, 0.1), 1, 0.9);
+    expect(evenOut(c).splits).toEqual(evenSplits(3));
+    const even = makeCompare(["source", "tone"]);
+    expect(evenOut(even)).toBe(even);
   });
 });

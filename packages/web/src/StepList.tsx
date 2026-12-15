@@ -26,6 +26,7 @@ import type { InspectTarget, StepInfo } from "./protocol.ts";
 import { bypassRule, removeCheck, STAGE_NAMES, toggleBypass } from "./strip.ts";
 import { allInks, laneNudge, stripHidden, unlinkedNotice } from "./lanes.ts";
 import { movedText, nudge, shownPlace } from "./gaps.ts";
+import { RunProgress } from "./Progress.tsx";
 
 /** Which cards the sidebar shows, by chain position (from `sidebarSteps` in view.ts). */
 export interface SidebarCards {
@@ -61,6 +62,9 @@ export function StepList(props: {
   onInspect: (t: InspectTarget) => void;
   onChange: (r: Recipe, proxy: boolean, step?: AnyStep) => void;
   onRun: () => void;
+  /** A slow step's progress in the run in flight (#114), by chain position; null when none. */
+  progress?: { index: number; fraction: number } | null;
+  onCancel?: () => void;
   onHelp: (def: AnyStep) => void;
   onNotice: (msg: string) => void;
   /** Palette text picked from the source picture (cell dither's Suggest from picture). */
@@ -156,6 +160,9 @@ export function StepList(props: {
     change(res.recipe, false);
     setSaid(movedText(title, shownPlace(res.to, hidden)));
   };
+  /** What step `index` warned about on its last run, and the layers it made (to name them). */
+  const warningsFor = (index: number) => props.steps.find((s) => s.index === index)?.warnings ?? [];
+  const layersFor = (index: number) => props.steps.find((s) => s.index === index)?.layers ?? [];
   /** Layers arriving at step `index`: the output of the last step before it that ran. */
   const inputLayers = (index: number): LayerInfo[] => [...props.steps].reverse().find((s) => s.index < index)?.layers ?? [];
 
@@ -388,7 +395,9 @@ export function StepList(props: {
             </>
           );
         })()}
-        {enabled && def.cost === "on-demand" && (stale || !ran) && (
+        {enabled && props.progress?.index === index && props.onCancel ? (
+          <RunProgress className="on-card" label={`Running ${def.title.toLowerCase()}…`} fraction={props.progress.fraction} onCancel={props.onCancel} />
+        ) : enabled && def.cost === "on-demand" && (stale || !ran) && (
           <div className="run-row">
             <button className="primary" onClick={props.onRun}>
               Run {def.title.toLowerCase()}
@@ -396,6 +405,12 @@ export function StepList(props: {
             <span className="hint">Takes a moment on big drawings, so it runs when you ask.</span>
           </div>
         )}
+        {enabled && !stale && warningsFor(index).map((w, k) => (
+          <div key={`w${k}`} className="warning" role="status">
+            {w.layer !== undefined && layersFor(index).length > 1 ? `${layersFor(index).find((l) => l.id === w.layer)?.name ?? w.layer}: ` : ""}
+            {w.message}
+          </div>
+        ))}
         {props.error?.index === index && <div className="error">{props.error.message}</div>}
       </div>,
     );

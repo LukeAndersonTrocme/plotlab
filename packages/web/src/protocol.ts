@@ -1,4 +1,4 @@
-import type { ExportFormat, Frame, LayerInfo, Plot, Recipe, Source, StageKind } from "@plotlab/engine";
+import type { ExportFormat, Frame, LayerInfo, Plot, Recipe, Source, StageKind, StepWarning } from "@plotlab/engine";
 import type { PlotEstimate } from "@plotlab/machines";
 
 /** What to show in the view: a step's output (by index), the placed source, or the end result. */
@@ -33,6 +33,8 @@ export interface StepInfo {
   ms: number;
   cached: boolean;
   layers: LayerInfo[];
+  /** What the step reported while it ran (shown on its card). */
+  warnings: StepWarning[];
 }
 
 export type ToWorker =
@@ -106,4 +108,6 @@ export type FromWorker =
   | { type: "exported"; id: number; name: string; mime: string; data: Uint8Array | string; notes: string[] }
   | { type: "suggested"; id: number; text: string | null; error: string | null }
   | { type: "export-error"; id: number; message: string }
+  /** How far a slow step in run (or export) `id` has got, 0..1 (#114); sent while it works. */
+  | { type: "progress"; id: number; index: number; fraction: number }
   | { type: "error"; id: number; index?: number; message: string };

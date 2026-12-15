@@ -43,7 +43,8 @@ describe("splitting into CMYK", () => {
     // 3. The "CMYK print" preset.
     const preset = await pickPreset(project, before, "cmyk-print", (r) => ({ recipe: r, note: null }));
     fourAndAStack(preset.recipe);
-    expect(preset.recipe).toEqual(applyPreset(before, "cmyk-print"));
+    // The preset's recipe, plus the work's title labels (#108).
+    expect(preset.recipe).toEqual({ ...applyPreset(before, "cmyk-print"), title: "CMYK print", preset: "cmyk-print", edited: false });
   });
 
   it("saves the pre-split checkpoint first, turns the print screen angles on, and says what happened", async () => {

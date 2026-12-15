@@ -17,9 +17,20 @@ export interface NumberParam extends ParamBase {
   max: number;
   step?: number;
   default: number;
-  unit?: "mm" | "px" | "%" | "deg" | "";
+  unit?: "mm" | "px" | "%" | "deg" | "s" | "";
   /** This number is a random seed (see `seedParam`); the UI adds a reroll button. */
   seed?: true;
+  /**
+   * How the slider spreads the range. "log" gives small values as much travel as big ones
+   * (0.1–1 as much as 1–10); needs min > 0. Only the slider changes: values are stored as is.
+   */
+  scale?: "linear" | "log";
+  /**
+   * With scale "log": a favourite part of the range that gets `share` (0..1) of the slider.
+   * The rest is split between the parts below and above it as a log slider would split
+   * them, and each part stays log inside. Ignored unless min < from < to < max.
+   */
+  focus?: { from: number; to: number; share: number };
 }
 
 export interface BooleanParam extends ParamBase {

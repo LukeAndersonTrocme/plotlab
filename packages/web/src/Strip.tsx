@@ -58,6 +58,8 @@ export function Strip(props: {
   selectedLane: string | null;
   /** Inks hidden from the stack (only the view). */
   hidden: ReadonlySet<string>;
+  /** A slow step's progress in the run in flight (#114), by chain position: a bar on its box. */
+  progress?: { index: number; fraction: number } | null;
   onLaneSelect: (id: string, layer: string) => void;
   onLaneAdd: (layer: string, at: number, stepId: string) => void;
   onLaneMove: (id: string, layer: string, to: number) => void;
@@ -271,6 +273,11 @@ export function Strip(props: {
                   </span>
                   {b.status === "waiting" && <span className="box-note">Not run yet: traced order</span>}
                   {b.status === "off" && <span className="box-note">Switched off</span>}
+                  {props.progress && props.progress.index === b.index && (
+                    <span className="box-progress" role="progressbar" aria-label={`${b.title}: running`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(props.progress.fraction * 100)}>
+                      <span style={{ width: `${Math.round(props.progress.fraction * 100)}%` }} />
+                    </span>
+                  )}
                 </button>
                 {b.bypass && (
                   <button

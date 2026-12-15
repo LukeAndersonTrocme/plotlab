@@ -1,24 +1,22 @@
 import type { Position } from "@plotlab/engine";
+import { routeDots, routeStrokes, type RouteOptions } from "./route.ts";
 
 /**
  * Stroke ordering (ADR 0011): greedy nearest neighbour over a uniform grid of stroke
- * endpoints, then a windowed 2-opt pass. Pen starts at the origin [0, 0].
+ * endpoints, then (when strokes may be reversed) 2-opt + Or-opt over neighbour lists
+ * (`routeStrokes`, #152). Pen starts at the origin [0, 0].
  */
 
-/** Pen-up distance from the origin through every stroke in order (no return home). */
-export function travelLength(paths: Position[][]): number {
+/** Pen-up distance from the origin through every stroke in order, and back home if `home` (as the plot time counts it). */
+export function travelLength(paths: Position[][], home = false): number {
   let at: Position = [0, 0], s = 0;
   for (const p of paths) {
     if (!p.length) continue;
     s += Math.hypot(p[0]![0] - at[0], p[0]![1] - at[1]);
     at = p[p.length - 1]!;
   }
-  return s;
+  return home ? s + Math.hypot(at[0], at[1]) : s;
 }
-
-/** How far the 2-opt looks ahead, and how many sweeps it makes at most. */
-const WINDOW = 64;
-const SWEEPS = 3;
 
 export function orderPaths(paths: Position[][], opts: { allowReverse: boolean; improve: boolean }): Position[][] {
   const strokes = paths.filter((p) => p.length > 0);
@@ -46,8 +44,8 @@ export function orderPaths(paths: Position[][], opts: { allowReverse: boolean; i
   }
 
   const used = new Uint8Array(n);
-  const order = new Int32Array(n);
-  const flip = new Uint8Array(n);
+  let order = new Int32Array(n);
+  let flip = new Uint8Array(n);
   let atX = 0, atY = 0;
   for (let k = 0; k < n; k++) {
     const ax = cx(atX), ay = cy(atY);
@@ -86,7 +84,7 @@ export function orderPaths(paths: Position[][], opts: { allowReverse: boolean; i
     atY = flip[k] ? sy[s]! : ey[s]!;
   }
 
-  if (opts.improve && opts.allowReverse && n > 2) twoOpt(order, flip, sx, sy, ex, ey);
+  if (opts.improve && opts.allowReverse && n > 2) ({ order, flip } = routeStrokes(sx, sy, ex, ey, order, flip));
 
   const out: Position[][] = new Array(n);
   for (let k = 0; k < n; k++) {
@@ -96,57 +94,27 @@ export function orderPaths(paths: Position[][], opts: { allowReverse: boolean; i
   return out;
 }
 
-/**
- * Windowed 2-opt over the stroke sequence. Reversing positions i+1..j also flips each
- * stroke in that run, so it only applies when strokes may be reversed.
- */
-function twoOpt(
-  order: Int32Array,
-  flip: Uint8Array,
-  sx: Float64Array,
-  sy: Float64Array,
-  ex: Float64Array,
-  ey: Float64Array,
-): void {
-  const n = order.length;
-  // Entry point (a) and exit point (b) of the stroke at position k, honouring flips.
-  const ax = (k: number) => (flip[k] ? ex : sx)[order[k]!]!, ay = (k: number) => (flip[k] ? ey : sy)[order[k]!]!;
-  const bx = (k: number) => (k < 0 ? 0 : (flip[k] ? sx : ex)[order[k]!]!), by = (k: number) => (k < 0 ? 0 : (flip[k] ? sy : ey)[order[k]!]!);
-  const dist = (x1: number, y1: number, x2: number, y2: number) => Math.hypot(x1 - x2, y1 - y2);
-  for (let sweep = 0; sweep < SWEEPS; sweep++) {
-    let improved = false;
-    for (let i = -1; i < n - 2; i++) {
-      const bix = bx(i), biy = by(i);
-      const a1x = ax(i + 1), a1y = ay(i + 1);
-      const before1 = dist(bix, biy, a1x, a1y);
-      for (let j = i + 2; j < Math.min(n, i + 2 + WINDOW); j++) {
-        const bjx = bx(j), bjy = by(j);
-        const last = j === n - 1;
-        const before = before1 + (last ? 0 : dist(bjx, bjy, ax(j + 1), ay(j + 1)));
-        const after = dist(bix, biy, bjx, bjy) + (last ? 0 : dist(a1x, a1y, ax(j + 1), ay(j + 1)));
-        if (after < before - 1e-9) {
-          // Reverse positions i+1..j and flip each stroke in the run.
-          for (let lo = i + 1, hi = j; lo < hi; lo++, hi--) {
-            const o = order[lo]!; order[lo] = order[hi]!; order[hi] = o;
-            const f = flip[lo]!; flip[lo] = flip[hi]!; flip[hi] = f;
-          }
-          for (let k = i + 1; k <= j; k++) flip[k] = flip[k] ? 0 : 1;
-          improved = true;
-          break; // position i+1 changed; move on
-        }
-      }
-    }
-    if (!improved) break;
-  }
-}
+/** A pen tap: every point the same (stipple dots are [p, p]). */
+const isTap = (p: Position[]) => p.length > 0 && p.every((q) => q[0] === p[0]![0] && q[1] === p[0]![1]);
 
 /**
- * Single stroke (a TSP tour, open-ended): order every stroke with nearest-first and 2-opt
- * (reversing allowed), then join them end to start into one continuous line. Pen taps
- * ([p, p]) become plain vertices. Returns [] for no strokes, otherwise exactly one path.
+ * Single stroke (a TSP tour, open-ended), joined into one continuous line. When every stroke
+ * is a pen tap (stipple dots), the dots are routed with `routeDots` (Hilbert start, then
+ * 2-opt + Or-opt over neighbour lists). Otherwise the strokes are ordered with nearest-first
+ * and its 2-opt (reversing allowed), so each stroke stays an unbroken run. Pen taps
+ * become plain vertices. Returns [] for no strokes, otherwise exactly one path.
  */
-export function singleStroke(paths: Position[][]): Position[][] {
-  const ordered = orderPaths(paths, { allowReverse: true, improve: true });
+export function singleStroke(paths: Position[][], opts: RouteOptions = {}): Position[][] {
+  let ordered: Position[][];
+  const strokes = paths.filter((p) => p.length > 0);
+  if (strokes.length && strokes.every(isTap)) {
+    const xs = Float64Array.from(strokes, (p) => p[0]![0]), ys = Float64Array.from(strokes, (p) => p[0]![1]);
+    const { order } = routeDots(xs, ys, opts);
+    ordered = Array.from(order, (i) => strokes[i]!);
+  } else {
+    ordered = orderPaths(paths, { allowReverse: true, improve: true });
+    opts.progress?.(1);
+  }
   if (!ordered.length) return [];
   const line: Position[] = [];
   for (const p of ordered) {

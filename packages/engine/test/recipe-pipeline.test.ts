@@ -140,3 +140,27 @@ describe("Pipeline", () => {
     expect(after.results.map((r) => r.cached)).toEqual([true, true]);
   });
 });
+
+describe("progress from slow steps (#114)", () => {
+  it("a step's progress reaches the run's onProgress, with the step's place in the chain", async () => {
+    const fast = defineStep({ id: "fast", version: 1, title: "F", summary: "", input: "image", output: "image", cost: "live", help: "", params: {}, run: (i) => i });
+    const slow = defineStep({
+      id: "slow", version: 1, title: "S", summary: "", input: "image", output: "image", cost: "on-demand", help: "", params: {},
+      run: (i, _p, ctx) => {
+        ctx.progress?.(0.25);
+        ctx.progress?.(1);
+        return i;
+      },
+    });
+    const { recipe } = loadRecipe({ ...base, steps: [{ step: "fast" }, { step: "slow" }] }, new StepRegistry([fast, slow]));
+    const seen: Array<[number, number]> = [];
+    await new Pipeline(new StepRegistry([fast, slow])).run(img, recipe, { onProgress: (index, f) => seen.push([index, f]) });
+    expect(seen).toEqual([[1, 0.25], [1, 1]]);
+  });
+
+  it("without onProgress a step's progress calls are harmless", async () => {
+    const slow = defineStep({ id: "slow", version: 1, title: "S", summary: "", input: "image", output: "image", cost: "live", help: "", params: {}, run: (i, _p, ctx) => (ctx.progress?.(0.5), i) });
+    const { recipe } = loadRecipe({ ...base, steps: [{ step: "slow" }] }, new StepRegistry([slow]));
+    await expect(new Pipeline(new StepRegistry([slow])).run(img, recipe)).resolves.toBeTruthy();
+  });
+});

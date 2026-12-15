@@ -42,12 +42,6 @@ const s = (def: AnyStep, params: Record<string, unknown> = {}): Omit<RecipeStep,
 
 const chains: Array<Omit<Preset, "steps"> & { steps: Array<Omit<RecipeStep, "id">> }> = [
   {
-    id: "centerline",
-    title: "Single-line trace",
-    summary: "Black and white, then one pen line down the middle of each shape.",
-    steps: [s(threshold), s(centerline), s(order)],
-  },
-  {
     id: "topo-hatch",
     title: "Topographic hatching",
     summary: "Six bands from light to dark, each hatched in a new direction, building up like cross-hatching.",
@@ -60,12 +54,6 @@ const chains: Array<Omit<Preset, "steps"> & { steps: Array<Omit<RecipeStep, "id"
     ],
   },
   {
-    id: "topo-dots",
-    title: "Dotted bands",
-    summary: "Five bands filled with dots that grow with darkness, for screen print or letterpress.",
-    steps: [s(tone), s(levels, { count: 5, smoothing: 0.8 }), s(bands), s(fill, { kind: "dots", minSpacing: 1.6, maxSpacing: 3, dotSize: 1.5 }), s(order)],
-  },
-  {
     id: "contours",
     title: "Contour map",
     summary: "Only the borders between eight levels, like the lines on a topographic map.",
@@ -74,7 +62,7 @@ const chains: Array<Omit<Preset, "steps"> & { steps: Array<Omit<RecipeStep, "id"
   {
     id: "pixel-bands",
     title: "Pixel hatching",
-    summary: "Big square cells in five tones, each hatched in its own direction.",
+    summary: "Big square cells in five tones, each hatched in its own direction. Change a band's direction in Fill › Per-band settings, or turn them all with Turn with darkness.",
     steps: [
       s(tone),
       s(pixelate, { cellMm: 6 }),
@@ -111,11 +99,31 @@ const chains: Array<Omit<Preset, "steps"> & { steps: Array<Omit<RecipeStep, "id"
     steps: [s(dither, { method: "atkinson", dotMm: 0.4 })],
     target: { kind: "print", mode: "bitmap", halftone: null },
   },
+  // Less everyday looks, then the experiments (#110).
+  {
+    id: "centerline",
+    title: "Single-line trace",
+    summary: "Black and white, then one pen line down the middle of each shape.",
+    steps: [s(threshold), s(centerline), s(order)],
+  },
+  {
+    id: "topo-dots",
+    title: "Dotted bands",
+    summary: "Five bands filled with dots that grow with darkness, for screen print or letterpress.",
+    steps: [s(tone), s(levels, { count: 5, smoothing: 0.8 }), s(bands), s(fill, { kind: "dots", minSpacing: 1.6, maxSpacing: 3, dotSize: 1.5 }), s(order)],
+  },
   {
     id: "turing",
     title: "Turing pattern",
     summary: "Grow spots, mazes and holes that follow the picture's tones, then trace each one with a single pen line. Experimental and slow.",
     steps: [s(reaction), s(threshold), s(centerline, { minLength: 0, smoothing: 0.1 }), s(order)],
+  },
+  {
+    id: "turing-print",
+    title: "Turing print",
+    summary: "The same Turing pattern, but its shapes printed solid: stripes stay as fat or thin as they grew, for screen print or digital. Experimental and slow.",
+    steps: [s(reaction), s(threshold)],
+    target: { kind: "print", mode: "bitmap", halftone: null },
   },
   {
     id: "stipple",
@@ -127,11 +135,19 @@ const chains: Array<Omit<Preset, "steps"> & { steps: Array<Omit<RecipeStep, "id"
     id: "tsp-line",
     title: "One-line stipple (TSP)",
     summary: "Stipple dots joined into a single continuous line that never lifts the pen (experimental).",
-    steps: [s(tone, { contrast: 1.5 }), s(stipple, { spacing: 1.6 }), s(order, { method: "single" })],
+    steps: [s(tone, { contrast: 1.5 }), s(stipple, { spacing: 1.4, curve: 2 }), s(order, { method: "single" })],
   },
 ];
 
 export const presets: Preset[] = chains.map((p) => ({ ...p, steps: withStepIds(p.steps) }));
+
+/**
+ * "Build your own" (#110): the smallest start, Ink density alone, to add steps to. Not a
+ * preset (it has no look of its own), so it has no golden case and no `?preset=` link.
+ */
+export function starterSteps(): RecipeStep[] {
+  return withStepIds([s(tone)]);
+}
 
 /** A fresh copy of a preset's steps, ready to put in a recipe. */
 export function presetSteps(id: string): RecipeStep[] {

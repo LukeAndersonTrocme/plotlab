@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addBand, addBox, dragSplit, makeCompare, MAX_STRIPS, moveLens, setLayout, type Compare } from "../src/compare.ts";
-import { clickLaneBox, setInkMix, setInkPanels, setOtherInks, showLanes, lookingBand, canvasTarget, clickBox, compareTargetsOf, readThumbSize, setCompare, toggleCompare, resizeThumbs, THUMB, writeThumbSize, fitSelection, fitView, fromViewBlock, initialView, isPinned, openSetup, pin, RESULT, select, setMode, sidebarSteps, SOURCE, stepSelection, toggleSelect, togglePin, toggleSolo, toViewBlock, unpin, VIEW_BLOCK_VERSION, type ViewState } from "../src/view.ts";
+import { afterTravel, pictureSpan, presetView, clickLaneBox, setInkMix, setInkPanels, setOtherInks, showLanes, lookingBand, canvasTarget, clickBox, compareTargetsOf, readThumbSize, setCompare, toggleCompare, resizeThumbs, THUMB, writeThumbSize, fitSelection, fitView, fromViewBlock, initialView, isPinned, openSetup, pin, RESULT, select, setMode, sidebarSteps, SOURCE, stepSelection, toggleSelect, togglePin, toggleSolo, toViewBlock, unpin, VIEW_BLOCK_VERSION, type ViewState } from "../src/view.ts";
 
 const at = (patch: Partial<ViewState>): ViewState => ({ ...initialView, ...patch });
 /** Only the step ids matter to the view. */
@@ -478,5 +478,55 @@ describe("view state: CMYK views (four panels, other inks, see-through or opaque
     expect(Object.keys(toViewBlock(v))).toEqual(["version", "pins", "compare"]);
     expect(canvasTarget(v, r)).toBe(canvasTarget(initialView, r));
     expect(compareTargetsOf(v, r)).toEqual(compareTargetsOf(initialView, r));
+  });
+});
+
+describe("view state: a preset opens compare with all its steps (#109)", () => {
+  const preset = chain("tone", "levels", "fill", "order");
+
+  it("picking a preset compares every step that's on, side by side", () => {
+    const v = presetView(initialView, preset);
+    expect(v.compare!.layout).toBe("cols");
+    expect(v.compare!.bands).toEqual(["source", "tone", "levels", "fill", "order"]);
+  });
+
+  it("keeps top to bottom if you were comparing that way; the lens and boxes go back to side by side", () => {
+    expect(presetView({ ...initialView, compare: setLayout(makeCompare(["source"]), "rows") }, preset).compare!.layout).toBe("rows");
+    expect(presetView({ ...initialView, compare: setLayout(makeCompare(["source", "tone"]), "lens") }, preset).compare!.layout).toBe("cols");
+  });
+
+  it("finds where the picture lies on the paper, across and down", () => {
+    // A tall picture fitted in A4 landscape with 15 mm margins: 120 × 180 mm, centred.
+    const span = pictureSpan({ widthMm: 297, heightMm: 210 }, { fit: "fit", marginMm: 15, position: [0.5, 0.5] }, { width: 600, height: 900 });
+    expect(span!.across.map((f) => +f.toFixed(4))).toEqual([+(88.5 / 297).toFixed(4), +(208.5 / 297).toFixed(4)]);
+    expect(span!.down.map((f) => +f.toFixed(4))).toEqual([+(15 / 210).toFixed(4), +(195 / 210).toFixed(4)]);
+    expect(pictureSpan({ widthMm: 297, heightMm: 210 }, { fit: "fit", marginMm: 15, position: [0.5, 0.5] }, null)).toBeUndefined();
+  });
+
+  it("spreads the strips over the picture: across side by side, down top to bottom", () => {
+    const span = { across: [0.25, 0.75] as const, down: [0, 0.5] as const };
+    expect(presetView(initialView, chain("tone", "fill", "order"), span).compare!.splits).toEqual([0.375, 0.5, 0.625]);
+    const rows = { ...initialView, compare: setLayout(makeCompare(["source"]), "rows") };
+    expect(presetView(rows, chain("tone", "fill", "order"), span).compare!.splits).toEqual([0.125, 0.25, 0.375]);
+  });
+
+  it("leaves the mode, selection and pins alone", () => {
+    const v = pin(select(initialView, stepSelection("fill")), "fill");
+    expect({ ...presetView(v, preset), compare: v.compare }).toEqual(v);
+  });
+
+  it("Back from the preset brings back the comparison you had; Forward brings back the preset's", () => {
+    const before = { steps: [{ id: "dither" }] };
+    const after = preset;
+    const mark = { before, after, was: null, now: presetView(initialView, preset).compare };
+    expect(afterTravel(mark, after, before)).toEqual({ compare: null });
+    expect(afterTravel(mark, before, after)).toEqual({ compare: mark.now });
+  });
+
+  it("any other Back or Forward leaves the comparison alone", () => {
+    const before = { steps: [{ id: "dither" }] };
+    const mark = { before, after: preset, was: null, now: null };
+    expect(afterTravel(mark, preset, { steps: [] })).toBeUndefined();
+    expect(afterTravel(null, preset, before)).toBeUndefined();
   });
 });

@@ -4,22 +4,33 @@ Each section here is one task. They don't depend on each other.
 
 ## Start from a preset
 
-1. Click **Presets** in the top bar. Each preset is previewed on your own picture.
-2. Click one. It replaces your steps.
+1. Click **Presets** in the top bar. Each preset is previewed on your own picture. The slow
+   ones (the two Turing presets and the stipples) show an **Example** on the sample instead,
+   because their slowest steps are skipped when the gallery draws your picture.
+2. Click one. It replaces your steps, and **Compare stages** opens with every step side by
+   side, so you can see the whole chain at once. There are at most six strips: with six
+   steps or more, the source is left out first. Click **Compare stages** to leave.
+
+To start from scratch instead, click **Build your own**, the first tile. It leaves just your
+picture and **Ink density**; add the steps you want with **+**.
 
 Your previous settings are saved as a checkpoint called *Before "…"*, so you can go back
-(§5.5). **Back** also undoes a preset. All presets are listed in §6.2.
+(§5.5). **Back** also undoes a preset, and brings back the view you had. All presets are
+listed in §6.2.
 
 ## Look at each step, and compare them
 
 - Click a box in the recipe strip to see what that step makes.
 - Click **Compare stages** above the canvas to see two steps at once. Choose how:
-  - side by side or top to bottom, with a divider you drag;
+  - side by side or top to bottom, with a divider you drag. Near an even split (halves,
+    thirds…) it snaps into place; hold Alt to place it freely. Double-click a divider to
+    space them all evenly again;
   - **Lens**: a circle that shows the other step where you point;
   - **Boxes**: small boxes you place on the picture.
 - **Every step** shows the whole chain at once. Shift-click a box in the strip to add it to
   the comparison.
 - Click **Compare stages** again to leave.
+- To look closer, scroll over the picture to zoom in, and drag to move around (§2.2).
 
 ## Change the recipe
 
@@ -121,12 +132,22 @@ Click **Page** in the top bar, or click the setup chip.
 
 - Each pen has a colour, a name, a width in millimetres and a mix (**Multiply** or
   **Normal**, §3.5). **+ Add pen** adds one, **✕** removes one.
+- For a plotter, tick **Chisel tip** if the pen is a chisel-tip marker. A chisel draws wide
+  lines in one direction and thin lines in the other, so set **Tip width** (the broad edge,
+  in millimetres) and **Tip angle** (how the tip is turned in the holder, 0–180°). The
+  pen's width becomes the thinnest line it draws, along the tip's edge. The canvas draws
+  each stroke at the width the tip would give it, and the small star beside the angle shows
+  the width for each direction. Changing the tip redraws the canvas but doesn't run the
+  steps again. Thumbnails and exported files still show the pen's centre line.
 - **Which ink each layer uses** gives each layer its pen.
 
 **Machine**
 
 - Choose the output target: **Plotter**, **Digital image**, **Digital vector** or
   **Print prep** (§3.7). Each one changes what Plot mode offers.
+- For a plotter, pick the machine. The *GCC Expert II 24* (a vinyl cutter holding a pen)
+  is a first guess that hasn't been tried on the machine yet; it adds **Download HPGL
+  (.plt)** in Plot mode.
 - For a plotter, you can enter a **Time budget** in minutes. The time estimate warns you
   when the plot goes over it.
 - Print prep adds options for plates, halftone screens, film negatives, mirroring and
@@ -148,8 +169,8 @@ Click **Page** in the top bar, or click the setup chip.
 6. Tick **Preview as exported** to see the page exactly as the file will look.
 7. Under **Output**, download what you need. The buttons depend on the target (§6.5).
 
-**Send to plotter** saves a file to open in your plotter's own software. It doesn't drive a
-plotter directly yet (§7).
+**Send to plotter** saves the machine's own file (an SVG, or HPGL for an HPGL machine) to
+send with your plotter's own software. It doesn't drive a plotter directly yet (§7).
 
 ## Move a project, or look at it on your phone
 

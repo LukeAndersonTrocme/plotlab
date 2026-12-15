@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="210mm" height="297mm" viewBox="0 0 210 297">
+<g inkscape:groupmode="layer" inkscape:label="1-Pass 1" id="layer-pass-1" fill="none" stroke="#000000" stroke-width="0.5" stroke-linecap="round" stroke-linejoin="round">
+<path d="M40 40 L140 40 L140 140 L40 140 L40 40"/>
+<path d="M40 40 L40 34"/>
+<path d="M40 40 L34 40"/>
+<path d="M50 40 L50 37"/>
+<path d="M40 50 L37 50"/>
+<path d="M60 40 L60 37"/>
+<path d="M40 60 L37 60"/>
+<path d="M70 40 L70 37"/>
+<path d="M40 70 L37 70"/>
+<path d="M80 40 L80 37"/>
+<path d="M40 80 L37 80"/>
+<path d="M90 40 L90 34"/>
+<path d="M40 90 L34 90"/>
+<path d="M100 40 L100 37"/>
+<path d="M40 100 L37 100"/>
+<path d="M110 40 L110 37"/>
+<path d="M40 110 L37 110"/>
+<path d="M120 40 L120 37"/>
+<path d="M40 120 L37 120"/>
+<path d="M130 40 L130 37"/>
+<path d="M40 130 L37 130"/>
+<path d="M140 40 L140 34"/>
+<path d="M40 140 L34 140"/>
+</g>
+</svg>

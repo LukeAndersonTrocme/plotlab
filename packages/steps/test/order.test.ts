@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createRng, type Position } from "@plotlab/engine";
-import { applyStep, defaultParams, type Geometry, type Ink, type Plot, type StepContext } from "@plotlab/engine";
+import { applyStep, defaultParams, type Geometry, type Ink, type Plot, type StepContext, type StepWarning } from "@plotlab/engine";
 import { orderPaths, singleStroke, travelLength } from "../src/order/sort.ts";
 import { order } from "../src/index.ts";
 
@@ -26,8 +26,9 @@ describe("orderPaths", () => {
     expect(travelLength(orderPaths(strokes, { allowReverse: true, improve: false }))).toBeLessThan(travelLength(strokes) / 5);
   });
   it("2-opt never makes travel worse", () => {
-    const greedy = travelLength(orderPaths(strokes, { allowReverse: true, improve: false }));
-    const improved = travelLength(orderPaths(strokes, { allowReverse: true, improve: true }));
+    // Counting the trip home, which the polish shortens along with the rest (#152).
+    const greedy = travelLength(orderPaths(strokes, { allowReverse: true, improve: false }), true);
+    const improved = travelLength(orderPaths(strokes, { allowReverse: true, improve: true }), true);
     expect(improved).toBeLessThanOrEqual(greedy);
     expect(improved).toBeLessThan(greedy * 0.99);
   });
@@ -93,15 +94,55 @@ describe("single stroke", () => {
   it("merges a pen tap into the line instead of repeating its point", () => {
     expect(singleStroke([[[0, 0], [0, 0]], [[1, 0], [1, 0]]])).toEqual([[[0, 0], [1, 0]]]);
   });
+  it("reports progress across the layers while routing, ending at 1", async () => {
+    const seen: number[] = [];
+    await applyStep(order, geo, { params: { ...defaultParams(order.params), method: "single" } }, { ...ctx, progress: (f) => seen.push(f) });
+    expect(seen.length).toBeGreaterThan(1);
+    for (let i = 1; i < seen.length; i++) expect(seen[i]!).toBeGreaterThanOrEqual(seen[i - 1]!);
+    expect(seen[seen.length - 1]).toBe(1);
+  });
+  it("upgrading an older recipe says whether its drawing changes", () => {
+    expect(order.version).toBe(4);
+    expect(order.migrate!({ method: "single" }, 2).note).toMatch(/Single stroke now routes dots/);
+    expect(order.migrate!({ method: "nearest" }, 3).note).toMatch(/Nearest first now looks across the whole page/);
+    expect(order.migrate!({ method: "nearest", improve: false }, 3).note).toBe("The order of this drawing is the same.");
+    expect(order.migrate!({ method: "as-traced" }, 3).note).toBe("The order of this drawing is the same.");
+    expect(order.migrate!({ method: "single" }, 3).note).toMatch(/Single stroke through lines/);
+    expect(order.migrate!({ method: "nearest" }, 1).note).toMatch(/Polish the order/);
+  });
+  it("has a 'Polish for up to' budget for Single stroke, 2 s by default", () => {
+    const b = order.params.polish;
+    expect(b).toMatchObject({ type: "number", label: "Polish for up to", min: 0.5, max: 10, default: 2, unit: "s" });
+    expect(b.visibleWhen).toEqual({ param: "method", equals: ["single"] });
+    expect(order.migrate!({ method: "single" }, 2).params.polish).toBe(2);
+  });
+  it("says when the budget stops the polish, with what is left, and is quiet otherwise", async () => {
+    const params = { ...defaultParams(order.params), method: "single" };
+    const quiet: StepWarning[] = [];
+    await applyStep(order, geo, { params }, ctx, quiet);
+    expect(quiet).toEqual([]);
+    // A step that allows a zero budget, so the polish stops at once.
+    const hasty = { ...order, params: { ...order.params, polish: { ...order.params.polish, min: 0 } } };
+    const warned: StepWarning[] = [];
+    await applyStep(hasty, geo, { params: { ...params, polish: 0 } }, ctx, warned);
+    expect(warned).toHaveLength(1);
+    expect(warned[0]!.message).toMatch(/^Dots: polish stopped at 0 s with \d+ crossings? left/);
+    expect(warned[0]!.message).toMatch(/line \d+(\.\d)? m/);
+    expect(warned[0]!.message).toMatch(/longest pen move \d+(\.\d)? mm/);
+    expect(warned[0]!.message).toMatch(/Polish for up to/);
+  });
   it("empty layers stay empty", () => {
     expect(singleStroke([])).toEqual([]);
   });
-  it("default (nearest) mode is unchanged: a pinned order on a small input", async () => {
+  it("default (nearest) mode: a pinned order on a small input", async () => {
     const strokes: Position[][] = [[[10, 0], [20, 0]], [[1, 0], [5, 0]], [[30, 0], [25, 0]], [[0, 10], [0, 20]], [[3, 3], [4, 4]]];
     const small: Geometry = { ...geo, layers: [{ id: "a", name: "a", features: { type: "FeatureCollection", features: strokes.map((coordinates) => ({ type: "Feature", geometry: { type: "LineString", coordinates }, properties: {} })) } }] };
     const out = (await applyStep(order, small, { params: defaultParams(order.params) }, ctx)) as Plot;
-    // Recorded from the step before single-stroke existed; must never change without a version bump.
-    expect(out.layers[0]!.paths).toEqual([[[1, 0], [5, 0]], [[10, 0], [20, 0]], [[25, 0], [30, 0]], [[4, 4], [3, 3]], [[0, 10], [0, 20]]]);
+    // Recorded at version 4 (#152); must never change without a version bump. Version 3 drew
+    // [3,3]-[4,4] before [0,10]-[0,20]: 44.9 mm of travel, 64.9 mm with the trip home. This
+    // order is 54.3 mm, 58.5 mm with the trip home.
+    expect(order.version).toBe(4);
+    expect(out.layers[0]!.paths).toEqual([[[1, 0], [5, 0]], [[10, 0], [20, 0]], [[25, 0], [30, 0]], [[0, 20], [0, 10]], [[4, 4], [3, 3]]]);
     expect(order.params.method.default).toBe("nearest");
   });
 });

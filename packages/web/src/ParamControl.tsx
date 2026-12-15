@@ -1,6 +1,8 @@
-import { randomSeed, type ParamDecl, type TableParam } from "@plotlab/engine";
+import { useState } from "react";
+import { randomSeed, type NumberParam, type ParamDecl, type TableParam } from "@plotlab/engine";
+import { fromSlider, SLIDER_STEPS, toSlider, typedValue } from "./sliderScale.ts";
 
-const UNIT: Record<string, string> = { mm: "mm", "%": "%", deg: "°", px: "px", "": "" };
+const UNIT: Record<string, string> = { mm: "mm", "%": "%", deg: "°", px: "px", s: "s", "": "" };
 
 /**
  * One control generated from a param declaration. Numbers get a slider *and* a numeric
@@ -47,31 +49,47 @@ export function ParamControl(props: {
   }
   if (d.type === "number") {
     const v = value as number;
+    const log = d.scale === "log" && d.min > 0;
+    const commit = (e: { target: EventTarget }) => props.onCommit(log ? fromSlider(d, Number((e.target as HTMLInputElement).value)) : Number((e.target as HTMLInputElement).value));
     return (
       <div className="param" title={d.help}>
         {label}
         <div className="param-row">
-          <input
-            id={id}
-            type="range"
-            min={d.min}
-            max={d.max}
-            step={d.step ?? "any"}
-            value={v}
-            onChange={(e) => props.onDrag(Number(e.target.value))}
-            onDoubleClick={reset}
-            onPointerUp={(e) => props.onCommit(Number((e.target as HTMLInputElement).value))}
-            onKeyUp={(e) => props.onCommit(Number((e.target as HTMLInputElement).value))}
-          />
-          <input
-            className="num"
-            type="number"
-            min={d.min}
-            max={d.max}
-            step={d.step ?? "any"}
-            value={v}
-            onChange={(e) => e.target.value !== "" && props.onCommit(Math.min(d.max, Math.max(d.min, Number(e.target.value))))}
-          />
+          {log ? (
+            // Log slider: positions 0..SLIDER_STEPS map to values, so small values get room.
+            <input
+              id={id}
+              type="range"
+              min={0}
+              max={SLIDER_STEPS}
+              step={1}
+              value={toSlider(d, v)}
+              onChange={(e) => props.onDrag(fromSlider(d, Number(e.target.value)))}
+              onDoubleClick={reset}
+              onPointerUp={commit}
+              onKeyDown={(e) => {
+                // One arrow press = one step of the value (a slider position is finer than a step).
+                const dir = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key];
+                if (dir === undefined) return;
+                e.preventDefault();
+                props.onCommit(fromSlider(d, toSlider(d, v + dir * (d.step ?? v * 0.05))));
+              }}
+            />
+          ) : (
+            <input
+              id={id}
+              type="range"
+              min={d.min}
+              max={d.max}
+              step={d.step ?? "any"}
+              value={v}
+              onChange={(e) => props.onDrag(Number(e.target.value))}
+              onDoubleClick={reset}
+              onPointerUp={commit}
+              onKeyUp={commit}
+            />
+          )}
+          <NumberField decl={d} value={v} onCommit={props.onCommit} />
           <span className="unit">{UNIT[d.unit ?? ""] ?? d.unit}</span>
         </div>
       </div>
@@ -121,6 +139,38 @@ export function ParamControl(props: {
       </label>
       {props.changed && <ChangedMark onReset={reset} />}
     </div>
+  );
+}
+
+/**
+ * The typed number beside a slider. What's being typed stays in the field until it's a
+ * finished number inside the limits ("0." on the way to "0.3" isn't clamped away);
+ * leaving the field or Enter clamps it to the limits.
+ */
+function NumberField(props: { decl: NumberParam; value: number; onCommit: (v: number) => void }) {
+  const { decl: d } = props;
+  const [draft, setDraft] = useState<string | null>(null);
+  const finish = (text: string) => {
+    const v = typedValue(d, text, true);
+    if (v !== null && v !== props.value) props.onCommit(v);
+    setDraft(null);
+  };
+  return (
+    <input
+      className="num"
+      type="number"
+      min={d.min}
+      max={d.max}
+      step={d.step ?? "any"}
+      value={draft ?? props.value}
+      onChange={(e) => {
+        setDraft(e.target.value);
+        const v = typedValue(d, e.target.value, false);
+        if (v !== null && v !== props.value) props.onCommit(v);
+      }}
+      onBlur={(e) => finish(e.target.value)}
+      onKeyDown={(e) => e.key === "Enter" && finish((e.target as HTMLInputElement).value)}
+    />
   );
 }
 

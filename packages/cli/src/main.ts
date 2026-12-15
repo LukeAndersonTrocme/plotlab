@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, extname, join } from "node:path";
 import { parseArgs } from "node:util";
 import { describeEntry, enterAt, exportFormats, exportOutput, loadRecipe, Pipeline, RecipeError, showsTime, sourceLabel, sourceStage, StepError, type ExportFormat, type StepDefinition } from "@plotlab/engine";
-import { budgetCheck, estimatePlot, getMachine } from "@plotlab/machines";
+import { budgetCheck, builtinMachines, estimatePlot, exportDevice, getMachine } from "@plotlab/machines";
 import { resolveBudget } from "./budget.ts";
 import { createRegistry } from "@plotlab/steps";
 import { celldither } from "./celldither.ts";
@@ -11,10 +11,10 @@ import { expandInput, INPUT_FORMATS, readSource } from "./io.ts";
 const USAGE = `plotlab: image → plotter / digital / print pipeline
 
 Usage:
-  plotlab run <recipe.json> -i <input|'frames/*.png'> -o <out-dir> [-f svg|pdf|png|tiff|plates] [--budget <min>]
+  plotlab run <recipe.json> -i <input|'frames/*.png'> -o <out-dir> [-f svg|pdf|png|tiff|plates|hpgl] [--budget <min>]
 
   -f picks the file type; the default is the recipe target's main one
-  (plotter: svg, vector: svg, raster: png, print: plates = one TIFF per ink + proof).
+  (plotter: svg, or hpgl for an HPGL machine; vector: svg; raster: png; print: plates = one TIFF per ink + proof).
   --budget sets a time budget in minutes for this run (plotter targets), overriding the recipe's.
 
   Inputs: ${INPUT_FORMATS}. PNG, JPEG, WebP and single-page TIFF (8/16-bit) enter as an
@@ -70,8 +70,9 @@ async function run(args: string[]): Promise<number> {
   const { recipe, warnings } = loadRecipe(JSON.parse(readFileSync(recipePath, "utf8")), registry);
   for (const w of warnings) process.stderr.write(`warning: ${w.index >= 0 ? `step ${w.index}: ` : ""}${w.message}\n`);
   const budgetMin = resolveBudget(values.budget, recipe.target, (m) => process.stderr.write(`warning: ${m}\n`));
-  const formats: ExportFormat[] = ["svg", "pdf", "png", "tiff", "plates"];
-  const format = (values.format ?? exportFormats(recipe.target)[0]) as ExportFormat;
+  const device = exportDevice(builtinMachines[recipe.machine]);
+  const formats: ExportFormat[] = ["svg", "pdf", "png", "tiff", "plates", "hpgl"];
+  const format = (values.format ?? exportFormats(recipe.target, device)[0]) as ExportFormat;
   if (!formats.includes(format)) throw new Error(`unknown format "${values.format}"; use one of ${formats.join(", ")}`);
   const inputs = expandInput(values.input);
   if (inputs.length === 0) throw new Error(`no files match ${values.input}`);
@@ -88,12 +89,20 @@ async function run(args: string[]): Promise<number> {
     if (entry.issues.length) throw new Error(note!);
     if (note) process.stderr.write(`warning: ${note}\n`);
     ran = entry.recipe;
-    const { output, plot, warnings: runWarnings } = await pipeline.run(source, ran, { sourceKey: file });
+    const { output, plot, results, warnings: runWarnings } = await pipeline.run(source, ran, { sourceKey: file });
     for (const w of runWarnings) process.stderr.write(`warning: ${w}\n`);
-    const lineFormat = format === "svg" || format === "pdf";
+    for (const r of results) {
+      const title = registry.get(r.step)?.title ?? r.step;
+      for (const w of r.warnings) {
+        // Name the layer only when the step made more than one, so one-layer output reads plainly.
+        const layer = w.layer !== undefined && r.layers.length > 1 ? ` (${r.layers.find((l) => l.id === w.layer)?.name ?? w.layer})` : "";
+        process.stderr.write(`warning: ${title}${layer}: ${w.message}\n`);
+      }
+    }
+    const lineFormat = format === "svg" || format === "pdf" || format === "hpgl";
     if (!plot && lineFormat && ran.target.kind === "plotter") throw new Error(`recipe ends at ${output.kind}; add a step that makes lines (e.g. centerline) to export for a plotter`);
     const stem = inputs.length > 1 ? basename(file, extname(file)) : "plot";
-    const { files, notes } = exportOutput(output, plot, ran, format, stem);
+    const { files, notes } = exportOutput(output, plot, ran, format, stem, exportDevice(builtinMachines[ran.machine]));
     for (const f of files) writeFileSync(join(outDir, f.name), f.data);
     let line = files.map((f) => join(outDir, f.name)).join(", ");
     if (plot) {
