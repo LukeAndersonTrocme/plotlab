@@ -4,7 +4,7 @@ import { diffuse, diffusePriority, monoQuantise } from "./diffuse.ts";
 import { hexGrid, squareGrid, triangleGrid } from "./grids.ts";
 import { akKernel, edgeKernel, GEOMETRIC_DEFAULTS, geometricKernel, offsetKernel, type OffsetKernelName } from "./kernels.ts";
 import { CellIndex } from "./nearest.ts";
-import { hilbertOrder, scanOrder } from "./order.ts";
+import { hilbertOrder, scanOrder, warnsdorffOrder } from "./order.ts";
 import { paintCertainty, paletteProjector, paletteQuantise, type Paint } from "./palette.ts";
 import { sampleCells } from "./rasterise.ts";
 import type { CellMap, CellTransfer, Kernel, Quantise } from "./types.ts";
@@ -12,8 +12,8 @@ import { voronoiCells } from "./voronoi.ts";
 
 export type CellFamily = "square" | "hex" | "triangle" | "voronoi";
 
-/** The order cells are visited in: sweeping rows, along a Hilbert curve, or the most certain cells first. */
-export type CellOrder = "scan" | "hilbert" | "priority";
+/** The order cells are visited in: sweeping rows, along a Hilbert curve, the most certain cells first, or Warnsdorff's rule (experimental). */
+export type CellOrder = "scan" | "hilbert" | "priority" | "warnsdorff";
 
 /** How neighbours share a cell's error: by shape (default), Alliez edge length, Alliez & Kaplan Eq. 3, or not at all (plain threshold). Experimental. */
 export type CellWeights = "shape" | "edge" | "ak" | "none";
@@ -126,13 +126,13 @@ function ditherTarget(map: CellMap, target: Float64Array, o: CellMapDitherOption
   const cellMm = o.family === "custom" ? meanCellMm(map) : o.cellMm;
   const transfer = o.transfer ?? "mass", zeta = none ? 0 : o.zeta ?? 0;
   const noTaps: Kernel = { taps: () => [] };
-  if (o.order === "hilbert" || o.order === "priority") {
+  if (o.order === "hilbert" || o.order === "priority" || o.order === "warnsdorff") {
     // No scan direction to lean towards, and offset kernels assume rows: every family passes error on by shape.
     const kernel = none ? noTaps : weightedKernel(map, o, 0, 0);
     const start = Float64Array.from(target), opts = { fallback: none ? undefined : new CellIndex(map), fallbackStrength: square ? 1 : o.spread, transfer, zeta, noHandoff: none };
-    return o.order === "hilbert"
-      ? diffuse(map, start, channels, hilbertOrder(map, cellMm), kernel, quantise, opts)
-      : diffusePriority(map, start, kernel, quantise, o.seed, opts, channels, certainty);
+    if (o.order === "hilbert") return diffuse(map, start, channels, hilbertOrder(map, cellMm), kernel, quantise, opts);
+    if (o.order === "warnsdorff") return diffuse(map, start, channels, warnsdorffOrder(map), kernel, quantise, opts);
+    return diffusePriority(map, start, kernel, quantise, o.seed, opts, channels, certainty);
   }
   // Offset kernels assume rows scanned left to right, so squares always scan at angle 0 and, with
   // "By shape", pass on all the error: a rotated scan would drop error onto cells already visited.

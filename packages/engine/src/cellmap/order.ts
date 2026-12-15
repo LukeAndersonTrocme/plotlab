@@ -67,3 +67,35 @@ export function hilbertOrder(map: CellMap, cellMm: number): ScanOrder {
   order.sort((a, b) => d[a]! - d[b]! || a - b);
   return { order, reversed: new Uint8Array(n) };
 }
+
+/**
+ * Warnsdorff visit order (Alexa & Kyprianidis 2015, Algorithm 2 with unit coefficients): start at cell 0 and
+ * step to the unvisited neighbour with the fewest unvisited neighbours of its own. Ties go to the smaller sum of
+ * those neighbours' unvisited counts (Pohl), then the lower index. Corner contacts count as neighbours.
+ * With no unvisited neighbour left it restarts at the lowest unvisited index.
+ */
+export function warnsdorffOrder(map: CellMap): ScanOrder {
+  const n = map.polygons.length, order = new Int32Array(n), visited = new Uint8Array(n);
+  const live = Int32Array.from(map.neighbours, (nb) => nb.length);
+  let next = 0, cur = -1;
+  for (let k = 0; k < n; k++) {
+    let pick = -1, bestCount = Infinity, bestSum = Infinity;
+    if (cur >= 0) {
+      for (const { j } of map.neighbours[cur]!) {
+        if (visited[j]) continue;
+        let sum = 0;
+        for (const m of map.neighbours[j]!) if (!visited[m.j]) sum += live[m.j]!;
+        if (live[j]! < bestCount || (live[j] === bestCount && (sum < bestSum || (sum === bestSum && j < pick)))) (pick = j, bestCount = live[j]!, bestSum = sum);
+      }
+    }
+    if (pick < 0) {
+      while (visited[next]) next++;
+      pick = next;
+    }
+    visited[pick] = 1;
+    order[k] = pick;
+    for (const { j } of map.neighbours[pick]!) live[j]!--;
+    cur = pick;
+  }
+  return { order, reversed: new Uint8Array(n) };
+}
