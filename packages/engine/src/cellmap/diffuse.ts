@@ -1,12 +1,18 @@
 import { createRng } from "../rng.ts";
 import { CellIndex } from "./nearest.ts";
-import type { CellMap, Kernel, Quantise, ScanOrder, Tap } from "./types.ts";
+import type { CellMap, CellTransfer, Kernel, Quantise, ScanOrder, Tap } from "./types.ts";
 
 /** Opt-in: error with no touching unvisited cell goes to the nearest unvisited cells by centroid distance. */
 export interface DiffuseOptions {
   fallback?: CellIndex;
   /** 0..1: share of the error a fallback hand-off passes on, like the kernel's strength for ordinary neighbours. Default 1. */
   fallbackStrength?: number;
+  /** "mass" (default) scales each share by the area ratio; "tone" adds e·w to the receiver whatever its area. */
+  transfer?: CellTransfer;
+  /** 0..1 (default 0): share of the error sent to the next cell in visit order, before the rest goes through the taps. Scan and Hilbert orders only. */
+  zeta?: number;
+  /** Cells with no tap keep their error: no fallback and no ring search in the priority order (weights "none"). */
+  noHandoff?: boolean;
 }
 
 /** How many nearest cells share a fallback hand-off. */
@@ -28,16 +34,26 @@ export const monoQuantise: Quantise = (v, at, chosen) => {
 export function diffuse(map: CellMap, values: Float64Array, channels: number, scan: ScanOrder, kernel: Kernel, quantise: Quantise, opts: DiffuseOptions = {}): Int32Array {
   const v = Float64Array.from(values), out = new Int32Array(map.polygons.length);
   const visited = new Uint8Array(out.length), chosen = new Float64Array(channels);
-  for (const i of scan.order) {
-    const at = i * channels, index = quantise(v, at, chosen);
+  const transfer = opts.transfer ?? "mass", zeta = opts.zeta ?? 0;
+  for (let k = 0; k < scan.order.length; k++) {
+    const i = scan.order[k]!, at = i * channels, index = quantise(v, at, chosen);
     out[i] = index;
     visited[i] = 1;
+    let rest = 1;
+    if (zeta > 0 && k + 1 < scan.order.length && !visited[scan.order[k + 1]!]) {
+      const next = scan.order[k + 1]!, ai = map.areas[i]!, an = map.areas[next]!;
+      for (let c = 0; c < channels; c++) {
+        const err = v[at + c]! - chosen[c]!;
+        v[next * channels + c]! += transfer === "tone" || ai === an ? zeta * err : (zeta * err * ai) / an;
+      }
+      rest = 1 - zeta;
+    }
     const taps = kernel.taps(i, scan.reversed[i] === 1, visited);
     if (opts.fallback && !taps.some(({ j }) => !visited[j])) {
       const near = nearestTaps(map, opts.fallback, i, visited, opts.fallbackStrength ?? 1);
-      if (near.length > 0) { passError(map, v, channels, i, chosen, near, visited); continue; }
+      if (near.length > 0) { passError(map, v, channels, i, chosen, near, visited, transfer, rest); continue; }
     }
-    passError(map, v, channels, i, chosen, taps, visited);
+    passError(map, v, channels, i, chosen, taps, visited, transfer, rest);
   }
   return out;
 }
@@ -55,14 +71,14 @@ function nearestTaps(map: CellMap, index: CellIndex, i: number, visited: Uint8Ar
  * Hands cell i's quantisation error (its value minus `chosen`) to each unvisited tap cell. Error mass
  * is conserved: the share is scaled by aᵢ/aⱼ when the two cells' areas differ.
  */
-function passError(map: CellMap, v: Float64Array, channels: number, i: number, chosen: Float64Array, taps: Tap[], visited: Uint8Array): void {
+function passError(map: CellMap, v: Float64Array, channels: number, i: number, chosen: Float64Array, taps: Tap[], visited: Uint8Array, transfer: CellTransfer = "mass", scale = 1): void {
   const at = i * channels;
   for (const { j, w } of taps) {
     if (visited[j]) continue;
     const ai = map.areas[i]!, aj = map.areas[j]!;
     for (let c = 0; c < channels; c++) {
-      const err = v[at + c]! - chosen[c]!;
-      v[j * channels + c]! += ai === aj ? err * w : (err * ai * w) / aj;
+      const err = scale === 1 ? v[at + c]! - chosen[c]! : (v[at + c]! - chosen[c]!) * scale;
+      v[j * channels + c]! += transfer === "tone" || ai === aj ? err * w : (err * ai * w) / aj;
     }
   }
 }
@@ -99,8 +115,8 @@ export function diffusePriority(map: CellMap, values: Float64Array, kernel: Kern
     left--;
     const taps = kernel.taps(i, false, visited).filter(({ j }) => !visited[j]);
     const changed = taps.length > 0
-      ? (passError(map, v, channels, i, chosen, taps, visited), taps.map(({ j }) => j))
-      : passToNearestUnvisited(map, v, channels, i, chosen, visited, opts.fallback, opts.fallbackStrength ?? 1);
+      ? (passError(map, v, channels, i, chosen, taps, visited, opts.transfer ?? "mass"), taps.map(({ j }) => j))
+      : opts.noHandoff ? [] : passToNearestUnvisited(map, v, channels, i, chosen, visited, opts.fallback, opts.fallbackStrength ?? 1, opts.transfer ?? "mass");
     for (const j of changed) heap.push(j, keyOf(j));
   }
   return out;
@@ -110,9 +126,9 @@ export function diffusePriority(map: CellMap, values: Float64Array, kernel: Kern
  * For a visited cell i whose error no tap can take: search outwards through visited cells, ring by ring
  * over `map.neighbours`, and stop at the first ring R holding any unvisited cells. Each j in R gets
  * err·aᵢ/A (per channel, err = value − chosen) with A = Σ_{j∈R} aⱼ, so Σ aⱼ·(err·aᵢ/A) = err·aᵢ and mass is conserved. Returns the cells
- * changed (none when err is zero or no unvisited cell is reachable).
+ * changed (none when err is zero or no unvisited cell is reachable). Under "tone" each j in R gets err/|R| instead, whatever its area.
  */
-function passToNearestUnvisited(map: CellMap, v: Float64Array, channels: number, i: number, chosen: Float64Array, visited: Uint8Array, fallback: CellIndex | undefined, strength: number): number[] {
+function passToNearestUnvisited(map: CellMap, v: Float64Array, channels: number, i: number, chosen: Float64Array, visited: Uint8Array, fallback: CellIndex | undefined, strength: number, transfer: CellTransfer = "mass"): number[] {
   const at = i * channels;
   const err = new Float64Array(channels);
   let any = false;
@@ -127,7 +143,7 @@ function passToNearestUnvisited(map: CellMap, v: Float64Array, channels: number,
       let area = 0;
       for (const j of reached) area += map.areas[j]!;
       for (let c = 0; c < channels; c++) {
-        const share = (err[c]! * map.areas[i]!) / area;
+        const share = transfer === "tone" ? err[c]! / reached.length : (err[c]! * map.areas[i]!) / area;
         for (const j of reached) v[j * channels + c]! += share;
       }
       return reached;
@@ -139,7 +155,7 @@ function passToNearestUnvisited(map: CellMap, v: Float64Array, channels: number,
   const ai = map.areas[i]!;
   for (const { j, w } of near) {
     const aj = map.areas[j]!;
-    for (let c = 0; c < channels; c++) v[j * channels + c]! += ai === aj ? err[c]! * w : (err[c]! * ai * w) / aj;
+    for (let c = 0; c < channels; c++) v[j * channels + c]! += transfer === "tone" || ai === aj ? err[c]! * w : (err[c]! * ai * w) / aj;
   }
   return near.map(({ j }) => j);
 }

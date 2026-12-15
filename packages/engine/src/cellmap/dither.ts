@@ -2,18 +2,21 @@ import type { Grid } from "../step.ts";
 import type { Frame } from "../types.ts";
 import { diffuse, diffusePriority, monoQuantise } from "./diffuse.ts";
 import { hexGrid, squareGrid, triangleGrid } from "./grids.ts";
-import { geometricKernel, offsetKernel, type OffsetKernelName } from "./kernels.ts";
+import { akKernel, edgeKernel, GEOMETRIC_DEFAULTS, geometricKernel, offsetKernel, type OffsetKernelName } from "./kernels.ts";
 import { CellIndex } from "./nearest.ts";
 import { hilbertOrder, scanOrder } from "./order.ts";
 import { paintCertainty, paletteProjector, paletteQuantise, type Paint } from "./palette.ts";
 import { sampleCells } from "./rasterise.ts";
-import type { CellMap, Quantise } from "./types.ts";
+import type { CellMap, CellTransfer, Kernel, Quantise } from "./types.ts";
 import { voronoiCells } from "./voronoi.ts";
 
 export type CellFamily = "square" | "hex" | "triangle" | "voronoi";
 
 /** The order cells are visited in: sweeping rows, along a Hilbert curve, or the most certain cells first. */
 export type CellOrder = "scan" | "hilbert" | "priority";
+
+/** How neighbours share a cell's error: by shape (default), Alliez edge length, Alliez & Kaplan Eq. 3, or not at all (plain threshold). Experimental. */
+export type CellWeights = "shape" | "edge" | "ak" | "none";
 
 export interface CellDitherOptions {
   family: CellFamily;
@@ -31,6 +34,12 @@ export interface CellDitherOptions {
   order: CellOrder;
   /** Geometric kernel only: scale each neighbour's share of the error by its area. */
   shareByArea: boolean;
+  /** Experimental. Default "shape". Anything else always uses cells, never an offset kernel. */
+  weights?: CellWeights;
+  /** Experimental. Default "mass". */
+  transfer?: CellTransfer;
+  /** Experimental, 0..1, default 0: share of the error sent to the next cell in scan or Hilbert order. */
+  zeta?: number;
 }
 
 export const MAX_CELLS = 250_000;
@@ -56,8 +65,8 @@ export function makeCellMap(frame: Frame, o: CellDitherOptions): CellMap {
  * Hilbert and priority orders). Only geometric runs use the nearest-cells fallback; the offset kernels
  * (Floyd–Steinberg, Atkinson) keep their classic edge losses.
  */
-export function usesGeometricKernel(o: Pick<CellMapDitherOptions, "family" | "kernel" | "order">): boolean {
-  return o.order !== "scan" || o.family !== "square" || o.kernel === "geometric";
+export function usesGeometricKernel(o: Pick<CellMapDitherOptions, "family" | "kernel" | "order" | "weights">): boolean {
+  return (o.weights ?? "shape") !== "shape" || o.order !== "scan" || o.family !== "square" || o.kernel === "geometric";
 }
 
 /**
@@ -101,14 +110,26 @@ export function cellDitherColourOnMap(rgb: ArrayLike<number>, grid: Grid, map: C
   return { map, target, assignment: ditherTarget(map, reachable, o, 3, paletteQuantise(paints), paintCertainty(paints)) };
 }
 
+/** The kernel for `weights` (never "none") over `map`; "shape" is the geometric kernel leaning along `angleDeg`. */
+function weightedKernel(map: CellMap, o: CellMapDitherOptions, angleDeg: number, forwardBias: number): Kernel {
+  const strength = o.family === "square" ? 1 : o.spread;
+  switch (o.weights ?? "shape") {
+    case "edge": return edgeKernel(map, { strength });
+    case "ak": return akKernel(map, { sigmaMm: meanCellMm(map), strength });
+    default: return geometricKernel(map, angleDeg, { forwardBias, strength, areaWeighted: o.shareByArea });
+  }
+}
+
 /** Diffuse `target` (cells × channels) over `map` in the order and with the kernel `o` asks for. */
 function ditherTarget(map: CellMap, target: Float64Array, o: CellMapDitherOptions, channels: number, quantise: Quantise, certainty?: (v: Float64Array, at: number) => number): Int32Array {
-  const square = o.family === "square";
+  const square = o.family === "square", none = o.weights === "none";
   const cellMm = o.family === "custom" ? meanCellMm(map) : o.cellMm;
+  const transfer = o.transfer ?? "mass", zeta = none ? 0 : o.zeta ?? 0;
+  const noTaps: Kernel = { taps: () => [] };
   if (o.order === "hilbert" || o.order === "priority") {
     // No scan direction to lean towards, and offset kernels assume rows: every family passes error on by shape.
-    const kernel = geometricKernel(map, 0, { forwardBias: 0, strength: square ? 1 : o.spread, areaWeighted: o.shareByArea });
-    const start = Float64Array.from(target), opts = { fallback: new CellIndex(map), fallbackStrength: square ? 1 : o.spread };
+    const kernel = none ? noTaps : weightedKernel(map, o, 0, 0);
+    const start = Float64Array.from(target), opts = { fallback: none ? undefined : new CellIndex(map), fallbackStrength: square ? 1 : o.spread, transfer, zeta, noHandoff: none };
     return o.order === "hilbert"
       ? diffuse(map, start, channels, hilbertOrder(map, cellMm), kernel, quantise, opts)
       : diffusePriority(map, start, kernel, quantise, o.seed, opts, channels, certainty);
@@ -119,8 +140,8 @@ function ditherTarget(map: CellMap, target: Float64Array, o: CellMapDitherOption
   const scan = scanOrder(map, { angleDeg, bandMm: map.rowPitchMm ?? meanCellMm(map), serpentine: o.serpentine });
   if (o.kernel !== "geometric" && !usesGeometricKernel(o)) {
     // Offset kernels get no fallback, so square + Floyd–Steinberg stays identical to Dither, edge losses included.
-    return diffuse(map, Float64Array.from(target), channels, scan, offsetKernel(map, o.kernel), quantise);
+    return diffuse(map, Float64Array.from(target), channels, scan, offsetKernel(map, o.kernel), quantise, { transfer, zeta });
   }
-  const kernel = geometricKernel(map, angleDeg, { strength: square ? 1 : o.spread, areaWeighted: o.shareByArea });
-  return diffuse(map, Float64Array.from(target), channels, scan, kernel, quantise, { fallback: new CellIndex(map), fallbackStrength: square ? 1 : o.spread });
+  const kernel = none ? noTaps : weightedKernel(map, o, angleDeg, GEOMETRIC_DEFAULTS.forwardBias);
+  return diffuse(map, Float64Array.from(target), channels, scan, kernel, quantise, { fallback: none ? undefined : new CellIndex(map), fallbackStrength: square ? 1 : o.spread, transfer, zeta, noHandoff: none });
 }

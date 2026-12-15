@@ -26,3 +26,6 @@ export interface Tap { j: number; w: number }
 export interface Kernel { taps(i: number, reversed: boolean, visited: Uint8Array): Tap[] }
 /** Picks a palette entry for cell values v[at .. at+channels), writes its colour into `chosen`, returns its index. */
 export type Quantise = (v: Float64Array, at: number, chosen: Float64Array) => number;
+
+/** How a cell hands error on: "mass" keeps ink mass (scaled by area ratio); "tone" adds e·w to the receiver whatever its area. */
+export type CellTransfer = "mass" | "tone";

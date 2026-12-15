@@ -68,3 +68,44 @@ export function geometricKernel(map: CellMap, angleDeg: number, o: Partial<Geome
     },
   };
 }
+
+/** Alliez-style weights: each unvisited neighbour gets its shared edge length (corner-only contacts get none), summing to `strength`. */
+export function edgeKernel(map: CellMap, o: { strength: number }): Kernel {
+  return {
+    taps(i, _reversed, visited) {
+      const out: Tap[] = [];
+      let total = 0;
+      for (const n of map.neighbours[i]!) {
+        if (visited[n.j] || n.vertexOnly || !(n.sharedMm > 0)) continue;
+        out.push({ j: n.j, w: n.sharedMm });
+        total += n.sharedMm;
+      }
+      if (total <= 0) return [];
+      for (const t of out) t.w = (t.w / total) * o.strength;
+      return out;
+    },
+  };
+}
+
+/**
+ * Ostromoukhov-style weights after Alliez & Kaplan (Eq. 3): each touching unvisited neighbour j gets
+ * (aⱼ/aᵢ)·exp(−rᵢⱼ²/(2σ²)), r the centroid distance, normalised to sum to `strength`.
+ */
+export function akKernel(map: CellMap, o: { sigmaMm: number; strength: number }): Kernel {
+  return {
+    taps(i, _reversed, visited) {
+      const ci = map.centroids[i]!, out: Tap[] = [];
+      let total = 0;
+      for (const n of map.neighbours[i]!) {
+        if (visited[n.j]) continue;
+        const cj = map.centroids[n.j]!, r = Math.hypot(cj[0] - ci[0], cj[1] - ci[1]);
+        const raw = (map.areas[n.j]! / map.areas[i]!) * Math.exp(-(r * r) / (2 * o.sigmaMm * o.sigmaMm));
+        out.push({ j: n.j, w: raw });
+        total += raw;
+      }
+      if (!(total > 0)) return [];
+      for (const t of out) t.w = (t.w / total) * o.strength;
+      return out;
+    },
+  };
+}
