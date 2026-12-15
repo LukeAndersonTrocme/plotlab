@@ -6,21 +6,27 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import {
   buildCellMap,
+  cellDitherColour,
+  cellDitherColourOnMap,
   cellDitherMono,
   cellDitherMonoOnMap,
   clipToRect,
   encodePng,
   GEOMETRIC_DEFAULTS,
+  linearRgbFromImage,
   MAX_CELLS,
   ownerRaster,
+  parsePalette,
   polygonArea,
   resolveParams,
   spacedThousands,
+  suggestPalette,
   usesGeometricKernel,
   type CellMap,
   type CellMapDitherOptions,
   type Frame,
   type GeometricOptions,
+  type Paint,
   type Position,
   type RawImage,
 } from "@plotlab/engine";
@@ -48,6 +54,16 @@ export interface CellDitherJson {
   render: { path: string; ppmm: number; width: number; height: number; pxMm: [number, number] } | null;
   /** The `--cells` file and how many of its polygons overlap the picture (one cell each), or null when the cells were cut by `family`. */
   cellsFile: { path: string; count: number } | null;
+}
+
+/**
+ * The JSON for a run with a palette: each cell carries the index of its paint and its raw mean colour in linear RGB
+ * (before the colour is moved into what the paints can mix); `counts` is keyed by paint index.
+ */
+export interface CellDitherColourJson extends Omit<CellDitherJson, "cells" | "counts"> {
+  palette: Array<{ hex: string; name: string }>;
+  cells: Array<{ polygon: Position[]; centroid: Position; area: number; target: [number, number, number]; paint: number; neighbours: number[] }>;
+  counts: Record<string, number>;
 }
 
 /** Polygons read from a `--cells` file, and the path they came from (for messages and the JSON). */
@@ -132,15 +148,25 @@ function codeVersion(): string {
 
 /** Run the cell-dither step's engine on an image and describe every cell. `widthMm` defaults to the pixel width (1 px = 1 mm). */
 export function cellDitherJson(img: RawImage, rawParams: Record<string, unknown>, widthMm: number = img.width, warn: (m: string) => void = () => {}, cells?: CellsInput): CellDitherJson {
-  return cellDitherRun(img, rawParams, widthMm, warn, cells).json;
+  const { json } = cellDitherRun(img, rawParams, widthMm, warn, cells);
+  if ("palette" in json) throw new Error("this run has a palette; use cellDitherColourJson");
+  return json;
 }
 
-function cellDitherRun(img: RawImage, rawParams: Record<string, unknown>, widthMm: number, warn: (m: string) => void, cells?: CellsInput): { json: CellDitherJson; map: CellMap; assignment: Int32Array } {
+/** `cellDitherJson` for a run with a palette (the `palette` param is not empty). */
+export function cellDitherColourJson(img: RawImage, rawParams: Record<string, unknown>, widthMm: number = img.width, warn: (m: string) => void = () => {}, cells?: CellsInput): CellDitherColourJson {
+  const { json } = cellDitherRun(img, rawParams, widthMm, warn, cells);
+  if (!("palette" in json)) throw new Error("this run has no palette; use cellDitherJson");
+  return json;
+}
+
+interface CellDitherRun { map: CellMap; assignment: Int32Array; paints: Paint[] }
+
+function cellDitherRun(img: RawImage, rawParams: Record<string, unknown>, widthMm: number, warn: (m: string) => void, cells?: CellsInput): CellDitherRun & { json: CellDitherJson | CellDitherColourJson } {
   const { values, issues } = resolveParams(cellDither.params, rawParams);
   for (const i of issues) warn(`${i.param}: ${i.message}`);
   const frame: Frame = { xMm: 0, yMm: 0, widthMm, heightMm: (widthMm * img.height) / img.width };
   const grid = { width: img.width, height: img.height, frame };
-  const ink = cellDitherInk(img, values.invert);
   const stepOptions = cellDitherOptions(values);
   // A given map is dithered like the non-square families: geometric kernel, nearest-cells fallback on.
   const options: CellMapDitherOptions = cells ? { ...stepOptions, family: "custom" } : stepOptions;
@@ -152,33 +178,56 @@ function cellDitherRun(img: RawImage, rawParams: Record<string, unknown>, widthM
     delete params.cellMm;
     delete params.relax;
   }
-  const { map, target, assignment } = cells ? cellDitherMonoOnMap(ink, grid, cellsMap(cells, frame), options) : cellDitherMono(ink, grid, stepOptions);
-  const counts = { "0": 0, "1": 0 };
-  const cellEntries = map.polygons.map((polygon, i) => {
-    const v = assignment[i] ? 1 : 0;
-    counts[v === 1 ? "1" : "0"]++;
-    return { polygon, centroid: map.centroids[i]!, area: map.areas[i]!, target: target[i]!, ink: v as 0 | 1, neighbours: map.neighbours[i]!.map((n) => n.j) };
-  });
+  const paints = parsePalette(values.palette);
+  const givenMap = cells ? cellsMap(cells, frame) : undefined;
+  const nbrs = (map: CellMap, i: number) => map.neighbours[i]!.map((n) => n.j);
+  let map: CellMap, assignment: Int32Array;
+  let cellEntries: CellDitherJson["cells"] | CellDitherColourJson["cells"];
+  let counts: CellDitherJson["counts"] | CellDitherColourJson["counts"];
+  if (paints.length > 0) {
+    const rgb = linearRgbFromImage(img);
+    let target: Float64Array;
+    ({ map, target, assignment } = givenMap ? cellDitherColourOnMap(rgb, grid, givenMap, options, paints) : cellDitherColour(rgb, grid, stepOptions, paints));
+    const tally: Record<string, number> = {};
+    paints.forEach((_, k) => (tally[String(k)] = 0));
+    cellEntries = map.polygons.map((_, i) => {
+      const k = assignment[i]!;
+      tally[String(k)]!++;
+      return { polygon: map.polygons[i]!, centroid: map.centroids[i]!, area: map.areas[i]!, target: [target[i * 3]!, target[i * 3 + 1]!, target[i * 3 + 2]!] as [number, number, number], paint: k, neighbours: nbrs(map, i) };
+    });
+    counts = tally;
+  } else {
+    const ink = cellDitherInk(img, values.invert);
+    let target: Float64Array;
+    ({ map, target, assignment } = givenMap ? cellDitherMonoOnMap(ink, grid, givenMap, options) : cellDitherMono(ink, grid, stepOptions));
+    const mono = { "0": 0, "1": 0 };
+    cellEntries = map.polygons.map((_, i) => {
+      const v = assignment[i] ? 1 : 0;
+      mono[v === 1 ? "1" : "0"]++;
+      return { polygon: map.polygons[i]!, centroid: map.centroids[i]!, area: map.areas[i]!, target: target[i]!, ink: v as 0 | 1, neighbours: nbrs(map, i) };
+    });
+    counts = mono;
+  }
   const kernelConstants: GeometricOptions = {
     ...GEOMETRIC_DEFAULTS,
     forwardBias: options.order === "scan" ? GEOMETRIC_DEFAULTS.forwardBias : 0,
     strength: options.family === "square" ? 1 : options.spread,
     areaWeighted: options.shareByArea,
   };
-  const json: CellDitherJson = {
-    step: "cell-dither",
+  const head = {
+    step: "cell-dither" as const,
     version: cellDither.version,
     frame,
     params,
     kernelConstants,
     fallback: usesGeometricKernel(options),
     codeVersion: codeVersion(),
-    cells: cellEntries,
-    counts,
-    render: null,
-    cellsFile: cells ? { path: cells.path, count: map.polygons.length } : null,
   };
-  return { json, map, assignment };
+  const tail = { render: null, cellsFile: cells ? { path: cells.path, count: map.polygons.length } : null };
+  const json = paints.length > 0
+    ? ({ ...head, palette: paints.map((p) => ({ hex: p.hex, name: p.name })), cells: cellEntries, counts, ...tail } as CellDitherColourJson)
+    : ({ ...head, cells: cellEntries, counts, ...tail } as CellDitherJson);
+  return { json, map, assignment, paints };
 }
 
 /** Largest `--ppmm`: 64 px/mm is about 1625 dpi. */
@@ -201,6 +250,21 @@ export function renderCells(map: CellMap, assignment: ArrayLike<number>, frame: 
   return { width, height, data };
 }
 
+/** `renderCells` in colour: each pixel is the hex colour of its cell's paint (sRGB); unowned pixels are white. RGB, 3 bytes per pixel. */
+export function renderPaints(map: CellMap, assignment: ArrayLike<number>, paints: Paint[], frame: Frame, ppmm: number): { width: number; height: number; data: Uint8Array } {
+  const width = Math.round(frame.widthMm * ppmm);
+  const height = Math.round(frame.heightMm * ppmm);
+  if (width < 1 || height < 1) throw new Error(`--ppmm ${ppmm} makes the render ${width}×${height} px; use a larger --ppmm`);
+  const owner = ownerRaster(map, { width, height, frame });
+  const rgb = paints.map((p) => [1, 3, 5].map((i) => parseInt(p.hex.slice(i, i + 2), 16)));
+  const data = new Uint8Array(width * height * 3).fill(255);
+  for (let k = 0; k < width * height; k++) {
+    const o = owner[k]!;
+    if (o >= 0) data.set(rgb[assignment[o]!]!, k * 3);
+  }
+  return { width, height, data };
+}
+
 function parseValue(s: string): unknown {
   try {
     return JSON.parse(s);
@@ -209,12 +273,12 @@ function parseValue(s: string): unknown {
   }
 }
 
-/** `plotlab celldither <image> -o <out.json> [--width-mm <n>] [--cells <polygons.json>] [--render <out.png> [--ppmm <n>]] [--param key=value]…` */
+/** `plotlab celldither <image> -o <out.json> [--width-mm <n>] [--cells <polygons.json>] [--palette <text> | --suggest <n>] [--render <out.png> [--ppmm <n>]] [--param key=value]…` */
 export function celldither(args: string[], usage: string): number {
   const { values, positionals } = parseArgs({
     args,
     allowPositionals: true,
-    options: { out: { type: "string", short: "o" }, "width-mm": { type: "string" }, cells: { type: "string" }, render: { type: "string" }, ppmm: { type: "string" }, param: { type: "string", multiple: true } },
+    options: { out: { type: "string", short: "o" }, "width-mm": { type: "string" }, cells: { type: "string" }, palette: { type: "string" }, suggest: { type: "string" }, render: { type: "string" }, ppmm: { type: "string" }, param: { type: "string", multiple: true } },
   });
   const path = positionals[0];
   if (!path || !values.out) {
@@ -241,14 +305,23 @@ export function celldither(args: string[], usage: string): number {
     if (eq < 1) throw new Error(`--param needs key=value, got "${p}"`);
     raw[p.slice(0, eq)] = parseValue(p.slice(eq + 1));
   }
+  if (values.palette !== undefined) raw.palette = values.palette;
+  if (values.suggest !== undefined) {
+    if (typeof raw.palette === "string" && raw.palette.trim() !== "") throw new Error("--palette and --suggest cannot be used together; give one or the other");
+    const n = Number(values.suggest);
+    if (!Number.isInteger(n) || n < 2 || n > 16) throw new Error(`--suggest must be a whole number from 2 to 16, got "${values.suggest}"`);
+    const { values: resolved } = resolveParams(cellDither.params, raw);
+    raw.palette = suggestPalette(source, n, resolved.seed).map((p) => p.hex).join(", ");
+  }
   const cells = values.cells !== undefined ? readCellsFile(values.cells) : undefined;
-  const { json, map, assignment } = cellDitherRun(source, raw, widthMm ?? source.width, warn, cells);
+  const { json, map, assignment, paints } = cellDitherRun(source, raw, widthMm ?? source.width, warn, cells);
   if (values.render) {
-    const px = renderCells(map, assignment, json.frame, ppmm);
-    writeFileSync(values.render, encodePng({ width: px.width, height: px.height, format: "gray", data: px.data }, ppmm * 25.4));
+    const px = paints.length > 0 ? renderPaints(map, assignment, paints, json.frame, ppmm) : renderCells(map, assignment, json.frame, ppmm);
+    writeFileSync(values.render, encodePng({ width: px.width, height: px.height, format: paints.length > 0 ? "rgb" : "gray", data: px.data }, ppmm * 25.4));
     json.render = { path: values.render, ppmm, width: px.width, height: px.height, pxMm: [json.frame.widthMm / px.width, json.frame.heightMm / px.height] };
   }
   writeFileSync(values.out, JSON.stringify(json) + "\n");
-  process.stdout.write(`${values.out}  ${json.cells.length} cells  ink ${json.counts["1"]}, paper ${json.counts["0"]}\n`);
+  const summary = "palette" in json ? json.palette.map((p, k) => `${p.name} ${json.counts[String(k)]}`).join(", ") : `ink ${json.counts["1"]}, paper ${json.counts["0"]}`;
+  process.stdout.write(`${values.out}  ${json.cells.length} cells  ${summary}\n`);
   return 0;
 }

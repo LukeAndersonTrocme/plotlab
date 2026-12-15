@@ -21,10 +21,13 @@ Usage:
   image; a multi-page TIFF enters as layers (one per page, separations); SVG enters as
   lines. Steps that belong before the entry stage are switched off, with a warning.
 
-  plotlab celldither <image> -o <out.json> [--width-mm <n>] [--cells <polygons.json>] [--render <out.png> [--ppmm <n>]] [--param key=value]...
+  plotlab celldither <image> -o <out.json> [--width-mm <n>] [--cells <polygons.json>] [--palette <text> | --suggest <n>] [--render <out.png> [--ppmm <n>]] [--param key=value]...
   (writes the cell map and per-cell ink as JSON; 1 px = 1 mm unless --width-mm is given)
   --cells dithers the polygons in a file, { "polygons": [[[x, y], ...], ...] } in mm from the
   picture's top-left corner, instead of cutting cells by family; they are clipped to the picture.
+  --palette "#hex name, #hex name, ..." gives each cell one of those paints instead of ink or paper (the
+  JSON then has palette, and paint and a linear RGB target per cell; --render paints in the paints' colours).
+  --suggest <n> (2 to 16) picks the paints from the picture, using the seed param. Not both.
 
   plotlab steps list
   plotlab steps describe <step>

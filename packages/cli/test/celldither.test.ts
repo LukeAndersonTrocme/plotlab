@@ -230,3 +230,92 @@ describe("codeVersionFrom", () => {
     expect(seen).toContainEqual(["status", "--porcelain", "--untracked-files=no"]);
   });
 });
+
+describe("celldither in colour", () => {
+  const run = (args: string[]) => spawnSync(process.execPath, ["--import", "tsx", main, ...args], { cwd: root, encoding: "utf8" });
+  const dir = mkdtempSync(join(tmpdir(), "cd-"));
+  /** 24×12 px, three flat bands: pure red, green, blue. */
+  const bands = () => {
+    const data = new Uint8Array(24 * 12 * 3);
+    for (let y = 0; y < 12; y++) for (let x = 0; x < 24; x++) data[(y * 24 + x) * 3 + Math.floor(x / 8)] = 255;
+    const path = join(dir, "bands.png");
+    writeFileSync(path, encodePng({ width: 24, height: 12, format: "rgb", data }));
+    return path;
+  };
+  const PALETTE = "#ffffff white, #000000 black, #ff0000 red";
+  const go = (extra: string[]) => {
+    const out = join(dir, `o${Math.random().toString(36).slice(2)}.json`);
+    const r = run(["celldither", bands(), "-o", out, "--param", "cellMm=2", ...extra]);
+    return { r, out };
+  };
+
+  it("--palette writes palette, paint per cell and counts by paint index", () => {
+    const { r, out } = go(["--palette", PALETTE]);
+    expect(r.status).toBe(0);
+    const j = JSON.parse(readFileSync(out, "utf8"));
+    expect(j.palette).toEqual([{ hex: "#ffffff", name: "white" }, { hex: "#000000", name: "black" }, { hex: "#ff0000", name: "red" }]);
+    expect(j.cells.every((c: { paint: number; ink?: number }) => Number.isInteger(c.paint) && c.paint >= 0 && c.paint < 3 && c.ink === undefined)).toBe(true);
+    expect(j.cells.every((c: { target: number[] }) => c.target.length === 3)).toBe(true);
+    const total = Object.values(j.counts as Record<string, number>).reduce((a, b) => a + b, 0);
+    expect(total).toBe(j.cells.length);
+    expect(Object.keys(j.counts).every((k) => ["0", "1", "2"].includes(k))).toBe(true);
+    expect(j.params.palette).toBe(PALETTE);
+  });
+  it("target is the raw linear mean, not the hull-projected one", () => {
+    const { out } = go(["--palette", PALETTE]);
+    const j = JSON.parse(readFileSync(out, "utf8"));
+    // Pure green is outside the hull of white, black and red; the raw mean of a cell inside the green band stays [0, 1, 0].
+    const green = j.cells.find((c: { centroid: number[] }) => c.centroid[0]! > 11 && c.centroid[0]! < 13);
+    expect(green.target[0]).toBeCloseTo(0, 6);
+    expect(green.target[1]).toBeCloseTo(1, 6);
+  });
+  it("--param palette=... works like --palette", () => {
+    const a = JSON.parse(readFileSync(go(["--palette", PALETTE]).out, "utf8"));
+    const b = JSON.parse(readFileSync(go(["--param", `palette="${PALETTE}"`]).out, "utf8"));
+    expect(b.cells.map((c: { paint: number }) => c.paint)).toEqual(a.cells.map((c: { paint: number }) => c.paint));
+  });
+  it("--suggest 3 on a three-colour picture gives those colours", () => {
+    const { r, out } = go(["--suggest", "3"]);
+    expect(r.status).toBe(0);
+    const j = JSON.parse(readFileSync(out, "utf8"));
+    expect(j.palette.map((p: { hex: string }) => p.hex).sort()).toEqual(["#0000ff", "#00ff00", "#ff0000"]);
+    expect(j.params.palette).toBeTruthy();
+  });
+  it("--palette with --suggest exits non-zero with a message", () => {
+    const { r } = go(["--palette", PALETTE, "--suggest", "3"]);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain("--palette and --suggest");
+  });
+  it("--suggest outside 2 to 16 is refused", () => {
+    expect(go(["--suggest", "1"]).r.status).toBe(1);
+    expect(go(["--suggest", "x"]).r.status).toBe(1);
+  });
+  it("--render with a palette writes an RGB PNG in the paints' colours", () => {
+    const png = join(dir, "c.png");
+    const { r, out } = go(["--palette", PALETTE, "--render", png, "--ppmm", "2"]);
+    expect(r.status).toBe(0);
+    const buf = readFileSync(png);
+    expect(buf[25]).toBe(2); // colour type: RGB
+    const j = JSON.parse(readFileSync(out, "utf8"));
+    expect(j.render.pxMm[0]).toBeCloseTo(j.frame.widthMm / j.render.width, 12);
+  });
+  it("--cells takes the palette too", () => {
+    const polygons: number[][][] = [];
+    for (let r = 0; r < 12; r++) for (let c = 0; c < 24; c++) polygons.push([[c, r], [c + 1, r], [c + 1, r + 1], [c, r + 1]]);
+    const cells = join(dir, "cells.json");
+    writeFileSync(cells, JSON.stringify({ polygons }));
+    const { r, out } = go(["--cells", cells, "--palette", PALETTE]);
+    expect(r.status).toBe(0);
+    const j = JSON.parse(readFileSync(out, "utf8"));
+    expect(j.cells.length).toBe(288);
+    expect(j.cellsFile.count).toBe(288);
+    expect(j.params.family).toBe("custom");
+    expect(j.cells.every((c: { paint: number }) => c.paint >= 0 && c.paint < 3)).toBe(true);
+  });
+  it("mono JSON has no palette and keeps ink and numeric target", () => {
+    const j = cellDitherJson(grey(20, 10, 0.5), { family: "hex", cellMm: 2 });
+    expect("palette" in j).toBe(false);
+    expect(typeof j.cells[0]!.target).toBe("number");
+    expect([0, 1]).toContain(j.cells[0]!.ink);
+  });
+});
