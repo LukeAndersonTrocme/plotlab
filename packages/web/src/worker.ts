@@ -57,7 +57,7 @@ async function layerViews(ls: Layers | undefined, recipe: Recipe): Promise<Raste
   if (!ls) return [];
   return Promise.all(
     ls.layers.map(async (l) => {
-      const ink = inkFor(recipe, l.id);
+      const ink = l.ink ?? inkFor(recipe, l.id);
       const blob = await png(l.values.data, ink.color, ls.width, ls.height, () => layerToRGBA(l, ls.width, ls.height, ink.color));
       return { id: l.id, name: l.name, color: ink.color, mix: ink.mix, frame: ls.frame, png: blob };
     }),
