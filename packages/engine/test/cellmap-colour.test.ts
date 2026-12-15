@@ -86,7 +86,57 @@ describe("cellDitherColour", () => {
     }
   });
 
-  it("out-of-gamut running values do not throw and assign valid indices", () => {
+  /** Area-weighted share per paint and area-weighted mean linear RGB of the chosen paints. */
+  function summary(map: CellMap, assignment: Int32Array, paints: ReturnType<typeof parsePalette>) {
+    const share = new Float64Array(paints.length), mean = new Float64Array(3);
+    let area = 0;
+    for (let i = 0; i < assignment.length; i++) {
+      const a = map.areas[i]!, p = paints[assignment[i]!]!;
+      share[assignment[i]!]! += a; area += a;
+      for (let c = 0; c < 3; c++) mean[c]! += a * p.linear[c]!;
+    }
+    return { share: Array.from(share, (s) => s / area), mean: Array.from(mean, (m) => m / area) };
+  }
+
+  const GREY_PALETTES = [["white, black, red", "#ffffff, #000000, #ff0000"], ["the help palette", "#f4f1ea white, #1d1d1b black, #c8102e red"]] as const;
+
+  /** Flat sRGB ½ grey under `text`: red share < 2% and area-weighted mean within 0.02 of the grey, per family and order. */
+  function expectGreyKept(text: string, families: CellFamily[], orders: CellOrder[]) {
+    const paints = parsePalette(text), g = srgbToLinear(0.5);
+    for (const family of families) {
+      for (const order of orders) {
+        const { map, assignment } = cellDitherColour(flatRgb(g, g, g), grid, { ...base, family, order }, paints);
+        const { share, mean } = summary(map, assignment, paints);
+        expect(share[2], `${family} ${order}: red share`).toBeLessThan(0.02);
+        for (let c = 0; c < 3; c++) expect(Math.abs(mean[c]! - g), `${family} ${order}: mean channel ${c} = ${mean[c]}`).toBeLessThan(0.02);
+      }
+    }
+  }
+
+  for (const [label, text] of GREY_PALETTES) {
+    it(`flat grey under ${label}, scan order, uses almost no red and keeps the mean`, () => {
+      expectGreyKept(text, ["square", "hex"], ["scan"]);
+    });
+
+    // Known open: with the clamp gone the error still runs away in Hilbert and priority order (red share 6-44%,
+    // running values in the hundreds), and Voronoi scan under the help palette gives 2.6% red. See final-fix-report.md.
+    // This flips to passing once matching is stable in every order; then make it a plain `it`.
+    it.fails(`flat grey under ${label} keeps the mean in every family and order (open: Hilbert, priority)`, () => {
+      expectGreyKept(text, ["square", "hex", "voronoi"], ORDERS);
+    });
+  }
+
+  it("matches on the running colour as it is, outside 0..1, with no NaN and a valid paint", () => {
+    const paints = parsePalette("#ffffff, #000000, #ff0000"), q = paletteQuantise(paints), cert = paintCertainty(paints);
+    const chosen = new Float64Array(3);
+    for (const v of [[-3, 5, -1], [2, 2, 2], [-1, -1, -1], [0.5, -0.4, -0.4]]) {
+      const index = q(Float64Array.from(v), 0, chosen);
+      expect(index).toBeGreaterThanOrEqual(0); expect(index).toBeLessThan(3);
+      expect(Number.isFinite(cert(Float64Array.from(v), 0)), `${v}`).toBe(true);
+    }
+  });
+
+  it("a hue ramp under two greys (targets far outside the paints' hull) assigns listed paints", () => {
     const paints = parsePalette("#808080, #ffffff");
     for (const family of ["square", "hex", "voronoi"] as CellFamily[]) {
       for (const order of ORDERS) {

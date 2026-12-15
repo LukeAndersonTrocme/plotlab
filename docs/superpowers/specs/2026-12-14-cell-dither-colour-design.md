@@ -22,6 +22,8 @@ is made on the results.
 2. **Matching and error.** A cell's target is its area-weighted mean colour. The paint chosen is the nearest in OKLab
    (perceptual). The error passed on is target minus chosen in **linear RGB** (light mixes linearly, and neighbouring
    cells blend optically, like light, not like mixed paint). Error mass is conserved exactly as in mono (scaled by area).
+   Matching takes the OKLab of the running colour (target plus error received) as it is, outside [0, 1] included, not
+   clamped: a channel driven below zero means the cell owes that channel, and clamping hid that and let the error run away.
 3. **Suggest a palette from the picture**, as a starting point he then edits: n paints chosen from the image (k-means in
    OKLab, deterministic given the seed). It fills the palette; it is not a separate mode of dithering.
 4. **Output: one layer per paint**, each a 1-bit presence layer coloured with its paint, so the existing exports work:
@@ -100,7 +102,8 @@ Luke handed over the how ("go with your best guess, adjust later with bosny"), s
 
 - **The mechanism for derived inks** (decided above that they are derived and read-only): e.g. an optional ink carried
   on each output layer, or `layerInks` as a function of the params. Record it in the ADR.
-- Out-of-gamut handling in OKLab matching (clamping), and how linear-RGB targets outside [0, 1] after error are treated.
+- Out-of-gamut handling in OKLab matching, and how linear-RGB targets outside [0, 1] after error are treated. (Decided:
+  targets are projected onto the convex hull of the paints in linear RGB; running colours are matched unclamped, see Goal 2.)
 - The exact OKLab conversion code (standard Ottosson matrices), parsing details, error messages for a bad palette.
 - How the app shows "Suggest from picture" (a button that writes the palette text is enough).
 - CLI JSON field names for paint per cell and counts.

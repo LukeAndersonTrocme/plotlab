@@ -34,8 +34,12 @@ export function parsePalette(text: string): Paint[] {
 
 const clamp01 = (x: number): number => (x < 0 ? 0 : x > 1 ? 1 : x);
 
+/**
+ * OKLab of the running colour as it is, not clamped to 0..1: a channel the error has driven below zero says the cell
+ * owes that channel, and the match must see it (clamping hid it and let the error run away). `Math.cbrt` takes negatives.
+ */
 function labAt(v: Float64Array, at: number): [number, number, number] {
-  return linearToOklab(clamp01(v[at]!), clamp01(v[at + 1]!), clamp01(v[at + 2]!));
+  return linearToOklab(v[at]!, v[at + 1]!, v[at + 2]!);
 }
 
 const dist2 = (a: [number, number, number], b: [number, number, number]): number =>
