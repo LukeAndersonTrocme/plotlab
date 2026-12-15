@@ -311,7 +311,9 @@ export function celldither(args: string[], usage: string): number {
     const n = Number(values.suggest);
     if (!Number.isInteger(n) || n < 2 || n > 16) throw new Error(`--suggest must be a whole number from 2 to 16, got "${values.suggest}"`);
     const { values: resolved } = resolveParams(cellDither.params, raw);
-    raw.palette = suggestPalette(source, n, resolved.seed).map((p) => p.hex).join(", ");
+    const suggested = suggestPalette(source, n, resolved.seed);
+    if (suggested.length < 2) throw new Error("--suggest: the picture has only one colour, so there is no palette to suggest; give the paints with --palette");
+    raw.palette = suggested.map((p) => p.hex).join(", ");
   }
   const cells = values.cells !== undefined ? readCellsFile(values.cells) : undefined;
   const { json, map, assignment, paints } = cellDitherRun(source, raw, widthMm ?? source.width, warn, cells);

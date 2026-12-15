@@ -60,9 +60,11 @@ screens…)
   any other (leave it out and use the paper if you would rather not). The layers are named
   after the paints and follow the palette's order, so reordering the palette moves the
   layers (and their colours) between positions. Leave it empty to dither in a single ink as
-  before.
+  before. A palette of just `#ffffff, #000000` is close to the empty palette but not the
+  same: it matches colours rather than lightness, so the tones come out slightly different.
 - **Colours to suggest:** how many paints the suggest action chooses from the picture. The
-  suggestion fills in the Palette for you to edit.
+  suggestion fills in the Palette for you to edit. It reads the source picture, not the
+  result of earlier steps such as a crop or levels.
 
 **Limits:** some things cells cannot do, whatever the settings.
 - Cells too big for the distance you view from can't show a grey: they no longer

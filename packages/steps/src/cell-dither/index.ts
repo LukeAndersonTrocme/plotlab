@@ -95,7 +95,7 @@ export const cellDither = defineStep({
     },
     shareByArea: { type: "boolean", label: "Share error by cell area", help: "Give bigger neighbours a bigger share of each cell's error, so small cells stop collecting most of the dots in light areas. Helps tilings whose cells differ a little in size; can make very mixed sizes grainier.", default: false },
     serpentine: { type: "boolean", label: "Serpentine scan", help: "Sweep alternate rows in opposite directions, which breaks up diagonal worm patterns. Only for the 'Rows' visit order.", default: true },
-    invert: { type: "boolean", label: "Invert", help: "Put ink on the light areas instead of the dark ones. Not used when there is a palette.", default: false },
+    invert: { type: "boolean", label: "Invert", help: "Put ink on the light areas instead of the dark ones. Not used when there is a palette.", default: false, visibleWhen: { param: "palette", equals: [""] } },
     palette: {
       type: "text",
       label: "Palette",
@@ -105,7 +105,13 @@ export const cellDither = defineStep({
     },
     suggestColours: { type: "number", label: "Colours to suggest", help: "How many paints the suggest action picks from the picture.", min: 2, max: 16, step: 1, default: 6, unit: "" },
   },
-  migrate: (params) => ({ params, note: "Adds 'Palette', empty by default: output is unchanged." }),
+  migrate: (params, from) => ({
+    params,
+    // v2 sent error with nowhere to go to the nearest cells, so only a v2 recipe keeps its picture.
+    note: from < 2
+      ? "Adds 'Palette', empty by default. Settings and output may differ: since v2, error a cell cannot pass to its neighbours goes to the nearest cells."
+      : "Adds 'Palette', empty by default: output is unchanged.",
+  }),
   help: help["cell-dither"] ?? "",
   run(img, p): Layers {
     const { width: w, height: h } = img;

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   isChanged,
   isVisible,
@@ -21,6 +21,7 @@ import {
 import { LayerScope } from "./LayerScope.tsx";
 import { ParamControl } from "./ParamControl.tsx";
 import { splitSettings } from "./settings.ts";
+import { suggestTarget } from "./suggest.ts";
 import type { InspectTarget, StepInfo } from "./protocol.ts";
 import { bypassRule, removeCheck, STAGE_NAMES, toggleBypass } from "./strip.ts";
 import { allInks, laneNudge, stripHidden, unlinkedNotice } from "./lanes.ts";
@@ -76,6 +77,8 @@ export function StepList(props: {
   const [editing, setEditing] = useState<Record<number, string | null>>({});
   /** What the last Move left / Move right did, for screen readers. */
   const [said, setSaid] = useState("");
+  /** Ids of the steps waiting for a suggested palette. */
+  const [suggesting, setSuggesting] = useState<ReadonlySet<string>>(new Set());
 
   /** Apply an edit; when it turns linked inks independent, say so (as Independent does). */
   const change = (next: Recipe, proxy: boolean, step?: AnyStep) => {
@@ -99,6 +102,23 @@ export function StepList(props: {
     }
     change({ ...recipe, steps }, proxy, def);
   };
+  /**
+   * Suggest from picture for the step at `index`: the answer comes back after a worker round trip, so it is written
+   * through the latest render's recipe and `setParam`, to the step found by id (it may have moved or gone meanwhile).
+   */
+  const suggest = (index: number, n: number, seed: number) => {
+    const id = recipe.steps[index]!.id;
+    setSuggesting((s) => new Set(s).add(id));
+    props.onSuggest!(n, seed)
+      .then(
+        (text) => {
+          const at = suggestTarget(latest.current.recipe, id);
+          if (at !== null) latest.current.setParam(at, "palette", text, false);
+        },
+        (e: Error) => props.onNotice(e.message),
+      )
+      .finally(() => setSuggesting((s) => { const next = new Set(s); next.delete(id); return next; }));
+  };
   /** The lane the card at `index` edits: only the card being looked at, picked in a lane. */
   const laneAt = (index: number) => (props.lane && props.cards?.looking === index ? props.lane : null);
   const setParam = (index: number, name: string, value: unknown, proxy: boolean) => {
@@ -113,6 +133,8 @@ export function StepList(props: {
       else change(res.recipe, proxy, registry.get(rs.step));
     } else patchStep(index, { layerParams: { ...rs.layerParams, [layer]: { ...rs.layerParams?.[layer], [name]: value } } }, proxy);
   };
+  const latest = useRef({ recipe, setParam });
+  latest.current = { recipe, setParam };
   /**
    * Move left / Move right on the focused card (for touch, and anyone not dragging): the strip's
    * keyboard move, by the same rule (in a lane, along that lane through the lane guard).
@@ -343,11 +365,8 @@ export function StepList(props: {
                   action: {
                     label: "Suggest from picture",
                     title: "Pick paints from the picture (how many: Colours to suggest) and write them into the palette. Back undoes it.",
-                    onClick: () =>
-                      props.onSuggest!(Number(values.suggestColours), Number(values.seed)).then(
-                        (text) => setParam(index, "palette", text, false),
-                        (e: Error) => props.onNotice(e.message),
-                      ),
+                    onClick: () => suggest(index, Number(values.suggestColours), Number(values.seed)),
+                    busy: suggesting.has(rs.id),
                   },
                 })}
               />

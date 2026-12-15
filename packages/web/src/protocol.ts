@@ -52,9 +52,9 @@ export type ToWorker =
       /** Plot mode's strip: also draw one picture per pass, in the background, at this size; null = none. */
       passes: number | null;
     }
-  /** Full-resolution run (on-demand steps included) → files for the target. */
   /** Suggest a palette from the source picture; answered with `suggested`. */
   | { type: "suggest"; id: number; n: number; seed: number }
+  /** Full-resolution run (on-demand steps included) → files for the target. */
   | { type: "export"; id: number; recipe: Recipe; format: ExportFormat; stem: string }
   /** A checkpoint's picture: the end result of `recipe`, `side` px on the paper's long side. */
   | { type: "thumbnail"; id: number; recipe: Recipe; side: number }

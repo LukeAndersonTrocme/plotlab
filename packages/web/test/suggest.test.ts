@@ -19,7 +19,7 @@ class FakeWorker {
 }
 vi.stubGlobal("Worker", FakeWorker);
 const { Runner } = await import("../src/runner.ts");
-const { suggestText } = await import("../src/suggest.ts");
+const { suggestText, suggestTarget } = await import("../src/suggest.ts");
 
 /** Three flat colour bands: red, green, blue. */
 function threeColours(): RawImage {
@@ -34,6 +34,22 @@ describe("suggest from picture", () => {
   it("writes palette text holding the picture's three colours, which parsePalette accepts", () => {
     const text = suggestText(threeColours(), 3, 1);
     expect(parsePalette(text).map((p) => p.hex).sort()).toEqual(["#0000ff", "#00ff00", "#ff0000"]);
+  });
+
+  it("a one-colour picture: a clear error, not a one-paint palette", () => {
+    const flat = { width: 8, height: 8, channels: 3, data: new Float32Array(8 * 8 * 3).fill(0.5), frame: { xMm: 0, yMm: 0, widthMm: 8, heightMm: 8 } } as RawImage;
+    expect(() => suggestText(flat, 4, 1)).toThrow(/only one colour/);
+  });
+
+  it("the suggestion goes to the step it was asked for, found by id after the round trip", () => {
+    const step = (id: string, name: string) => ({ id, step: name, version: 1, params: {} });
+    const recipe = { steps: [step("fill", "fill"), step("cell-dither", "cell-dither")] } as never;
+    expect(suggestTarget(recipe, "cell-dither")).toBe(1);
+    // Moved while the worker was busy: still found.
+    expect(suggestTarget({ steps: [step("cell-dither", "cell-dither"), step("fill", "fill")] } as never, "cell-dither")).toBe(0);
+    // Removed, or its place taken by another step: nowhere to write.
+    expect(suggestTarget({ steps: [step("fill", "fill")] } as never, "cell-dither")).toBeNull();
+    expect(suggestTarget({ steps: [step("cell-dither", "fill")] } as never, "cell-dither")).toBeNull();
   });
 
   it("refuses a source that is not a picture", () => {

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { applyStep, cellDitherMono, loadRecipe, defaultParams, diffuse, geometricKernel, monoQuantise, resolveParams, scanOrder, type Image, type Ink, type Layers, type StepContext } from "@plotlab/engine";
+import { applyStep, cellDitherMono, isVisible, loadRecipe, defaultParams, diffuse, geometricKernel, monoQuantise, resolveParams, scanOrder, type Image, type Ink, type Layers, type StepContext } from "@plotlab/engine";
 import { cellDither, createRegistry, dither } from "../src/index.ts";
 import { cellDitherInk, cellDitherOptions } from "../src/cell-dither/index.ts";
 
@@ -172,6 +172,10 @@ describe("cell-dither", () => {
     expect(step.version).toBe(3);
     expect(step.params.shareByArea).toBe(false);
     expect(warnings.some((w) => w.index === 0 && w.message.includes("cell-dither") && w.message.includes("v1"))).toBe(true);
+    // v2 turned the nearest-cells fallback on, so a v1 picture may change: the note must not say otherwise.
+    const note = warnings.find((w) => w.index === 0 && w.message.includes("cell-dither"))!.message;
+    expect(note).toMatch(/output may differ/);
+    expect(note).not.toMatch(/unchanged/);
     const out = await run(inkImage(24, 24, (x) => x / 23), step.params as Record<string, unknown>);
     expect([...out].every((v) => v === 0 || v === 1)).toBe(true);
     expect(out.some((v) => v === 1)).toBe(true);
@@ -242,6 +246,11 @@ describe("cell-dither", () => {
       await expect(runStep(cellDither, colourImage(), { palette: "#f4f1ea white" })).rejects.toThrow(/at least two/);
     });
 
+    it("invert is hidden while there is a palette", () => {
+      expect(isVisible(cellDither.params, "invert", { ...defaultParams(cellDither.params), palette: "" })).toBe(true);
+      expect(isVisible(cellDither.params, "invert", { ...defaultParams(cellDither.params), palette: PALETTE })).toBe(false);
+    });
+
     it("invert is ignored with a palette", async () => {
       const img = colourImage();
       expect(tones(await runStep(cellDither, img, { palette: PALETTE, invert: true }))).toEqual(tones(await runStep(cellDither, img, { palette: PALETTE })));
@@ -262,7 +271,7 @@ describe("cell-dither", () => {
       const { recipe, warnings } = loadRecipe(raw, createRegistry());
       expect(recipe.steps[0]!.version).toBe(3);
       expect(recipe.steps[0]!.params.palette).toBe("");
-      expect(warnings.some((w) => w.index === 0 && w.message.includes("v2"))).toBe(true);
+      expect(warnings.some((w) => w.index === 0 && w.message.includes("v2") && w.message.includes("output is unchanged"))).toBe(true);
       const img = inkImage(24, 24, (x) => x / 23);
       expect(await run(img, recipe.steps[0]!.params as Record<string, unknown>)).toEqual(await run(img, params));
     });

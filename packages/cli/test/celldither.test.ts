@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { PNG } from "pngjs";
 import { encodePng, squareGrid, type RawImage } from "@plotlab/engine";
 import { cellDitherJson, codeVersionFrom, renderCells } from "../src/celldither.ts";
 
@@ -290,6 +291,13 @@ describe("celldither in colour", () => {
     expect(go(["--suggest", "1"]).r.status).toBe(1);
     expect(go(["--suggest", "x"]).r.status).toBe(1);
   });
+  it("--suggest on a one-colour picture says so", () => {
+    const flat = join(dir, "flat.png");
+    writeFileSync(flat, encodePng({ width: 8, height: 8, format: "rgb", data: new Uint8Array(8 * 8 * 3).fill(128) }));
+    const r = run(["celldither", flat, "-o", join(dir, "flat.json"), "--suggest", "3"]);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain("only one colour");
+  });
   it("--render with a palette writes an RGB PNG in the paints' colours", () => {
     const png = join(dir, "c.png");
     const { r, out } = go(["--palette", PALETTE, "--render", png, "--ppmm", "2"]);
@@ -298,6 +306,24 @@ describe("celldither in colour", () => {
     expect(buf[25]).toBe(2); // colour type: RGB
     const j = JSON.parse(readFileSync(out, "utf8"));
     expect(j.render.pxMm[0]).toBeCloseTo(j.frame.widthMm / j.render.width, 12);
+  });
+  it("--render: an owned pixel has its cell's paint, an unowned one is white", () => {
+    // 2 mm squares over the left half only; no white paint, so white can only mean "no cell".
+    const polygons: number[][][] = [];
+    for (let r = 0; r < 6; r++) for (let c = 0; c < 6; c++) polygons.push([[c * 2, r * 2], [c * 2 + 2, r * 2], [c * 2 + 2, r * 2 + 2], [c * 2, r * 2 + 2]]);
+    const cells = join(dir, "half.json"), png = join(dir, "half.png");
+    writeFileSync(cells, JSON.stringify({ polygons }));
+    const { r, out } = go(["--cells", cells, "--palette", "#000000 black, #ff0000 red, #0000ff blue", "--render", png, "--ppmm", "2"]);
+    expect(r.status).toBe(0);
+    const j = JSON.parse(readFileSync(out, "utf8"));
+    const img = PNG.sync.read(readFileSync(png));
+    expect([img.width, img.height]).toEqual([48, 24]);
+    const at = (x: number, y: number) => [0, 1, 2].map((k) => img.data[(y * img.width + x) * 4 + k]);
+    const hexRgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    // Pixel (6, 10) is at (3.25, 5.25) mm, inside the square [2, 4] × [4, 6].
+    const cell = j.cells.find((c: { polygon: number[][] }) => c.polygon.some((p) => p[0] === 2 && p[1] === 4) && c.polygon.some((p) => p[0] === 4 && p[1] === 6));
+    expect(at(6, 10)).toEqual(hexRgb(j.palette[cell.paint].hex));
+    expect(at(40, 12)).toEqual([255, 255, 255]);
   });
   it("--cells takes the palette too", () => {
     const polygons: number[][][] = [];
