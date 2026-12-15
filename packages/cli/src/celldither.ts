@@ -164,6 +164,9 @@ interface CellDitherRun { map: CellMap; assignment: Int32Array; paints: Paint[] 
 
 function cellDitherRun(img: RawImage, rawParams: Record<string, unknown>, widthMm: number, warn: (m: string) => void, cells?: CellsInput): CellDitherRun & { json: CellDitherJson | CellDitherColourJson } {
   const { values, issues } = resolveParams(cellDither.params, rawParams);
+  // A bad value for an experimental param would silently run the default, so refuse it.
+  const bad = issues.find((i) => ["weights", "transfer", "zeta", "linear"].includes(i.param));
+  if (bad) throw new Error(`${bad.param}: ${bad.message}`);
   for (const i of issues) warn(`${i.param}: ${i.message}`);
   const frame: Frame = { xMm: 0, yMm: 0, widthMm, heightMm: (widthMm * img.height) / img.width };
   const grid = { width: img.width, height: img.height, frame };
@@ -197,7 +200,7 @@ function cellDitherRun(img: RawImage, rawParams: Record<string, unknown>, widthM
     });
     counts = tally;
   } else {
-    const ink = cellDitherInk(img, values.invert);
+    const ink = cellDitherInk(img, values.invert, values.linear);
     let target: Float64Array;
     ({ map, target, assignment } = givenMap ? cellDitherMonoOnMap(ink, grid, givenMap, options) : cellDitherMono(ink, grid, stepOptions));
     const mono = { "0": 0, "1": 0 };
@@ -220,7 +223,7 @@ function cellDitherRun(img: RawImage, rawParams: Record<string, unknown>, widthM
     frame,
     params,
     kernelConstants,
-    fallback: usesGeometricKernel(options),
+    fallback: options.weights !== "none" && usesGeometricKernel(options),
     codeVersion: codeVersion(),
   };
   const tail = { render: null, cellsFile: cells ? { path: cells.path, count: map.polygons.length } : null };

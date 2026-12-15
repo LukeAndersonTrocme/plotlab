@@ -43,7 +43,9 @@ screens…)
   local.) Both of these pass error on by shape, even for squares, so Scan direction,
   Serpentine scan and the square recipes do not apply to them. Measurements comparing the
   orders are still in progress, so treat them as experiments. The seed breaks ties in "Most
-  certain first".
+  certain first". "Fewest open neighbours first" (experimental, after Alexa and
+  Kyprianidis 2015) always takes next the cell with the fewest neighbours still to do; it
+  passes error on by shape and ignores Scan direction and Serpentine scan too.
 - **Share error by cell area:** gives bigger neighbours a bigger share of each cell's
   error, so small cells stop collecting most of the dots in light areas. It helps when cells
   differ a little in size, as irregular tiles do; with very mixed sizes it can make the grain
@@ -62,6 +64,19 @@ screens…)
   layers (and their colours) between positions. Leave it empty to dither in a single ink as
   before. A palette of just `#ffffff, #000000` is close to the empty palette but not the
   same: it matches colours rather than lightness, so the tones come out slightly different.
+- **Error shares (experimental):** how each cell's error is split among its neighbours.
+  "By shape" is the default. "By shared edge" weights by the length of edge two cells share
+  (Alliez et al. 2003); cells touching only at a corner get nothing. "Distance falloff"
+  weights by distance between cell centres (Alexa and Kyprianidis 2015). "None" passes no
+  error on at all: every cell is rounded on its own, which is a plain threshold and shows
+  what the error passing buys you.
+- **Error carried as (experimental):** whether the error handed on is the cell's ink mass
+  (the default, so a big cell passes on more) or its tone (the same whatever the cell's
+  size).
+- **Error kept back (experimental):** the share of each cell's error held in the cell
+  instead of passed on, the zeta of Alexa and Kyprianidis 2015. 0 passes it all on.
+- **Linear tone (experimental):** measures the picture's brightness in linear light rather
+  than as stored, which makes midtones lighter. Off by default.
 - **Colours to suggest:** how many paints the suggest action chooses from the picture. The
   suggestion fills in the Palette for you to edit. It reads the source picture, not the
   result of earlier steps such as a crop or levels.

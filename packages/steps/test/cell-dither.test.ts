@@ -128,7 +128,7 @@ describe("cell-dither", () => {
       expect(a).toEqual(b);
     }
   });
-  it("is version 3", () => expect(cellDither.version).toBe(3));
+  it("is version 4", () => expect(cellDither.version).toBe(4));
 
   it("hex output changes only slightly from version 1", () => {
     // Hex flat 0.3 on 40×40 mm, default settings. Version 1 is the same scan and kernel with no nearest-cells fallback.
@@ -197,7 +197,7 @@ describe("cell-dither", () => {
     };
     const { recipe, warnings } = loadRecipe(raw, createRegistry());
     const step = recipe.steps[0]!;
-    expect(step.version).toBe(3);
+    expect(step.version).toBe(4);
     expect(step.params.shareByArea).toBe(false);
     expect(warnings.some((w) => w.index === 0 && w.message.includes("cell-dither") && w.message.includes("v1"))).toBe(true);
     // v2 turned the nearest-cells fallback on, so a v1 picture may change: the note must not say otherwise.
@@ -297,11 +297,55 @@ describe("cell-dither", () => {
         steps: [{ step: "cell-dither", version: 2, params }],
       };
       const { recipe, warnings } = loadRecipe(raw, createRegistry());
-      expect(recipe.steps[0]!.version).toBe(3);
+      expect(recipe.steps[0]!.version).toBe(4);
       expect(recipe.steps[0]!.params.palette).toBe("");
       expect(warnings.some((w) => w.index === 0 && w.message.includes("v2") && w.message.includes("output is unchanged"))).toBe(true);
       const img = inkImage(24, 24, (x) => x / 23);
       expect(await run(img, recipe.steps[0]!.params as Record<string, unknown>)).toEqual(await run(img, params));
+    });
+  });
+
+  describe("ablation params (experimental)", () => {
+    it("a version-3 recipe migrates to v4 with the output-unchanged note and the same picture", async () => {
+      const params = { family: "hex", cellMm: 2, relax: 8, seed: 1, squareKernel: "floyd-steinberg", spread: 100, angle: 0, order: "scan", serpentine: true, invert: false, shareByArea: false, palette: "", suggestColours: 6 };
+      const raw = {
+        schemaVersion: 2, input: "image", target: { kind: "raster", dpi: 150 }, paper: { widthMm: 100, heightMm: 100 },
+        inks: [{ id: "k", name: "k", color: "#000", mix: "multiply", widthMm: 0.5 }],
+        steps: [{ step: "cell-dither", version: 3, params }],
+      };
+      const { recipe, warnings } = loadRecipe(raw, createRegistry());
+      expect(recipe.steps[0]!.version).toBe(4);
+      expect(warnings.some((w) => w.index === 0 && w.message.includes("v3") && w.message.includes("experimental weights, transfer, zeta and linear tone") && w.message.includes("output is unchanged"))).toBe(true);
+      const img = inkImage(24, 24, (x) => x / 23);
+      expect(await run(img, recipe.steps[0]!.params as Record<string, unknown>)).toEqual(await run(img, params));
+    });
+    it("cellDitherOptions maps zeta percent to a fraction and passes the rest through", () => {
+      const o = cellDitherOptions({ ...defaultParams(cellDither.params), zeta: 50, weights: "ak", transfer: "tone", order: "warnsdorff", linear: true } as never);
+      expect(o.zeta).toBe(0.5);
+      expect(o.weights).toBe("ak");
+      expect(o.transfer).toBe("tone");
+      expect(o.order).toBe("warnsdorff");
+    });
+    it("defaults are shape, mass, zeta 0, linear off", () => {
+      const d = defaultParams(cellDither.params) as Record<string, unknown>;
+      expect([d.weights, d.transfer, d.zeta, d.linear]).toEqual(["shape", "mass", 0, false]);
+    });
+    it("warnsdorff order runs through the step", async () => {
+      const out = await run(inkImage(24, 24, (x) => x / 23), { family: "hex", cellMm: 2, order: "warnsdorff" });
+      expect([...out].every((v) => v === 0 || v === 1)).toBe(true);
+      expect(out.some((v) => v === 1)).toBe(true);
+    });
+    it("linear changes ink density for colour images; step run uses it", async () => {
+      const rgb: RawImage = { width: 4, height: 1, channels: 3, data: new Float32Array([0.5, 0.5, 0.5, 1, 0, 0, 0, 1, 0, 0, 0, 1]) };
+      expect(cellDitherInk(rgb, false, true)).not.toEqual(cellDitherInk(rgb, false));
+      // Flat grey pixel value 0.5 (ink 0.5) becomes linear 0.21 (ink 0.79): the step must reach cellDitherInk with linear on.
+      const g = inkImage(24, 24, () => 0.5);
+      const a = await run(g, { family: "hex", cellMm: 2 }), b = await run(g, { family: "hex", cellMm: 2, linear: true });
+      const sum = (d: Float32Array) => d.reduce((x, y) => x + y, 0);
+      expect(sum(b)).toBeGreaterThan(sum(a));
+    });
+    it("each new param's help says experimental", () => {
+      for (const k of ["weights", "transfer", "zeta", "linear"] as const) expect(cellDither.params[k].help.toLowerCase()).toContain("experimental");
     });
   });
 });

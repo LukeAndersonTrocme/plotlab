@@ -42,7 +42,7 @@ describe("cellDitherJson", () => {
     expect(cellDitherJson(grey(20, 10, 0.5), { family: "square", cellMm: 2, order: "hilbert" }).fallback).toBe(true);
     expect(cellDitherJson(grey(20, 10, 0.5), { family: "voronoi", cellMm: 2, shareByArea: true }).kernelConstants.areaWeighted).toBe(true);
     expect(cellDitherJson(grey(20, 10, 0.5), { family: "voronoi", cellMm: 2 }).kernelConstants.areaWeighted).toBe(false);
-    expect(cellDitherJson(grey(20, 10, 0.5), { family: "hex", cellMm: 2 }).version).toBe(3);
+    expect(cellDitherJson(grey(20, 10, 0.5), { family: "hex", cellMm: 2 }).version).toBe(4);
   });
   it("--width-mm scales the frame", () => {
     const j = cellDitherJson(grey(20, 10, 0.5), { family: "hex", cellMm: 2 }, 100);
@@ -51,6 +51,34 @@ describe("cellDitherJson", () => {
   it("neighbour lists are symmetric", () => {
     const j = cellDitherJson(grey(20, 10, 0.3), { family: "voronoi", cellMm: 2 });
     j.cells.forEach((c, i) => c.neighbours.forEach((n) => expect(j.cells[n]!.neighbours).toContain(i)));
+  });
+});
+
+describe("cellDitherJson ablation params", () => {
+  it("weights none: threshold assignment, fallback reported false", () => {
+    for (const [v, ink] of [[0.2, 1], [0.8, 0]] as const) {
+      const j = cellDitherJson(grey(20, 10, v), { family: "hex", cellMm: 2, weights: "none" });
+      expect(j.fallback).toBe(false);
+      expect(j.params.weights).toBe("none");
+      expect(j.cells.every((c) => c.ink === ink)).toBe(true);
+    }
+  });
+  it("order warnsdorff runs and is reported", () => {
+    const j = cellDitherJson(grey(20, 10, 0.5), { family: "hex", cellMm: 2, order: "warnsdorff" });
+    expect(j.params.order).toBe("warnsdorff");
+    expect(j.counts["0"] + j.counts["1"]).toBe(j.cells.length);
+  });
+  it("linear tone changes the target of a colour image", () => {
+    const rgb: RawImage = { width: 20, height: 10, channels: 3, data: new Float32Array(20 * 10 * 3).fill(0.5) };
+    const a = cellDitherJson(rgb, { family: "hex", cellMm: 2 }), b = cellDitherJson(rgb, { family: "hex", cellMm: 2, linear: true });
+    expect(a.cells[0]!.target).not.toBeCloseTo(b.cells[0]!.target, 3);
+  });
+  it("rejects bad weights, transfer and zeta, naming the param", () => {
+    const img = grey(20, 10, 0.5);
+    expect(() => cellDitherJson(img, { weights: "foo" })).toThrow(/weights:/);
+    expect(() => cellDitherJson(img, { transfer: "foo" })).toThrow(/transfer:/);
+    expect(() => cellDitherJson(img, { zeta: 150 })).toThrow(/zeta:/);
+    expect(() => cellDitherJson(img, { zeta: -1 })).toThrow(/zeta:/);
   });
 });
 
@@ -63,6 +91,20 @@ describe("plotlab celldither", () => {
     const j = JSON.parse(readFileSync(out, "utf8"));
     expect(j.params.family).toBe("square");
     expect(j.cells.length).toBeGreaterThan(0);
+  });
+  it("--param order=warnsdorff runs and reports the order; weights=none gives fallback false", () => {
+    const dir = mkdtempSync(join(tmpdir(), "cd-"));
+    const a = run(["celldither", "golden/fixtures/gradient.png", "-o", join(dir, "a.json"), "--param", "order=warnsdorff", "--param", "cellMm=4"]);
+    expect(a.status).toBe(0);
+    expect(JSON.parse(readFileSync(join(dir, "a.json"), "utf8")).params.order).toBe("warnsdorff");
+    const b = run(["celldither", "golden/fixtures/gradient.png", "-o", join(dir, "b.json"), "--param", "weights=none", "--param", "cellMm=4"]);
+    expect(b.status).toBe(0);
+    expect(JSON.parse(readFileSync(join(dir, "b.json"), "utf8")).fallback).toBe(false);
+  });
+  it("--param weights=foo exits 1 naming weights", () => {
+    const r = run(["celldither", "golden/fixtures/gradient.png", "-o", join(tmpdir(), "x.json"), "--param", "weights=foo"]);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain("weights:");
   });
   it("refuses a non-raster source", () => {
     const r = run(["celldither", "golden/fixtures/drawing.svg", "-o", join(tmpdir(), "x.json")]);

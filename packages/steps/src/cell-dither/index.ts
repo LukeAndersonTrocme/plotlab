@@ -1,12 +1,12 @@
-import { cellDitherColour, cellDitherMono, defineStep, linearLuminance, linearRgbFromImage, luminance, parsePalette, type RawImage, ownerRaster, seedParam, type CellDitherOptions, type CellFamily, type CellOrder, type Layer, type Layers, type OffsetKernelName, type ParamValues } from "@plotlab/engine";
+import { cellDitherColour, cellDitherMono, defineStep, linearLuminance, linearRgbFromImage, luminance, parsePalette, type RawImage, ownerRaster, seedParam, type CellDitherOptions, type CellFamily, type CellOrder, type CellTransfer, type CellWeights, type Layer, type Layers, type OffsetKernelName, type ParamValues } from "@plotlab/engine";
 import { help } from "../help.generated.ts";
 
 const FAMILIES = ["square", "hex", "triangle", "voronoi"];
-const ORDERS = ["scan", "hilbert", "priority"];
+const ORDERS = ["scan", "hilbert", "priority", "warnsdorff"];
 
 export const cellDither = defineStep({
   id: "cell-dither",
-  version: 3,
+  version: 4,
   title: "Cell dither",
   summary: "Dither the image over cells of any shape (squares, hexagons, triangles or irregular Voronoi tiles): each cell becomes full ink or bare paper, or, with a palette, one of your paints.",
   experimental: true,
@@ -85,11 +85,12 @@ export const cellDither = defineStep({
     order: {
       type: "enum",
       label: "Visit order",
-      help: "The order the cells are dithered in. 'Rows' sweeps across the picture. 'Hilbert curve' wanders through it in small loops. 'Most certain first' does the clearest light and dark cells first and leaves the in-between ones to absorb their error. The last two pass error on by shape, even for squares, and ignore Scan direction and Serpentine scan.",
+      help: "The order the cells are dithered in. 'Rows' sweeps across the picture. 'Hilbert curve' wanders through it in small loops. 'Most certain first' does the clearest light and dark cells first and leaves the in-between ones to absorb their error. 'Fewest open neighbours first' (experimental, after Alexa & Kyprianidis 2015) always takes next the cell with the fewest undone neighbours. The last three pass error on by shape, even for squares, and ignore Scan direction and Serpentine scan.",
       options: [
         { value: "scan", label: "Rows" },
         { value: "hilbert", label: "Hilbert curve" },
         { value: "priority", label: "Most certain first" },
+        { value: "warnsdorff", label: "Fewest open neighbours first" },
       ],
       default: "scan",
     },
@@ -103,6 +104,30 @@ export const cellDither = defineStep({
       default: "",
       placeholder: "#f4f1ea white, #1d1d1b black, #c8102e red",
     },
+    weights: {
+      type: "enum",
+      label: "Error shares",
+      help: "Experimental. How each cell's error is split among its neighbours. 'By shape' is the default. 'By shared edge' weights by the length of edge two cells share (Alliez et al. 2003). 'Distance falloff' weights by distance (Alexa & Kyprianidis 2015). 'None' passes no error on, so every cell is simply rounded on its own.",
+      options: [
+        { value: "shape", label: "By shape" },
+        { value: "edge", label: "By shared edge" },
+        { value: "ak", label: "Distance falloff" },
+        { value: "none", label: "None (round each cell alone)" },
+      ],
+      default: "shape",
+    },
+    transfer: {
+      type: "enum",
+      label: "Error carried as",
+      help: "Experimental. Whether the error handed on is the cell's ink mass (the default, so big cells pass on more) or its tone (the same for any cell size).",
+      options: [
+        { value: "mass", label: "Ink mass" },
+        { value: "tone", label: "Tone" },
+      ],
+      default: "mass",
+    },
+    zeta: { type: "number", label: "Error kept back", help: "Experimental. The share of each cell's error that is not passed on and is held in the cell instead (the zeta of Alexa & Kyprianidis 2015). 0 passes it all on.", min: 0, max: 100, step: 1, default: 0, unit: "%" },
+    linear: { type: "boolean", label: "Linear tone", help: "Experimental. Measure the picture's brightness in linear light rather than as stored, which makes midtones lighter. Off keeps the usual behaviour.", default: false },
     suggestColours: { type: "number", label: "Colours to suggest", help: "How many paints the suggest action picks from the picture.", min: 2, max: 16, step: 1, default: 6, unit: "" },
   },
   migrate: (params, from) => ({
@@ -110,7 +135,9 @@ export const cellDither = defineStep({
     // v2 sent error with nowhere to go to the nearest cells, so only a v2 recipe keeps its picture.
     note: from < 2
       ? "Adds 'Palette', empty by default. Settings and output may differ: since v2, error a cell cannot pass to its neighbours goes to the nearest cells."
-      : "Adds 'Palette', empty by default: output is unchanged.",
+      : from < 3
+        ? "Adds 'Palette', empty by default, and experimental weights, transfer, zeta and linear tone; output is unchanged."
+        : "Adds experimental weights, transfer, zeta and linear tone; output is unchanged.",
   }),
   help: help["cell-dither"] ?? "",
   run(img, p): Layers {
@@ -128,7 +155,7 @@ export const cellDither = defineStep({
       });
       return { kind: "layers", width: w, height: h, frame: img.frame, layers };
     }
-    const inkDensity = cellDitherInk(img, p.invert);
+    const inkDensity = cellDitherInk(img, p.invert, p.linear);
     const grid = { width: w, height: h, frame: img.frame };
     const { map, assignment } = cellDitherMono(inkDensity, grid, cellDitherOptions(p));
     const owner = ownerRaster(map, grid);
@@ -162,5 +189,8 @@ export function cellDitherOptions(p: ParamValues<typeof cellDither.params>): Cel
     serpentine: p.serpentine,
     order,
     shareByArea: p.shareByArea,
+    weights: p.weights as CellWeights,
+    transfer: p.transfer as CellTransfer,
+    zeta: p.zeta / 100,
   };
 }
