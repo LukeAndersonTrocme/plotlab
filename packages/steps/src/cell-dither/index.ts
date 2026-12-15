@@ -1,4 +1,4 @@
-import { cellDitherMono, defineStep, luminance, type RawImage, ownerRaster, seedParam, type CellDitherOptions, type CellFamily, type CellOrder, type Layers, type OffsetKernelName, type ParamValues } from "@plotlab/engine";
+import { cellDitherColour, cellDitherMono, defineStep, linearRgbFromImage, luminance, parsePalette, type RawImage, ownerRaster, seedParam, type CellDitherOptions, type CellFamily, type CellOrder, type Layer, type Layers, type OffsetKernelName, type ParamValues } from "@plotlab/engine";
 import { help } from "../help.generated.ts";
 
 const FAMILIES = ["square", "hex", "triangle", "voronoi"];
@@ -6,9 +6,9 @@ const ORDERS = ["scan", "hilbert", "priority"];
 
 export const cellDither = defineStep({
   id: "cell-dither",
-  version: 2,
+  version: 3,
   title: "Cell dither",
-  summary: "Dither the image over cells of any shape (squares, hexagons, triangles or irregular Voronoi tiles): each cell becomes full ink or bare paper.",
+  summary: "Dither the image over cells of any shape (squares, hexagons, triangles or irregular Voronoi tiles): each cell becomes full ink or bare paper, or, with a palette, one of your paints.",
   experimental: true,
   input: "image",
   output: "layers",
@@ -95,11 +95,33 @@ export const cellDither = defineStep({
     },
     shareByArea: { type: "boolean", label: "Share error by cell area", help: "Give bigger neighbours a bigger share of each cell's error, so small cells stop collecting most of the dots in light areas. Helps tilings whose cells differ a little in size; can make very mixed sizes grainier.", default: false },
     serpentine: { type: "boolean", label: "Serpentine scan", help: "Sweep alternate rows in opposite directions, which breaks up diagonal worm patterns. Only for the 'Rows' visit order.", default: true },
-    invert: { type: "boolean", label: "Invert", help: "Put ink on the light areas instead of the dark ones.", default: false },
+    invert: { type: "boolean", label: "Invert", help: "Put ink on the light areas instead of the dark ones. Not used when there is a palette.", default: false },
+    palette: {
+      type: "text",
+      label: "Palette",
+      help: "The paints for this piece, written as a hex colour and a name, separated by commas. Every cell gets exactly one of them, white included, and each paint becomes its own layer. Leave empty for one ink on bare paper.",
+      default: "",
+      placeholder: "#f4f1ea white, #1d1d1b black, #c8102e red",
+    },
+    suggestColours: { type: "number", label: "Colours to suggest", help: "How many paints the suggest action picks from the picture.", min: 2, max: 16, step: 1, default: 6, unit: "" },
   },
+  migrate: (params) => ({ params, note: "Adds 'Palette', empty by default: output is unchanged." }),
   help: help["cell-dither"] ?? "",
   run(img, p): Layers {
     const { width: w, height: h } = img;
+    const paints = parsePalette(p.palette);
+    if (paints.length > 0) {
+      const grid = { width: w, height: h, frame: img.frame };
+      const { map, assignment } = cellDitherColour(linearRgbFromImage(img), grid, cellDitherOptions(p), paints);
+      const owner = ownerRaster(map, grid);
+      const layers: Layer[] = paints.map((paint, k) => {
+        const data = new Float32Array(w * h);
+        for (let i = 0; i < data.length; i++) if (owner[i]! >= 0 && assignment[owner[i]!] === k) data[i] = 1;
+        const id = `paint-${k + 1}`;
+        return { id, name: paint.name, values: { kind: "tone", data }, ink: { id, name: paint.name, color: paint.hex, mix: "normal", widthMm: 0.3 } };
+      });
+      return { kind: "layers", width: w, height: h, frame: img.frame, layers };
+    }
     const inkDensity = cellDitherInk(img, p.invert);
     const grid = { width: w, height: h, frame: img.frame };
     const { map, assignment } = cellDitherMono(inkDensity, grid, cellDitherOptions(p));

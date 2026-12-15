@@ -3,8 +3,8 @@
 **What it does:** dithers the image over cells of any shape instead of square pixels. The
 picture is cut into squares, hexagons, triangles or irregular Voronoi tiles; each cell
 becomes either full ink or bare paper, and the rounding error is passed on to the cells
-that touch it. Dark areas get many inked cells and light areas few. The result is one
-layer: one ink.
+that touch it. Dark areas get many inked cells and light areas few. Without a palette the
+result is one layer: one ink. With a palette it is one layer per paint.
 
 This step is **experimental**: its look and settings may still change. The idea came from
 bosny, who asked why every dither starts from a square pixel.
@@ -51,7 +51,18 @@ screens…)
   edge cuts them, so it mainly matters for irregular tiles (Voronoi, custom cells).
 - **Serpentine scan:** sweeps alternate rows in opposite directions, which breaks up the
   diagonal "worms" a one-way scan leaves. Only for the "Rows" visit order.
-- **Invert:** put ink on the light areas instead (light ink on dark paper).
+- **Invert:** put ink on the light areas instead (light ink on dark paper). It is not used
+  when there is a palette.
+- **Palette:** the paints for this piece, each written as a hex colour and a name, separated
+  by commas, for example `#f4f1ea white, #1d1d1b black, #c8102e red`. At least two. Every
+  cell gets exactly one of these paints, and only these: no colour you did not list ever
+  appears. Every paint becomes a layer, white included, so a white paint is printed like
+  any other (leave it out and use the paper if you would rather not). The layers are named
+  after the paints and follow the palette's order, so reordering the palette moves the
+  layers (and their colours) between positions. Leave it empty to dither in a single ink as
+  before.
+- **Colours to suggest:** how many paints the suggest action chooses from the picture. The
+  suggestion fills in the Palette for you to edit.
 
 **Limits:** some things cells cannot do, whatever the settings.
 - Cells too big for the distance you view from can't show a grey: they no longer

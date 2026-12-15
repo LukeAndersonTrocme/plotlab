@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { applyStep, cellDitherMono, loadRecipe, defaultParams, diffuse, geometricKernel, monoQuantise, resolveParams, scanOrder, type Image, type Ink, type Layers, type StepContext } from "@plotlab/engine";
 import { cellDither, createRegistry, dither } from "../src/index.ts";
@@ -126,7 +127,7 @@ describe("cell-dither", () => {
       expect(a).toEqual(b);
     }
   });
-  it("is version 2", () => expect(cellDither.version).toBe(2));
+  it("is version 3", () => expect(cellDither.version).toBe(3));
 
   it("hex output changes only slightly from version 1", () => {
     // Hex flat 0.3 on 40×40 mm, default settings. Version 1 is the same scan and kernel with no nearest-cells fallback.
@@ -168,11 +169,102 @@ describe("cell-dither", () => {
     };
     const { recipe, warnings } = loadRecipe(raw, createRegistry());
     const step = recipe.steps[0]!;
-    expect(step.version).toBe(2);
+    expect(step.version).toBe(3);
     expect(step.params.shareByArea).toBe(false);
     expect(warnings.some((w) => w.index === 0 && w.message.includes("cell-dither") && w.message.includes("v1"))).toBe(true);
     const out = await run(inkImage(24, 24, (x) => x / 23), step.params as Record<string, unknown>);
     expect([...out].every((v) => v === 0 || v === 1)).toBe(true);
     expect(out.some((v) => v === 1)).toBe(true);
+  });
+
+  describe("palette", () => {
+    const PALETTE = "#f4f1ea white, #1d1d1b black, #c8102e red";
+    /** Left half red, right half near-white, with a dark band across the middle. 3 channels, 1 mm per pixel. */
+    function colourImage(w = 30, h = 30): Image {
+      const data = new Float32Array(w * h * 3);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const rgb = Math.abs(y - h / 2) < 3 ? [0.1, 0.1, 0.1] : x < w / 2 ? [0.8, 0.1, 0.15] : [0.95, 0.94, 0.9];
+        for (let k = 0; k < 3; k++) data[(y * w + x) * 3 + k] = rgb[k]!;
+      }
+      return { kind: "image", width: w, height: h, channels: 3, data, frame: { xMm: 0, yMm: 0, widthMm: w, heightMm: h } };
+    }
+    const tones = (out: Layers) => out.layers.map((l) => { if (l.values.kind !== "tone") throw new Error("tone"); return l.values.data; });
+
+    it("empty palette is today's output", async () => {
+      const fixture = JSON.parse(readFileSync(new URL("./fixtures/cell-dither-v2.json", import.meta.url), "utf8")) as Record<string, string>;
+      const w = 24, data = new Float32Array(w * w);
+      for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) data[y * w + x] = 1 - (x / 23) * 0.8 - (y / 23) * 0.1;
+      const img: Image = { kind: "image", width: w, height: w, channels: 1, data, frame: { xMm: 3, yMm: 4, widthMm: w, heightMm: w } };
+      for (const family of families) {
+        const out = await runStep(cellDither, img, { family, cellMm: 1.5, palette: "" });
+        expect(out.layers.map((l) => l.id)).toEqual(["cell-dither"]);
+        expect(out.layers[0]!.ink).toBeUndefined();
+        expect(tones(out)[0]!.join(""), family).toBe(fixture[family]);
+      }
+    });
+
+    for (const family of families) {
+      it(`${family}: one layer per paint, every pixel in exactly one layer, ids follow palette order`, async () => {
+        const img = colourImage();
+        const out = await runStep(cellDither, img, { family, cellMm: 1.5, palette: PALETTE });
+        expect(out.layers.map((l) => l.id)).toEqual(["paint-1", "paint-2", "paint-3"]);
+        expect(out.layers.map((l) => l.name)).toEqual(["white", "black", "red"]);
+        expect(out.layers.map((l) => l.ink)).toEqual([
+          { id: "paint-1", name: "white", color: "#f4f1ea", mix: "normal", widthMm: 0.3 },
+          { id: "paint-2", name: "black", color: "#1d1d1b", mix: "normal", widthMm: 0.3 },
+          { id: "paint-3", name: "red", color: "#c8102e", mix: "normal", widthMm: 0.3 },
+        ]);
+        const d = tones(out);
+        let covered = 0;
+        for (let i = 0; i < img.width * img.height; i++) {
+          const n = d.reduce((a, l) => a + l[i]!, 0);
+          expect(n === 0 || n === 1, `pixel ${i}`).toBe(true);
+          covered += n;
+        }
+        expect(covered).toBeGreaterThan(img.width * img.height * 0.9);
+        for (const l of d) expect(l.some((v) => v === 1)).toBe(true);
+      });
+    }
+
+    it("reordered palette swaps colours between ids", async () => {
+      const img = colourImage();
+      const a = await runStep(cellDither, img, { palette: PALETTE });
+      const b = await runStep(cellDither, img, { palette: "#c8102e red, #1d1d1b black, #f4f1ea white" });
+      expect(a.layers[0]!.ink!.color).toBe("#f4f1ea");
+      expect(b.layers[0]!.ink!.color).toBe("#c8102e");
+      expect(b.layers[2]!.ink!.color).toBe("#f4f1ea");
+      expect(tones(b)[0]).toEqual(tones(a)[2]);
+      expect(tones(b)[2]).toEqual(tones(a)[0]);
+    });
+
+    it("bad palette text reports an error", async () => {
+      await expect(runStep(cellDither, colourImage(), { palette: "#f4f1ea white, notacolour" })).rejects.toThrow(/Not a colour/);
+      await expect(runStep(cellDither, colourImage(), { palette: "#f4f1ea white" })).rejects.toThrow(/at least two/);
+    });
+
+    it("invert is ignored with a palette", async () => {
+      const img = colourImage();
+      expect(tones(await runStep(cellDither, img, { palette: PALETTE, invert: true }))).toEqual(tones(await runStep(cellDither, img, { palette: PALETTE })));
+    });
+
+    it("suggestColours is a 2..16 setting, default 6", () => {
+      const p = cellDither.params.suggestColours;
+      expect([p.default, p.min, p.max]).toEqual([6, 2, 16]);
+    });
+
+    it("a version-2 recipe loads with an empty palette and gives the same picture", async () => {
+      const params = { family: "hex", cellMm: 2, relax: 8, seed: 1, squareKernel: "floyd-steinberg", spread: 100, angle: 0, order: "scan", serpentine: true, invert: false, shareByArea: false };
+      const raw = {
+        schemaVersion: 2, input: "image", target: { kind: "raster", dpi: 150 }, paper: { widthMm: 100, heightMm: 100 },
+        inks: [{ id: "k", name: "k", color: "#000", mix: "multiply", widthMm: 0.5 }],
+        steps: [{ step: "cell-dither", version: 2, params }],
+      };
+      const { recipe, warnings } = loadRecipe(raw, createRegistry());
+      expect(recipe.steps[0]!.version).toBe(3);
+      expect(recipe.steps[0]!.params.palette).toBe("");
+      expect(warnings.some((w) => w.index === 0 && w.message.includes("v2"))).toBe(true);
+      const img = inkImage(24, 24, (x) => x / 23);
+      expect(await run(img, recipe.steps[0]!.params as Record<string, unknown>)).toEqual(await run(img, params));
+    });
   });
 });
