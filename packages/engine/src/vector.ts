@@ -46,7 +46,7 @@ export function vectorToSvg(doc: VectorDoc): string {
   if (doc.rasters) {
     const ls = doc.rasters.layers;
     for (const l of ls.layers) {
-      const ink = doc.rasters.inkFor(l.id);
+      const ink = l.ink ?? doc.rasters.inkFor(l.id);
       img(`raster-${l.id}`, `${l.name} (image)`, ls.frame, ls.width, ls.height, layerToRGBA(l, ls.width, ls.height, ink.color), ink.mix, l.values.kind === "categories");
     }
   }
@@ -111,7 +111,7 @@ export function vectorToPdf(doc: VectorDoc): Uint8Array {
     const ls = doc.rasters.layers;
     const n = ls.width * ls.height;
     ls.layers.forEach((l, i) => {
-      const ink = doc.rasters!.inkFor(l.id);
+      const ink = l.ink ?? doc.rasters!.inkFor(l.id);
       const [cr, cg, cb] = parseColor(ink.color) ?? [0, 0, 0];
       const rgba = layerToRGBA(l, ls.width, ls.height, ink.color);
       const rgb = new Uint8Array(n * 3), alpha = new Uint8Array(n);

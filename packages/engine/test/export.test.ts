@@ -13,6 +13,7 @@ import {
   registrationMarks,
   renderPlates,
   vectorToPdf,
+  vectorToSvg,
   type Ink,
   type Layers,
   type Plot,
@@ -105,6 +106,24 @@ describe("encoders", () => {
 });
 
 describe("renderPlates + composite", () => {
+  it("a layer's own ink draws in its colour, opaque", () => {
+    const red: Ink = { id: "paint-1", name: "Red", color: "#ff0000", mix: "normal", widthMm: 1 };
+    const blue: Ink = { id: "paint-2", name: "Blue", color: "#0000ff", mix: "normal", widthMm: 1 };
+    const tone = (id: string, ink: Ink, data: number[]) => ({ id, name: id, ink, values: { kind: "tone" as const, data: new Float32Array(data) } });
+    const ls: Layers = { kind: "layers", width: 2, height: 1, frame: { xMm: 0, yMm: 0, widthMm: 25.4, heightMm: 25.4 }, layers: [tone("a", red, [1, 0]), tone("b", blue, [0, 1])] };
+    const r = recipe({ kind: "raster", dpi: 2 }, [black]);
+    // The recipe's own ink (multiply black) must lose to the layers' inks.
+    const out = renderPlates(ls, null, { ...r, inkFor: () => black }, 2);
+    expect(out.plates.map((p) => p.ink.id).sort()).toEqual(["paint-1", "paint-2"]);
+    const px = composite(out);
+    expect([...px.slice(0, 3)]).toEqual([255, 0, 0]);
+    expect([...px.slice(4, 7)]).toEqual([0, 0, 255]);
+    const svg = vectorToSvg({ plot: linePlot(black), rasters: { layers: ls, inkFor: () => black }, recipe: {} });
+    const colours = [...svg.matchAll(/href="data:image\/png;base64,([^"]+)"/g)].map((m) => PNG.sync.read(Buffer.from(m[1]!, "base64")).data.slice(0, 3).join());
+    expect(colours).toContain("255,0,0");
+    expect(colours).toContain("0,0,255");
+  });
+
   it("multiply: cyan over magenta makes blue, like ink on paper", () => {
     const ls: Layers = { ...solid("a", 1), layers: [...solid("a", 1).layers, ...solid("b", 1).layers.map((l) => ({ ...l, id: "b", name: "b" }))] };
     const r = recipe({ kind: "raster", dpi: 10 }, [cyan, magenta], { a: "c", b: "m" });

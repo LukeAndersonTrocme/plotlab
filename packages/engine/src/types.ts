@@ -52,6 +52,8 @@ export type LayerValues =
 export interface Layer {
   id: string;
   name: string;
+  /** The layer's own ink; it wins over the recipe's `layerInks` and is read-only in the app (ADR 0016). */
+  ink?: Ink;
   values: LayerValues;
 }
 
