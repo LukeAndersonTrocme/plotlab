@@ -16,6 +16,8 @@ export function ParamControl(props: {
   changed?: boolean;
   /** Back to the default (or drop the layer's override). Also on double-click. */
   onReset?: () => void;
+  /** A button under a text field (e.g. Suggest from picture). */
+  action?: { label: string; title: string; onClick: () => void; busy?: boolean };
 }) {
   const { name, decl: d, value } = props;
   const id = `p-${name}-${Math.random().toString(36).slice(2, 7)}`;
@@ -89,6 +91,11 @@ export function ParamControl(props: {
           onBlur={(e) => props.onCommit(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && props.onCommit((e.target as HTMLInputElement).value)}
         />
+        {props.action && (
+          <button className="param-action" title={props.action.title} disabled={props.action.busy} onClick={props.action.onClick}>
+            {props.action.label}
+          </button>
+        )}
       </div>
     );
   }

@@ -8,6 +8,7 @@ import { shownAt, STACK_KEY, stripBoxes, stripLanes } from "./strip.ts";
 import { Jobs } from "./jobs.ts";
 import { drawResult, laneOf } from "./pictures.ts";
 import { laneKey } from "./lanes.ts";
+import { suggestText } from "./suggest.ts";
 import { ThumbnailRenderer } from "./thumbs.ts";
 
 /** Longest side of the low-res proxy used while dragging. */
@@ -190,6 +191,15 @@ async function handle(msg: Exclude<ToWorker, { type: "gallery" | "thumbnail" }>)
     jobs.background("passes", []);
     pngCache = new WeakMap();
     thumbnails.reset();
+    return;
+  }
+  if (msg.type === "suggest") {
+    try {
+      if (!src) throw new Error("No picture loaded");
+      post({ type: "suggested", id: msg.id, text: suggestText(src.source, msg.n, msg.seed), error: null });
+    } catch (e) {
+      post({ type: "suggested", id: msg.id, text: null, error: e instanceof Error ? e.message : String(e) });
+    }
     return;
   }
   if (!src) return;

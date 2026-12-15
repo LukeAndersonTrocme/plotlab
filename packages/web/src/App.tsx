@@ -962,6 +962,7 @@ function Editor(props: { hidden: boolean }) {
                 }}
                 onHelp={setHelp}
                 onNotice={setNotice}
+                onSuggest={(n, seed) => runner.suggest(n, seed)}
                 {...lp.sidebar}
               />
             </>

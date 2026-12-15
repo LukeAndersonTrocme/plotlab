@@ -245,6 +245,11 @@ export function PagePanel(props: {
             {props.layers.map((l) => (
               <div key={l.id} className="param-row">
                 <span className="layer-name">{l.name}</span>
+                {l.ink ? (
+                  <span className="layer-own-ink" title="This paint comes from the step's palette: change it there">
+                    <span className="ink-dot" style={{ background: l.ink.color }} aria-hidden="true" /> {l.ink.name} ({l.ink.color})
+                  </span>
+                ) : (
                 <select
                   value={r.layerInks[l.id] ?? r.inks[0]!.id}
                   aria-label={`Ink for ${l.name}`}
@@ -256,6 +261,7 @@ export function PagePanel(props: {
                     </option>
                   ))}
                 </select>
+                )}
               </div>
             ))}
           </div>

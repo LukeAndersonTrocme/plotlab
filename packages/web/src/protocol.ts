@@ -53,6 +53,8 @@ export type ToWorker =
       passes: number | null;
     }
   /** Full-resolution run (on-demand steps included) → files for the target. */
+  /** Suggest a palette from the source picture; answered with `suggested`. */
+  | { type: "suggest"; id: number; n: number; seed: number }
   | { type: "export"; id: number; recipe: Recipe; format: ExportFormat; stem: string }
   /** A checkpoint's picture: the end result of `recipe`, `side` px on the paper's long side. */
   | { type: "thumbnail"; id: number; recipe: Recipe; side: number }
@@ -102,5 +104,6 @@ export type FromWorker =
   /** One preset gallery picture; null if that preset couldn't be drawn on this source. */
   | { type: "gallery-thumb"; id: number; key: string; png: Blob | null }
   | { type: "exported"; id: number; name: string; mime: string; data: Uint8Array | string; notes: string[] }
+  | { type: "suggested"; id: number; text: string | null; error: string | null }
   | { type: "export-error"; id: number; message: string }
   | { type: "error"; id: number; index?: number; message: string };

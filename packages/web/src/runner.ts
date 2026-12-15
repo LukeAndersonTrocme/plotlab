@@ -67,6 +67,7 @@ export class Runner {
   /** Pass picture size for Plot mode's strip; null = not in Plot mode. */
   passes: number | null = null;
   private exports = new Map<number, { resolve: (f: { name: string; mime: string; data: Uint8Array | string; notes: string[] }) => void; reject: (e: Error) => void }>();
+  private suggests = new Map<number, { resolve: (text: string) => void; reject: (e: Error) => void }>();
   private pictures = new Map<number, (png: Blob | null) => void>();
   private gallerySeen: { id: number; onThumb: (key: string, png: Blob | null) => void } | null = null;
   state: RunState = EMPTY_RUN;
@@ -100,6 +101,16 @@ export class Runner {
     const msg: ToWorker = { type: "run", id, recipe, proxy, inspect: this.inspect, compare: this.compare, runOnDemand, proof: this.proof && !this.compare, thumbs: this.thumbs, passes: this.passes };
     this.worker.postMessage(msg);
     this.set({ busy: true });
+  }
+
+  /** A palette of `n` paints picked from the source picture, as the cell dither's palette text. */
+  suggest(n: number, seed: number): Promise<string> {
+    const id = this.nextId++;
+    const msg: ToWorker = { type: "suggest", id, n, seed };
+    return new Promise((resolve, reject) => {
+      this.suggests.set(id, { resolve, reject });
+      this.worker.postMessage(msg);
+    });
   }
 
   /** Export files for the target. Runs after any run in flight (the worker handles messages in order). */
@@ -155,6 +166,13 @@ export class Runner {
       this.exports.delete(m.id);
       if (m.type === "exported") p?.resolve(m);
       else p?.reject(new Error(m.message));
+      return;
+    }
+    if (m.type === "suggested") {
+      const p = this.suggests.get(m.id);
+      this.suggests.delete(m.id);
+      if (m.text !== null) p?.resolve(m.text);
+      else p?.reject(new Error(m.error ?? "Could not suggest a palette"));
       return;
     }
     if (m.type === "pass-thumb") {

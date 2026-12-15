@@ -62,6 +62,8 @@ export function StepList(props: {
   onRun: () => void;
   onHelp: (def: AnyStep) => void;
   onNotice: (msg: string) => void;
+  /** Palette text picked from the source picture (cell dither's Suggest from picture). */
+  onSuggest?: (n: number, seed: number) => Promise<string>;
   /**
    * Independent inks: the step being looked at was picked in this ink's lane, so its card
    * shows and edits that ink's settings (`setLaneParam`) and can take the step out of the lane.
@@ -337,6 +339,17 @@ export function StepList(props: {
                 onCommit={(v) => setParam(index, name, v, false)}
                 changed={changedHere(name, def.params[name] as ParamDecl)}
                 onReset={() => resetHere(name)}
+                {...(rs.step === "cell-dither" && name === "palette" && props.onSuggest && {
+                  action: {
+                    label: "Suggest from picture",
+                    title: "Pick paints from the picture (how many: Colours to suggest) and write them into the palette. Back undoes it.",
+                    onClick: () =>
+                      props.onSuggest!(Number(values.suggestColours), Number(values.seed)).then(
+                        (text) => setParam(index, "palette", text, false),
+                        (e: Error) => props.onNotice(e.message),
+                      ),
+                  },
+                })}
               />
             ) : null;
           const { main, more } = splitSettings(def.params);
