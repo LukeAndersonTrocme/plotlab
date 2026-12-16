@@ -4,6 +4,7 @@ import { buildCellMap } from "../build.ts";
 import type { CellDitherOptions } from "../dither.ts";
 import type { CellMap } from "../types.ts";
 import { fitToFrame, type UnitBuilder } from "./fit.ts";
+import { diamonds, diamondsTwo, flower, glass, hex, hexTruchet, spiral, truchet, zigzag } from "./lines.ts";
 import { archimedean, basketweave, dual, herringbone, scales, twoSquares } from "./periodic.ts";
 
 export { fitToFrame, type UnitBuild, type UnitBuilder } from "./fit.ts";
@@ -43,11 +44,43 @@ const TILING_BUILDERS: Partial<Record<TilingName, { label: string; build: UnitBu
  */
 export const TILINGS: ReadonlyArray<{ name: TilingName; label: string }> = Object.entries(TILING_BUILDERS).map(([name, t]) => ({ name: name as TilingName, label: t!.label }));
 
-/** Cut the frame into cells of one of the families in the registry (`tiling` so far). An unknown tiling gets the default. */
-export function familyCells(frame: Frame, o: Pick<CellDitherOptions, "family" | "cellMm" | "seed" | "tiling">): CellMap {
-  if (o.family !== "tiling") throw new Error(`The ${o.family} cell family is not available yet.`);
-  const t = (o.tiling && TILING_BUILDERS[o.tiling]) || TILING_BUILDERS[DEFAULT_TILING]!;
-  const map = buildCellMap(fitToFrame(t.build, frame, o.cellMm, o.seed), frame, { tolMm: 1e-6 * o.cellMm });
+/** Every pattern drawn from lines: bosny's five, then ours. Only those in `PATTERNS` are built so far. */
+export type PatternName =
+  | "diamonds" | "diamonds-two" | "glass" | "hex" | "rings"
+  | "truchet" | "zigzag" | "hex-truchet" | "flower" | "spiral"
+  | "waves" | "squares" | "triangles" | "spirals" | "mixed" | "ripples";
+
+export const DEFAULT_PATTERN: PatternName = "diamonds";
+
+const PATTERN_BUILDERS: Partial<Record<PatternName, { label: string; by: "bosny" | "plotlab"; build: UnitBuilder }>> = {
+  diamonds: { label: "Nested diamonds", by: "bosny", build: diamonds },
+  "diamonds-two": { label: "Two diamonds", by: "bosny", build: diamondsTwo },
+  glass: { label: "Stained glass", by: "bosny", build: glass },
+  hex: { label: "Hexagons", by: "bosny", build: hex },
+  truchet: { label: "Concentric Truchet", by: "plotlab", build: truchet },
+  zigzag: { label: "Zigzag Truchet", by: "plotlab", build: zigzag },
+  "hex-truchet": { label: "Hexagonal Truchet", by: "plotlab", build: hexTruchet },
+  flower: { label: "Overlapping circles", by: "plotlab", build: flower },
+  spiral: { label: "Spiral", by: "plotlab", build: spiral },
+};
+
+/** The patterns that are built, bosny's first: the list the step's menu is made from. Labels are the paper's titles. */
+export const PATTERNS: ReadonlyArray<{ name: PatternName; label: string; by: "bosny" | "plotlab" }> = Object.entries(PATTERN_BUILDERS).map(([name, p]) => ({ name: name as PatternName, label: p!.label, by: p!.by }));
+
+/** The registry entry for a name, if the registry has one of its own (never an Object prototype key). */
+const pick = <T,>(registry: Partial<Record<string, T>>, name: string | undefined): T | undefined =>
+  name !== undefined && Object.hasOwn(registry, name) ? registry[name] : undefined;
+
+/**
+ * Cut the frame into cells of one of the families in the registry (`tiling` and `pattern` so far). An unknown tiling
+ * or pattern gets the default.
+ */
+export function familyCells(frame: Frame, o: Pick<CellDitherOptions, "family" | "cellMm" | "seed" | "tiling" | "pattern">): CellMap {
+  let build: UnitBuilder;
+  if (o.family === "tiling") build = (pick(TILING_BUILDERS, o.tiling) ?? TILING_BUILDERS[DEFAULT_TILING]!).build;
+  else if (o.family === "pattern") build = (pick(PATTERN_BUILDERS, o.pattern) ?? PATTERN_BUILDERS[DEFAULT_PATTERN]!).build;
+  else throw new Error(`The ${o.family} cell family is not available yet.`);
+  const map = buildCellMap(fitToFrame(build, frame, o.cellMm, o.seed), frame, { tolMm: 1e-6 * o.cellMm });
   map.rowPitchMm = o.cellMm;
   return map;
 }

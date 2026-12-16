@@ -9,7 +9,7 @@ import { paintCertainty, paletteProjector, paletteQuantise, type Paint } from ".
 import { sampleCells } from "./rasterise.ts";
 import type { CellMap, CellTransfer, Kernel, Quantise } from "./types.ts";
 import { voronoiCells } from "./voronoi.ts";
-import { familyCells, type TilingName } from "./families/index.ts";
+import { familyCells, type PatternName, type TilingName } from "./families/index.ts";
 
 export type CellFamily = "square" | "hex" | "triangle" | "voronoi" | "tiling" | "pattern" | "moire" | "dots";
 
@@ -43,6 +43,8 @@ export interface CellDitherOptions {
   zeta?: number;
   /** Family "tiling" only: which tiling. Default "3-6-3-6"; an unknown name gets the default. */
   tiling?: TilingName;
+  /** Family "pattern" only: which pattern. Default "diamonds"; an unknown name gets the default. */
+  pattern?: PatternName;
 }
 
 export const MAX_CELLS = 250_000;

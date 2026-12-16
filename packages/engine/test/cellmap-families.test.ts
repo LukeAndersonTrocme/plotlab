@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import type { CellDitherOptions, Frame, TilingName } from "../src/index.ts";
-import { makeCellMap, MAX_CELLS, spacedThousands, TILINGS } from "../src/index.ts";
+import type { CellDitherOptions, Frame, PatternName, TilingName } from "../src/index.ts";
+import { makeCellMap, MAX_CELLS, PATTERNS, spacedThousands, TILINGS } from "../src/index.ts";
 import { expectCover } from "./helpers/cover.ts";
 
 interface Stats { count: number; areaSum: number; mean: number; p10: number; p50: number; p90: number; random: boolean }
@@ -82,5 +82,64 @@ describe("periodic tilings", () => {
     const got = makeCellMap(frame, { ...base, tiling: "no-such-tiling" as TilingName });
     expect(got.polygons).toEqual(want.polygons);
     expect(makeCellMap(frame, base).polygons).toEqual(want.polygons);
+  });
+});
+
+const LINE_PATTERNS: PatternName[] = ["diamonds", "diamonds-two", "glass", "hex", "truchet", "zigzag", "hex-truchet", "flower", "spiral"];
+
+describe("line patterns", () => {
+  const pattern: CellDitherOptions = { ...base, family: "pattern" };
+
+  it("lists the built patterns, bosny's first, with the paper's titles", () => {
+    expect(PATTERNS.map((p) => p.name)).toEqual(LINE_PATTERNS);
+    expect(PATTERNS.filter((p) => p.by === "bosny").map((p) => p.name)).toEqual(["diamonds", "diamonds-two", "glass", "hex"]);
+    expect(PATTERNS.find((p) => p.name === "diamonds")!.label).toBe("Nested diamonds");
+    expect(PATTERNS.find((p) => p.name === "flower")!.label).toBe("Overlapping circles");
+  });
+
+  it("each line pattern matches the paper fixture: exactly when deterministic, count and mean within 5% when random", () => {
+    const frame: Frame = { xMm: 0, yMm: 0, ...fixture.frame };
+    const rows: string[] = [];
+    for (const name of LINE_PATTERNS) {
+      const want = fixture.families[name]!;
+      const areas = [...makeCellMap(frame, { ...pattern, cellMm: fixture.cellMm, pattern: name }).areas].sort((a, b) => a - b);
+      const sum = areas.reduce((s, a) => s + a, 0);
+      const got = { count: areas.length, areaSum: sum, mean: sum / areas.length, p10: percentile(areas, 10), p50: percentile(areas, 50), p90: percentile(areas, 90) };
+      if (want.random) {
+        const off = (["count", "mean"] as const).filter((k) => Math.abs(got[k] - want[k]) > 0.05 * want[k]);
+        if (off.length) rows.push(`${name}: ${off.map((k) => `${k} ${got[k]}/${want[k]}`).join(", ")}`);
+        continue;
+      }
+      const off = (["areaSum", "mean", "p10", "p50", "p90"] as const).filter((k) => Math.abs(got[k] - want[k]) > 1e-6);
+      if (got.count !== want.count || off.length) rows.push(`${name}: count ${got.count}/${want.count}, ${off.map((k) => `${k} ${got[k]}/${want[k]}`).join(", ")}`);
+    }
+    expect(rows).toEqual([]);
+  });
+
+  it("each line pattern covers A4 portrait and a 300 x 40 strip", () => {
+    const frames: [Frame, number][] = [[{ xMm: 0, yMm: 0, widthMm: 210, heightMm: 297 }, 3], [{ xMm: 5, yMm: -3, widthMm: 300, heightMm: 40 }, 1.5]];
+    for (const name of LINE_PATTERNS) {
+      for (const [frame, cellMm] of frames) {
+        const dropped = expectCover(makeCellMap(frame, { ...pattern, cellMm, pattern: name }), frame, 1e-4);
+        if (Math.abs(dropped) > 1e-9 * frame.widthMm * frame.heightMm) console.log(`${name} on ${frame.widthMm} x ${frame.heightMm}: dropped ${dropped} mm²`);
+      }
+    }
+  }, 120_000);
+
+  it("the same seed gives the same Truchet cells, and another seed different ones", () => {
+    const frame: Frame = { xMm: 0, yMm: 0, widthMm: 20, heightMm: 20 };
+    for (const name of ["truchet", "zigzag", "hex-truchet"] as const) {
+      const a = makeCellMap(frame, { ...pattern, pattern: name, seed: 3 });
+      expect(makeCellMap(frame, { ...pattern, pattern: name, seed: 3 }).polygons, name).toEqual(a.polygons);
+      expect(makeCellMap(frame, { ...pattern, pattern: name, seed: 4 }).polygons, name).not.toEqual(a.polygons);
+    }
+  });
+
+  it("an unknown or missing pattern name gets Nested diamonds", () => {
+    const frame: Frame = { xMm: 0, yMm: 0, widthMm: 20, heightMm: 20 };
+    const want = makeCellMap(frame, { ...pattern, pattern: "diamonds" });
+    expect(makeCellMap(frame, { ...pattern, pattern: "no-such-pattern" as PatternName }).polygons).toEqual(want.polygons);
+    expect(makeCellMap(frame, { ...pattern, pattern: "constructor" as PatternName }).polygons).toEqual(want.polygons);
+    expect(makeCellMap(frame, pattern).polygons).toEqual(want.polygons);
   });
 });
