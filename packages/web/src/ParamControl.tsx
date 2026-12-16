@@ -186,7 +186,7 @@ function TableControl(props: { decl: TableParam; value: TableValue; onCommit: (v
   const setCell = (row: string, col: string, raw: string) => {
     const next = { ...value, [row]: { ...value[row] } };
     if (raw === "") delete next[row]![col];
-    else next[row]![col] = Number(raw);
+    else next[row]![col] = d.columns[col]?.type === "choice" ? raw : Number(raw);
     if (!Object.keys(next[row]!).length) delete next[row];
     props.onCommit(next);
   };
@@ -227,7 +227,16 @@ function TableControl(props: { decl: TableParam; value: TableValue; onCommit: (v
                 </td>
                 {cols.map(([k, c]) =>
                   c.type === "choice" ? (
-                    <td key={k} />
+                    <td key={k}>
+                      <select className="tiny" aria-label={`${d.rowLabel} ${row} ${c.label}`} value={String(value[row]?.[k] ?? "")} onChange={(e) => setCell(row, k, e.target.value)}>
+                        <option value="">–</option>
+                        {c.options.map((o) => (
+                          <option key={o.value} value={o.value}>
+                            {o.label}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
                   ) : (
                   <td key={k}>
                     <input
