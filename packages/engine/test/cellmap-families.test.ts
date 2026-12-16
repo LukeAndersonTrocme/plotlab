@@ -285,3 +285,57 @@ describe("stacked patterns", () => {
     }
   }, 30_000);
 });
+
+// "Every placed centre is at least r from the others" is the disc-placing test above: the dots use placeDiscs as it is.
+describe("random dots", () => {
+  const dots: CellDitherOptions = { ...base, family: "dots" };
+
+  it("dots match the fixture: count and mean within 3%", () => {
+    const frame: Frame = { xMm: 0, yMm: 0, ...fixture.frame };
+    const want = fixture.families.dots!;
+    const areas = makeCellMap(frame, { ...dots, cellMm: fixture.cellMm }).areas;
+    const count = areas.length, mean = areas.reduce((s, a) => s + a, 0) / count;
+    console.log(`dots count ${count} vs ${want.count}, mean ${mean.toFixed(4)} vs ${want.mean}`);
+    expect(Math.abs(count - want.count)).toBeLessThanOrEqual(0.03 * want.count);
+    expect(Math.abs(mean - want.mean)).toBeLessThanOrEqual(0.03 * want.mean);
+  });
+
+  it("over seeds 1 to 4, the mean count and cell area match the paper's over seeds 1 to 8", () => {
+    // The paper's mean and standard deviation over seeds 1 to 8 of `dots_polygons(40, 40, 2.25, seed)` (its tilings.py,
+    // fixtures branch, 31b001c). The fixture file holds the seed-1 draw only.
+    const paper = { count: [777.75, 15.69], mean: [2.0578, 0.0415] } as const;
+    const frame: Frame = { xMm: 0, yMm: 0, ...fixture.frame };
+    const counts: number[] = [], means: number[] = [];
+    for (let seed = 1; seed <= PORT_SEEDS; seed++) {
+      const areas = makeCellMap(frame, { ...dots, cellMm: fixture.cellMm, seed }).areas;
+      counts.push(areas.length);
+      means.push(areas.reduce((s, a) => s + a, 0) / areas.length);
+    }
+    for (const [k, v] of [["count", counts], ["mean", means]] as const) {
+      const [m, sd] = meanSd(v), [pm, psd] = paper[k];
+      const limit = Math.max(0.03 * pm, 3 * Math.sqrt((sd * sd) / PORT_SEEDS + (psd * psd) / PAPER_SEEDS));
+      console.log(`dots ${k}: ${m.toFixed(4)} vs paper ${pm} (${((100 * (m - pm)) / pm).toFixed(1)}%, limit ${((100 * limit) / pm).toFixed(1)}%)`);
+      expect(Math.abs(m - pm), k).toBeLessThanOrEqual(limit);
+    }
+  });
+
+  it("dots cover A4 and the strip with no dropped area", () => {
+    const frames: [Frame, number][] = [[{ xMm: 0, yMm: 0, widthMm: 210, heightMm: 297 }, 3], [{ xMm: 5, yMm: -3, widthMm: 300, heightMm: 40 }, 1.5]];
+    for (const [frame, cellMm] of frames) {
+      const dropped = expectCover(makeCellMap(frame, { ...dots, cellMm }), frame, 1e-9 * frame.widthMm * frame.heightMm);
+      console.log(`dots on ${frame.widthMm} x ${frame.heightMm} at ${cellMm} mm: dropped ${dropped.toExponential(2)} mm²`);
+    }
+  }, 60_000);
+
+  it("the same seed gives identical cells; seed 2 differs", () => {
+    const frame: Frame = { xMm: 0, yMm: 0, widthMm: 20, heightMm: 20 };
+    const a = makeCellMap(frame, { ...dots, seed: 1 });
+    expect(makeCellMap(frame, { ...dots, seed: 1 }).polygons).toEqual(a.polygons);
+    expect(makeCellMap(frame, { ...dots, seed: 2 }).polygons).not.toEqual(a.polygons);
+  });
+
+  it("a cell size over MAX_CELLS is refused before anything is built", () => {
+    const frame: Frame = { xMm: 0, yMm: 0, widthMm: 500, heightMm: 500 };
+    expect(() => makeCellMap(frame, { ...dots, cellMm: 0.999999 })).toThrow(/Make the cell size bigger/);
+  });
+});

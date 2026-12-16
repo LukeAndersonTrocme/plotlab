@@ -3,13 +3,14 @@ import type { Frame } from "../../types.ts";
 import { buildCellMap } from "../build.ts";
 import { MAX_CELLS, spacedThousands, type CellDitherOptions } from "../dither.ts";
 import type { CellMap } from "../types.ts";
+import { dotsCells } from "./dots.ts";
 import { fitToFrame, type UnitBuilder } from "./fit.ts";
 import { diamonds, diamondsTwo, flower, glass, hex, hexTruchet, spiral, truchet, zigzag } from "./lines.ts";
 import { archimedean, basketweave, dual, herringbone, scales, twoSquares } from "./periodic.ts";
 import { DEFAULT_MOIRE, moireCells, moireEstimate, type MoireOptions } from "./moire.ts";
 import { mixed, ripples, rings, spirals, squares, triangles, waves } from "./stacked.ts";
 
-export { placeDiscs } from "./dots.ts";
+export { DOTS_A0, dotsCells, placeDiscs } from "./dots.ts";
 export { DEFAULT_MOIRE, moireCells, moireEstimate, type MoireOptions } from "./moire.ts";
 export { fitToFrame, type UnitBuild, type UnitBuilder } from "./fit.ts";
 
@@ -83,10 +84,15 @@ const pick = <T,>(registry: Partial<Record<string, T>>, name: string | undefined
   name !== undefined && Object.hasOwn(registry, name) ? registry[name] : undefined;
 
 /**
- * Cut the frame into cells of one of the families in the registry (`tiling` and `pattern` so far). An unknown tiling
- * or pattern gets the default.
+ * Cut the frame into cells of one of the families in the registry (`tiling` and `pattern` so far), or random dots.
+ * An unknown tiling or pattern gets the default.
  */
 export function familyCells(frame: Frame, o: Pick<CellDitherOptions, "family" | "cellMm" | "seed" | "tiling" | "pattern">): CellMap {
+  if (o.family === "dots") {
+    const map = buildCellMap(dotsCells(frame, o.cellMm, o.seed), frame, { tolMm: 1e-6 * o.cellMm });
+    map.rowPitchMm = o.cellMm;
+    return map;
+  }
   let build: UnitBuilder;
   if (o.family === "tiling") build = (pick(TILING_BUILDERS, o.tiling) ?? TILING_BUILDERS[DEFAULT_TILING]!).build;
   else if (o.family === "pattern") build = (pick(PATTERN_BUILDERS, o.pattern) ?? PATTERN_BUILDERS[DEFAULT_PATTERN]!).build;

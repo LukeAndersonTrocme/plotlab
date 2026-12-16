@@ -20,7 +20,7 @@ import { createRng } from "../../rng.ts";
 import type { Frame, Position } from "../../types.ts";
 import { polygonArea, polygonCentroid } from "../geometry.ts";
 import { circle, repeatFaces } from "./curves.ts";
-import { placeDiscs } from "./dots.ts";
+import { discs, substream } from "./dots.ts";
 import type { UnitBuild, UnitBuilder } from "./fit.ts";
 import { roundHalfEven, SPIRAL_CELL, SPIRAL_STEPS } from "./lines.ts";
 
@@ -457,23 +457,6 @@ function band(t: Target, b: number): Position[][] {
   const left = [...fromLine(half(outer, c, false), c, false), ...fromLine(half(inner, c, false), c, false).reverse()];
   return [left, right];
 }
-
-// Module-level cache of the last few disc placings: a frame and seed built again (or a unit sample) places once.
-const placed = new Map<string, Position[]>();
-/** `placeDiscs`, remembered per frame, diameter and seed. */
-function discs(frame: Frame, d: number, seed: number): Position[] {
-  const key = `${frame.xMm} ${frame.yMm} ${frame.widthMm} ${frame.heightMm} ${d} ${seed}`;
-  let c = placed.get(key);
-  if (!c) {
-    c = placeDiscs(frame, d, seed);
-    if (placed.size >= 8) placed.delete(placed.keys().next().value!);
-    placed.set(key, c);
-  }
-  return c;
-}
-
-/** The seed of stream `stream` of a step seed, as lines.ts makes the hexagonal Truchet's. */
-const substream = (seed: number, stream: number) => (Math.imul(seed, 0x9e3779b1) + stream) >>> 0;
 
 /** Streams of each random family, four apart: centres, bands, turns, shapes. */
 const STREAMS = { circle: 16, square: 20, triangle: 24, spiral: 28, mixed: 32, ripples: 36 } as const;
