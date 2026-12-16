@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { applyStep, cellDitherMono, isVisible, linearLuminance, loadRecipe, luminance, defaultParams, diffuse, geometricKernel, monoQuantise, resolveParams, scanOrder, type Image, type Ink, type Layers, type RawImage, type StepContext } from "@plotlab/engine";
-import { TILINGS } from "@plotlab/engine";
+import { PATTERNS, TILINGS } from "@plotlab/engine";
 import { cellDither, createRegistry, dither } from "../src/index.ts";
 import { cellDitherInk, cellDitherOptions } from "../src/cell-dither/index.ts";
 
@@ -128,7 +128,7 @@ describe("cell-dither", () => {
       expect(a).toEqual(b);
     }
   });
-  it("is version 5", () => expect(cellDither.version).toBe(5));
+  it("is version 6", () => expect(cellDither.version).toBe(6));
 
   it("hex output changes only slightly from version 1", () => {
     // Hex flat 0.3 on 40×40 mm, default settings. Version 1 is the same scan and kernel with no nearest-cells fallback.
@@ -197,7 +197,7 @@ describe("cell-dither", () => {
     };
     const { recipe, warnings } = loadRecipe(raw, createRegistry());
     const step = recipe.steps[0]!;
-    expect(step.version).toBe(5);
+    expect(step.version).toBe(6);
     expect(step.params.shareByArea).toBe(false);
     expect(warnings.some((w) => w.index === 0 && w.message.includes("cell-dither") && w.message.includes("v1"))).toBe(true);
     // v2 turned the nearest-cells fallback on, so a v1 picture may change: the note must not say otherwise.
@@ -297,7 +297,7 @@ describe("cell-dither", () => {
         steps: [{ step: "cell-dither", version: 2, params }],
       };
       const { recipe, warnings } = loadRecipe(raw, createRegistry());
-      expect(recipe.steps[0]!.version).toBe(5);
+      expect(recipe.steps[0]!.version).toBe(6);
       expect(recipe.steps[0]!.params.palette).toBe("");
       expect(warnings.some((w) => w.index === 0 && w.message.includes("v2") && w.message.includes("output is unchanged"))).toBe(true);
       const img = inkImage(24, 24, (x) => x / 23);
@@ -307,14 +307,14 @@ describe("cell-dither", () => {
 
   describe("tilings family", () => {
     const v4params = { family: "hex", cellMm: 2, relax: 8, seed: 1, squareKernel: "floyd-steinberg", spread: 100, angle: 0, order: "scan", serpentine: true, invert: false, shareByArea: false, palette: "", suggestColours: 6, weights: "shape", transfer: "mass", zeta: 0, linear: false };
-    it("a v4 recipe migrates to v5 with the same options", async () => {
+    it("a v4 recipe migrates to v6 with the same options", async () => {
       const raw = {
         schemaVersion: 2, input: "image", target: { kind: "raster", dpi: 150 }, paper: { widthMm: 100, heightMm: 100 },
         inks: [{ id: "k", name: "k", color: "#000", mix: "multiply", widthMm: 0.5 }],
         steps: [{ step: "cell-dither", version: 4, params: v4params }],
       };
       const { recipe } = loadRecipe(raw, createRegistry());
-      expect(recipe.steps[0]!.version).toBe(5);
+      expect(recipe.steps[0]!.version).toBe(6);
       const img = inkImage(24, 24, (x) => x / 23);
       expect(await run(img, recipe.steps[0]!.params as Record<string, unknown>)).toEqual(await run(img, v4params));
       expect(cellDitherOptions(resolveParams(cellDither.params, recipe.steps[0]!.params as never).values).family).toBe("hex");
@@ -331,7 +331,7 @@ describe("cell-dither", () => {
       expect(o.tiling).toBe("3-6-3-6");
     });
     it("an unknown family still falls back to hex", () => {
-      expect(cellDitherOptions({ ...defaultParams(cellDither.params), family: "pattern" } as never).family).toBe("hex");
+      expect(cellDitherOptions({ ...defaultParams(cellDither.params), family: "nonsense" } as never).family).toBe("hex");
     });
     it("family=tiling runs and returns one tone layer", async () => {
       const out = await runStep(cellDither, inkImage(30, 30, (x) => x / 29), { family: "tiling", tiling: "cairo", cellMm: 3 });
@@ -342,8 +342,105 @@ describe("cell-dither", () => {
     });
   });
 
+  describe("patterns, moiré and dots", () => {
+    const v5params = { family: "tiling", tiling: "cairo", cellMm: 3, relax: 8, seed: 1, squareKernel: "floyd-steinberg", spread: 100, angle: 0, order: "scan", serpentine: true, invert: false, shareByArea: false, palette: "", suggestColours: 6, weights: "shape", transfer: "mass", zeta: 0, linear: false };
+    const moireKeys = ["moireAx", "moireAy", "moireBx", "moireBy", "moireThird", "moireCross", "moireSpacing", "moireSpacingB", "moireRings"] as const;
+
+    it("a v5 recipe migrates to v6 with the same params and picture, and a note", async () => {
+      const raw = {
+        schemaVersion: 2, input: "image", target: { kind: "raster", dpi: 150 }, paper: { widthMm: 100, heightMm: 100 },
+        inks: [{ id: "k", name: "k", color: "#000", mix: "multiply", widthMm: 0.5 }],
+        steps: [{ step: "cell-dither", version: 5, params: v5params }],
+      };
+      const { recipe, warnings } = loadRecipe(raw, createRegistry());
+      expect(recipe.steps[0]!.version).toBe(6);
+      for (const [k, v] of Object.entries(v5params)) expect(recipe.steps[0]!.params[k], k).toEqual(v);
+      expect(warnings.some((w) => w.index === 0 && w.message.includes("Pattern") && w.message.includes("output is unchanged"))).toBe(true);
+      const img = inkImage(24, 24, (x) => x / 23);
+      expect(await run(img, recipe.steps[0]!.params as Record<string, unknown>)).toEqual(await run(img, v5params));
+    });
+    it("family offers Pattern, Moiré and Random dots; the default stays hex", () => {
+      const p = cellDither.params.family;
+      expect(p.default).toBe("hex");
+      const labels = Object.fromEntries(p.options.map((o) => [o.value, o.label]));
+      expect([labels.pattern, labels.moire, labels.dots]).toEqual(["Pattern", "Moiré", "Random dots"]);
+    });
+    it("pattern is a visible-when-pattern enum built from PATTERNS, bosny's first and labelled so", () => {
+      const p = cellDither.params.pattern;
+      expect(p.default).toBe("diamonds");
+      expect(new Set(p.options.map((o) => o.value))).toEqual(new Set(PATTERNS.map((t) => t.name)));
+      expect(p.options.length).toBe(PATTERNS.length);
+      const bosny = PATTERNS.filter((t) => t.by === "bosny");
+      expect(p.options.slice(0, bosny.length).map((o) => o.value)).toEqual(bosny.map((t) => t.name));
+      expect(p.options.find((o) => o.value === "diamonds")!.label).toBe("bosny: Nested diamonds");
+      for (const o of p.options.slice(bosny.length)) expect(o.label.startsWith("bosny")).toBe(false);
+      expect(isVisible(cellDither.params, "pattern", { family: "pattern" })).toBe(true);
+      expect(isVisible(cellDither.params, "pattern", { family: "tiling" })).toBe(false);
+    });
+    it("moiré settings show only for moiré; the third centre only when it is on; cell size hides for moiré", () => {
+      for (const k of moireKeys) {
+        expect(isVisible(cellDither.params, k, { family: "moire" }), k).toBe(true);
+        expect(isVisible(cellDither.params, k, { family: "hex" }), k).toBe(false);
+      }
+      for (const k of ["moireCx", "moireCy"]) {
+        expect(isVisible(cellDither.params, k, { family: "moire", moireThird: true }), k).toBe(true);
+        expect(isVisible(cellDither.params, k, { family: "moire", moireThird: false }), k).toBe(false);
+        expect(isVisible(cellDither.params, k, { family: "hex", moireThird: true }), k).toBe(false);
+      }
+      expect(isVisible(cellDither.params, "cellMm", { family: "moire" })).toBe(false);
+      for (const f of ["square", "hex", "triangle", "voronoi", "tiling", "pattern", "dots"]) expect(isVisible(cellDither.params, "cellMm", { family: f }), f).toBe(true);
+    });
+    it("moiré settings have the brief's ranges and defaults", () => {
+      const P = cellDither.params;
+      for (const k of ["moireAx", "moireAy", "moireBx", "moireBy", "moireCx", "moireCy"] as const) expect([P[k].min, P[k].max, P[k].unit], k).toEqual([0, 100, "%"]);
+      expect([P.moireAx.default, P.moireAy.default, P.moireBx.default, P.moireBy.default]).toEqual([33, 50, 67, 50]);
+      expect(P.moireThird.default).toBe(false);
+      expect(P.moireCross.options.map((o) => o.value)).toEqual(["rings", "lines"]);
+      expect(P.moireCross.default).toBe("rings");
+      expect([P.moireSpacing.min, P.moireSpacing.max, P.moireSpacing.default, P.moireSpacing.unit]).toEqual([0.2, 20, 1, "mm"]);
+      expect([P.moireSpacingB.min, P.moireSpacingB.default, P.moireSpacingB.unit]).toEqual([0, 0, "mm"]);
+      expect([P.moireRings.min, P.moireRings.default]).toEqual([0, 0]);
+    });
+    it("the kernel settings show for the new families too", () => {
+      for (const k of ["spread", "angle"]) for (const f of ["pattern", "moire", "dots"]) expect(isVisible(cellDither.params, k, { family: f }), `${k} ${f}`).toBe(true);
+    });
+    it("cellDitherOptions passes pattern and moiré through; 0 and off mean unset", () => {
+      const d = defaultParams(cellDither.params);
+      const o = cellDitherOptions({ ...d, family: "moire", moireAx: 10, moireAy: 20, moireBx: 80, moireBy: 70, moireCross: "lines", moireSpacing: 2 } as never);
+      expect(o.family).toBe("moire");
+      expect(o.moire).toEqual({ a: [10, 20], b: [80, 70], cross: "lines", spacingMm: 2 });
+      const full = cellDitherOptions({ ...d, family: "moire", moireThird: true, moireCx: 50, moireCy: 25, moireSpacingB: 1.5, moireRings: 12 } as never);
+      expect(full.moire).toEqual({ a: [33, 50], b: [67, 50], c: [50, 25], cross: "rings", spacingMm: 1, spacingBMm: 1.5, rings: 12 });
+      expect(cellDitherOptions({ ...d, family: "pattern", pattern: "ripples" } as never).pattern).toBe("ripples");
+      expect(cellDitherOptions({ ...d, family: "pattern", pattern: "nonsense" } as never).pattern).toBe("diamonds");
+    });
+    it("pattern, moire and dots run and return one tone layer", async () => {
+      // Each must reach its own family, not fall back to hexagons.
+      const hex = await run(inkImage(30, 30, (x) => x / 29), { family: "hex", cellMm: 3 });
+      for (const params of [{ family: "pattern", pattern: "glass", cellMm: 3 }, { family: "moire", moireSpacing: 2 }, { family: "moire", moireSpacing: 2, moireCross: "lines", moireThird: true }, { family: "dots", cellMm: 3 }]) {
+        const out = await runStep(cellDither, inkImage(30, 30, (x) => x / 29), params);
+        expect(out.layers.length, JSON.stringify(params)).toBe(1);
+        expect(out.layers[0]!.values.kind).toBe("tone");
+        const d = (out.layers[0]!.values as { data: Float32Array }).data;
+        expect([...d].every((v) => v === 0 || v === 1)).toBe(true);
+        expect(d.some((v) => v === 1), JSON.stringify(params)).toBe(true);
+        expect(d, JSON.stringify(params)).not.toEqual(hex);
+      }
+    });
+    it("moving the moiré centres moves the picture", async () => {
+      const img = inkImage(30, 30, () => 0.5);
+      expect(await run(img, { family: "moire", moireSpacing: 2 })).not.toEqual(await run(img, { family: "moire", moireSpacing: 2, moireAx: 10, moireBx: 90 }));
+    });
+    it("seed help names random dots and the random patterns; new settings say experimental", () => {
+      const h = cellDither.params.seed.help.toLowerCase();
+      expect(h).toContain("random dots");
+      expect(h).toContain("pattern");
+      for (const k of ["pattern", ...moireKeys, "moireCx", "moireCy"] as const) expect(cellDither.params[k].help.toLowerCase(), k).toContain("experimental");
+    });
+  });
+
   describe("ablation params (experimental)", () => {
-    it("a version-3 recipe migrates to v5 with the output-unchanged note and the same picture", async () => {
+    it("a version-3 recipe migrates to v6 with the output-unchanged note and the same picture", async () => {
       const params = { family: "hex", cellMm: 2, relax: 8, seed: 1, squareKernel: "floyd-steinberg", spread: 100, angle: 0, order: "scan", serpentine: true, invert: false, shareByArea: false, palette: "", suggestColours: 6 };
       const raw = {
         schemaVersion: 2, input: "image", target: { kind: "raster", dpi: 150 }, paper: { widthMm: 100, heightMm: 100 },
@@ -351,7 +448,7 @@ describe("cell-dither", () => {
         steps: [{ step: "cell-dither", version: 3, params }],
       };
       const { recipe, warnings } = loadRecipe(raw, createRegistry());
-      expect(recipe.steps[0]!.version).toBe(5);
+      expect(recipe.steps[0]!.version).toBe(6);
       expect(warnings.some((w) => w.index === 0 && w.message.includes("v3") && w.message.includes("experimental weights, transfer, zeta and linear tone") && w.message.includes("output is unchanged"))).toBe(true);
       const img = inkImage(24, 24, (x) => x / 23);
       expect(await run(img, recipe.steps[0]!.params as Record<string, unknown>)).toEqual(await run(img, params));

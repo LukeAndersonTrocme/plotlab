@@ -133,7 +133,8 @@ function weightedKernel(map: CellMap, o: CellMapDitherOptions, angleDeg: number,
 /** Diffuse `target` (cells × channels) over `map` in the order and with the kernel `o` asks for. */
 function ditherTarget(map: CellMap, target: Float64Array, o: CellMapDitherOptions, channels: number, quantise: Quantise, certainty?: (v: Float64Array, at: number) => number): Int32Array {
   const square = o.family === "square", none = o.weights === "none";
-  const cellMm = o.family === "custom" ? meanCellMm(map) : o.cellMm;
+  // Custom maps have no cell size, and moiré's comes from its ring spacing, so both take the mean cell size.
+  const cellMm = o.family === "custom" || o.family === "moire" ? meanCellMm(map) : o.cellMm;
   const transfer = o.transfer ?? "mass", zeta = none ? 0 : o.zeta ?? 0;
   const noTaps: Kernel = { taps: () => [] };
   if (o.order === "hilbert" || o.order === "priority" || o.order === "warnsdorff") {

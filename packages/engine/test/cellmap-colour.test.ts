@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Position } from "../src/index.ts";
 import {
   buildCellMap, CellIndex, cellDitherColour, cellDitherColourOnMap, diffusePriority, geometricKernel, linearRgbFromImage,
-  paintCertainty, paletteQuantise, parsePalette, squareGrid, srgbToLinear,
+  paintCertainty, paletteQuantise, parsePalette, PATTERNS, squareGrid, srgbToLinear,
   type CellDitherOptions, type CellFamily, type CellMap, type CellOrder,
 } from "../src/index.ts";
 
@@ -57,6 +57,24 @@ describe("cellDitherColour", () => {
     for (const order of ORDERS) {
       const { assignment } = cellDitherColour(flatRgb(r, g, b), grid, { ...base, order }, paints);
       expect(assignment.every((a) => a === 0), order).toBe(true);
+    }
+  });
+
+  it("colour dithering on every new family assigns only listed paints", () => {
+    const paints = parsePalette("#ffffff white, #000000 black, #ff0000 red");
+    const rgb = hueRamp();
+    const runs: Array<[string, Partial<CellDitherOptions>]> = [
+      ...PATTERNS.map((p): [string, Partial<CellDitherOptions>] => [`pattern ${p.name}`, { family: "pattern", pattern: p.name, cellMm: 2 }]),
+      ["moire rings", { family: "moire", moire: { spacingMm: 1 } }],
+      ["moire lines + third", { family: "moire", moire: { cross: "lines", spacingMm: 1, spacingBMm: 1.5, c: [50, 20] } }],
+      ["dots", { family: "dots", cellMm: 2 }],
+    ];
+    for (const [label, o] of runs) {
+      const { map, target, assignment } = cellDitherColour(rgb, grid, { ...base, ...o }, paints);
+      expect(map.polygons.length, label).toBeGreaterThan(10);
+      expect(target.length, label).toBe(map.polygons.length * 3);
+      expectListed(assignment, paints.length);
+      expect(new Set(assignment).size, `${label}: uses more than one paint`).toBeGreaterThan(1);
     }
   });
 

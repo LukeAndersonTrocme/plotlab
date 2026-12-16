@@ -42,7 +42,7 @@ describe("cellDitherJson", () => {
     expect(cellDitherJson(grey(20, 10, 0.5), { family: "square", cellMm: 2, order: "hilbert" }).fallback).toBe(true);
     expect(cellDitherJson(grey(20, 10, 0.5), { family: "voronoi", cellMm: 2, shareByArea: true }).kernelConstants.areaWeighted).toBe(true);
     expect(cellDitherJson(grey(20, 10, 0.5), { family: "voronoi", cellMm: 2 }).kernelConstants.areaWeighted).toBe(false);
-    expect(cellDitherJson(grey(20, 10, 0.5), { family: "hex", cellMm: 2 }).version).toBe(5);
+    expect(cellDitherJson(grey(20, 10, 0.5), { family: "hex", cellMm: 2 }).version).toBe(6);
   });
   it("--width-mm scales the frame", () => {
     const j = cellDitherJson(grey(20, 10, 0.5), { family: "hex", cellMm: 2 }, 100);
@@ -389,5 +389,32 @@ describe("celldither in colour", () => {
     expect("palette" in j).toBe(false);
     expect(typeof j.cells[0]!.target).toBe("number");
     expect([0, 1]).toContain(j.cells[0]!.ink);
+  });
+});
+
+describe("cellDitherJson patterns, moiré and dots", () => {
+  it("runs each new family and records its settings", () => {
+    const pattern = cellDitherJson(grey(20, 20, 0.5), { family: "pattern", pattern: "rings", cellMm: 2 });
+    expect(pattern.params.pattern).toBe("rings");
+    expect(pattern.cells.length).toBeGreaterThan(10);
+    const moire = cellDitherJson(grey(20, 20, 0.5), { family: "moire", moireSpacing: 1.5, moireCross: "lines" });
+    expect([moire.params.moireSpacing, moire.params.moireCross]).toEqual([1.5, "lines"]);
+    expect(moire.cells.length).toBeGreaterThan(10);
+    expect(moire.fallback).toBe(true);
+    expect(cellDitherJson(grey(20, 20, 0.5), { family: "dots", cellMm: 2 }).cells.length).toBeGreaterThan(10);
+  });
+  it("refuses a misspelt pattern or a bad moiré setting instead of running the default", () => {
+    const img = grey(20, 20, 0.5);
+    expect(() => cellDitherJson(img, { family: "pattern", pattern: "diamond" })).toThrow(/pattern:/);
+    expect(() => cellDitherJson(img, { family: "moire", moireCross: "line" })).toThrow(/moireCross:/);
+    expect(() => cellDitherJson(img, { family: "moire", moireSpacing: 0.1 })).toThrow(/moireSpacing:/);
+    expect(() => cellDitherJson(img, { family: "moire", moireAx: 120 })).toThrow(/moireAx:/);
+  });
+  it("--cells ignores the pattern and moiré settings, and drops them from params", () => {
+    const warnings: string[] = [];
+    const cells = { path: "cells.json", polygons: [[[0, 0], [10, 0], [10, 10], [0, 10]], [[10, 0], [20, 0], [20, 10], [10, 10]]] as [number, number][][] };
+    const j = cellDitherJson(grey(20, 10, 0.5), { pattern: "glass", moireSpacing: 2, moireThird: true }, 20, (m) => warnings.push(m), cells);
+    expect(warnings.join("\n")).toMatch(/pattern, moireThird, moireSpacing are ignored/);
+    expect(Object.keys(j.params).filter((k) => k === "pattern" || k.startsWith("moire"))).toEqual([]);
   });
 });

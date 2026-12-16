@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { CellDitherOptions, CellMap, Frame, MoireOptions, Position } from "../src/index.ts";
-import { DEFAULT_MOIRE, makeCellMap, MAX_CELLS, moireCells, moireEstimate, spacedThousands } from "../src/index.ts";
+import { cellDitherMono, DEFAULT_MOIRE, makeCellMap, MAX_CELLS, moireCells, moireEstimate, spacedThousands } from "../src/index.ts";
 import { polygonArea } from "../src/cellmap/geometry.ts";
 import { moirePieces } from "../src/cellmap/families/moire.ts";
 import { expectCover } from "./helpers/cover.ts";
@@ -158,5 +158,15 @@ describe("moiré", () => {
       expect(n / want).toBeGreaterThan(0.8);
       expect(n / want).toBeLessThan(1.5);
     }
+  });
+});
+
+describe("moiré dithering", () => {
+  it("the Hilbert order ignores the hidden cell size", () => {
+    const frame: Frame = { xMm: 0, yMm: 0, widthMm: 30, heightMm: 30 };
+    const grid = { width: 60, height: 60, frame };
+    const ink = new Float64Array(60 * 60).map((_, i) => (i % 60) / 59);
+    const o: CellDitherOptions = { family: "moire", moire: { spacingMm: 1.5 }, cellMm: 1, relax: 8, seed: 1, kernel: "geometric", spread: 1, angleDeg: 0, serpentine: true, order: "hilbert", shareByArea: false };
+    expect(cellDitherMono(ink, grid, o).assignment).toEqual(cellDitherMono(ink, grid, { ...o, cellMm: 15 }).assignment);
   });
 });

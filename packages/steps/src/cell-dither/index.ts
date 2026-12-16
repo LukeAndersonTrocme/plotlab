@@ -1,14 +1,25 @@
-import { cellDitherColour, cellDitherMono, defineStep, linearLuminance, linearRgbFromImage, luminance, DEFAULT_TILING, TILINGS, parsePalette, type RawImage, ownerRaster, seedParam, type CellDitherOptions, type TilingName, type CellFamily, type CellOrder, type CellTransfer, type CellWeights, type Layer, type Layers, type OffsetKernelName, type ParamValues } from "@plotlab/engine";
+import { cellDitherColour, cellDitherMono, defineStep, linearLuminance, linearRgbFromImage, luminance, DEFAULT_MOIRE, DEFAULT_PATTERN, DEFAULT_TILING, PATTERNS, TILINGS, parsePalette, type RawImage, ownerRaster, seedParam, type CellDitherOptions, type MoireOptions, type PatternName, type TilingName, type CellFamily, type CellOrder, type CellTransfer, type CellWeights, type Layer, type Layers, type OffsetKernelName, type ParamValues } from "@plotlab/engine";
 import { help } from "../help.generated.ts";
 
-const FAMILIES = ["square", "hex", "triangle", "voronoi", "tiling"];
+const FAMILIES = ["square", "hex", "triangle", "voronoi", "tiling", "pattern", "moire", "dots"];
+/** The families cut by shape rather than a square grid: they pass error on by shape, so the kernel settings apply. */
+const SHAPED = ["hex", "triangle", "voronoi", "tiling", "pattern", "moire", "dots"];
+/** Every family but moiré, whose ring spacing sets the cell size instead. */
+const SIZED = FAMILIES.filter((f) => f !== "moire");
+/** bosny's patterns first, labelled as his, then ours. */
+const PATTERN_OPTIONS = [...PATTERNS.filter((t) => t.by === "bosny").map((t) => ({ value: t.name, label: `bosny: ${t.label}` })), ...PATTERNS.filter((t) => t.by !== "bosny").map((t) => ({ value: t.name, label: t.label }))];
+type VisibleWhen = { param: string; equals: Array<string | number | boolean> };
+const onlyMoire: VisibleWhen = { param: "family", equals: ["moire"] };
+const onlyThird: VisibleWhen = { param: "moireThird", equals: [true] };
+/** A centre's x or y, as % of the picture. */
+const centreParam = (label: string, help: string, def: number, visibleWhen = onlyMoire) => ({ type: "number" as const, label, help, min: 0, max: 100, step: 1, default: def, unit: "%" as const, visibleWhen });
 const ORDERS = ["scan", "hilbert", "priority", "warnsdorff"];
 
 export const cellDither = defineStep({
   id: "cell-dither",
-  version: 5,
+  version: 6,
   title: "Cell dither",
-  summary: "Dither the image over cells of any shape (squares, hexagons, triangles, irregular Voronoi tiles or, experimentally, named tilings): each cell becomes full ink or bare paper, or, with a palette, one of your paints.",
+  summary: "Dither the image over cells of any shape (squares, hexagons, triangles, irregular Voronoi tiles or, experimentally, named tilings, patterns, moiré and random dots): each cell becomes full ink or bare paper, or, with a palette, one of your paints.",
   experimental: true,
   input: "image",
   output: "layers",
@@ -17,13 +28,16 @@ export const cellDither = defineStep({
     family: {
       type: "enum",
       label: "Cell shape",
-      help: "The shape every cell has. Squares are the classic dither grid; hexagons and triangles tile the paper regularly; irregular (Voronoi) tiles look like a mosaic of uneven stones. Tiling (experimental) cuts the picture into one of a gallery of named tilings.",
+      help: "The shape every cell has. Squares are the classic dither grid; hexagons and triangles tile the paper regularly; irregular (Voronoi) tiles look like a mosaic of uneven stones. Tiling, Pattern, Moiré and Random dots are experimental: a gallery of named tilings; line patterns, bosny's and ours; two or three sets of rings crossing; and overlapping discs.",
       options: [
         { value: "square", label: "Squares" },
         { value: "hex", label: "Hexagons" },
         { value: "triangle", label: "Triangles" },
         { value: "voronoi", label: "Irregular (Voronoi)" },
         { value: "tiling", label: "Tiling" },
+        { value: "pattern", label: "Pattern" },
+        { value: "moire", label: "Moiré" },
+        { value: "dots", label: "Random dots" },
       ],
       default: "hex",
     },
@@ -36,6 +50,7 @@ export const cellDither = defineStep({
       step: 0.1,
       default: 1,
       unit: "mm",
+      visibleWhen: { param: "family", equals: SIZED },
     },
     tiling: {
       type: "enum",
@@ -45,6 +60,35 @@ export const cellDither = defineStep({
       default: DEFAULT_TILING,
       visibleWhen: { param: "family", equals: ["tiling"] },
     },
+    pattern: {
+      type: "enum",
+      label: "Pattern",
+      help: "Experimental. Which pattern cuts the picture: bosny's own patterns first, then ours in his manner, such as Truchet tiles, spirals and stacked shapes. Cell size still sets roughly how many cells there are.",
+      options: PATTERN_OPTIONS,
+      default: DEFAULT_PATTERN,
+      visibleWhen: { param: "family", equals: ["pattern"] },
+    },
+    moireAx: centreParam("Centre A across", "Experimental. Where the first set of rings is centred, from the picture's left edge (0%) to its right (100%). The cells are smallest where the sets cross at right angles, so moving a centre moves the fine detail.", DEFAULT_MOIRE.a[0]),
+    moireAy: centreParam("Centre A down", "Experimental. Where the first set of rings is centred, from the picture's top (0%) to its bottom (100%).", DEFAULT_MOIRE.a[1]),
+    moireBx: centreParam("Centre B across", "Experimental. Where the second set of rings is centred, from left (0%) to right (100%). Not used when crossing with straight lines.", DEFAULT_MOIRE.b[0]),
+    moireBy: centreParam("Centre B down", "Experimental. Where the second set of rings is centred, from top (0%) to bottom (100%). Not used when crossing with straight lines.", DEFAULT_MOIRE.b[1]),
+    moireThird: { type: "boolean", label: "Third centre", help: "Experimental. Add a third set of rings, with A's spacing, for more crossings and smaller cells where all three meet. It adds rings in straight-lines mode too.", default: false, visibleWhen: onlyMoire },
+    moireCx: centreParam("Centre C across", "Experimental. Where the third set of rings is centred, from left (0%) to right (100%).", 50, onlyThird),
+    moireCy: centreParam("Centre C down", "Experimental. Where the third set of rings is centred, from top (0%) to bottom (100%).", 25, onlyThird),
+    moireCross: {
+      type: "enum",
+      label: "Cross with",
+      help: "Experimental. What crosses the rings round A: the rings round B, or straight horizontal lines.",
+      options: [
+        { value: "rings", label: "Rings" },
+        { value: "lines", label: "Straight lines" },
+      ],
+      default: DEFAULT_MOIRE.cross,
+      visibleWhen: onlyMoire,
+    },
+    moireSpacing: { type: "number", label: "Ring spacing", help: "Experimental. The distance between neighbouring rings round A (and C). It sets the cell size: smaller spacing gives smaller, more numerous cells. Very fine spacing on a big picture is refused.", min: 0.2, max: 20, step: 0.1, default: DEFAULT_MOIRE.spacingMm, unit: "mm", visibleWhen: onlyMoire },
+    moireSpacingB: { type: "number", label: "Spacing for B", help: "Experimental. The distance between B's rings, or between the straight lines when crossing with lines. 0 uses the ring spacing.", min: 0, max: 20, step: 0.1, default: 0, unit: "mm", visibleWhen: onlyMoire },
+    moireRings: { type: "number", label: "Number of rings", help: "Experimental. At most this many rings round each centre, counting out from it; past the last ring the cells get big. 0 draws enough rings to cover the picture.", min: 0, max: 1000, step: 1, default: 0, unit: "", visibleWhen: onlyMoire },
     relax: {
       type: "number",
       label: "Evenness",
@@ -56,7 +100,7 @@ export const cellDither = defineStep({
       unit: "",
       visibleWhen: { param: "family", equals: ["voronoi"] },
     },
-    seed: { ...seedParam(), help: "Voronoi and random tilings: a different seed gives a different arrangement of tiles. Most certain first: it breaks ties between equally certain cells. The same seed always gives the same result." },
+    seed: { ...seedParam(), help: "Voronoi, random tilings, random dots and the random patterns: a different seed gives a different arrangement of cells. Most certain first: it breaks ties between equally certain cells. The same seed always gives the same result." },
     squareKernel: {
       type: "enum",
       label: "How error is passed on",
@@ -78,7 +122,7 @@ export const cellDither = defineStep({
       step: 1,
       default: 100,
       unit: "%",
-      visibleWhen: { param: "family", equals: ["hex", "triangle", "voronoi", "tiling"] },
+      visibleWhen: { param: "family", equals: SHAPED },
     },
     angle: {
       type: "number",
@@ -89,7 +133,7 @@ export const cellDither = defineStep({
       step: 1,
       default: 0,
       unit: "deg",
-      visibleWhen: { param: "family", equals: ["hex", "triangle", "voronoi", "tiling"] },
+      visibleWhen: { param: "family", equals: SHAPED },
     },
     order: {
       type: "enum",
@@ -142,8 +186,10 @@ export const cellDither = defineStep({
   migrate: (params, from) => ({
     params,
     // v2 sent error with nowhere to go to the nearest cells, so only a v2 recipe keeps its picture.
-    note: from >= 4
-      ? "Adds the experimental Tiling family and its Tiling setting; output is unchanged."
+    note: from >= 5
+      ? "Adds the experimental Pattern, Moiré and Random dots families and their settings; output is unchanged."
+      : from >= 4
+      ? "Adds the experimental Tiling, Pattern, Moiré and Random dots families and their settings; output is unchanged."
       : from < 2
       ? "Adds 'Palette', empty by default. Settings and output may differ: since v2, error a cell cannot pass to its neighbours goes to the nearest cells."
       : from < 3
@@ -189,10 +235,13 @@ export function cellDitherInk(img: RawImage, invert: boolean, linear = false): F
 export function cellDitherOptions(p: ParamValues<typeof cellDither.params>): CellDitherOptions {
   const family = FAMILIES.includes(p.family) ? (p.family as CellFamily) : "hex";
   const tiling = TILINGS.some((t) => t.name === p.tiling) ? (p.tiling as TilingName) : DEFAULT_TILING;
+  const pattern = PATTERNS.some((t) => t.name === p.pattern) ? (p.pattern as PatternName) : DEFAULT_PATTERN;
   const order = ORDERS.includes(p.order) ? (p.order as CellOrder) : "scan";
   return {
     family,
     tiling,
+    pattern,
+    moire: moireOptions(p),
     cellMm: p.cellMm,
     relax: p.relax,
     seed: p.seed,
@@ -206,4 +255,13 @@ export function cellDitherOptions(p: ParamValues<typeof cellDither.params>): Cel
     transfer: p.transfer as CellTransfer,
     zeta: p.zeta / 100,
   };
+}
+
+/** The moiré settings as engine options. Spacing for B 0, rings 0 and the third centre off mean unset. */
+function moireOptions(p: ParamValues<typeof cellDither.params>): Partial<MoireOptions> {
+  const o: Partial<MoireOptions> = { a: [p.moireAx, p.moireAy], b: [p.moireBx, p.moireBy], cross: p.moireCross === "lines" ? "lines" : "rings", spacingMm: p.moireSpacing };
+  if (p.moireThird) o.c = [p.moireCx, p.moireCy];
+  if (p.moireSpacingB > 0) o.spacingBMm = p.moireSpacingB;
+  if (p.moireRings > 0) o.rings = p.moireRings;
+  return o;
 }

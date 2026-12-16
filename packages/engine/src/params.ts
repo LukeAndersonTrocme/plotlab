@@ -7,7 +7,7 @@ interface ParamBase {
   label: string;
   /** One-line tooltip. Long-form help lives in the step's help.md. */
   help: string;
-  /** Show (and validate) this param only when another param has one of these values. */
+  /** Show (and validate) this param only when another param has one of these values and is itself shown. */
   visibleWhen?: { param: string; equals: Array<string | number | boolean> };
 }
 
@@ -93,10 +93,12 @@ export function defaultParams<D extends ParamDecls>(decls: D): ParamValues<D> {
   return out as ParamValues<D>;
 }
 
-export function isVisible(decls: ParamDecls, name: string, values: Record<string, unknown>): boolean {
+/** Whether `name` is shown: its condition holds, and the param the condition names is shown too (so a chain hides together). */
+export function isVisible(decls: ParamDecls, name: string, values: Record<string, unknown>, seen: Set<string> = new Set()): boolean {
   const d = decls[name];
-  if (!d?.visibleWhen) return true;
-  return d.visibleWhen.equals.includes(values[d.visibleWhen.param] as never);
+  if (!d?.visibleWhen || seen.has(name)) return true;
+  seen.add(name);
+  return d.visibleWhen.equals.includes(values[d.visibleWhen.param] as never) && isVisible(decls, d.visibleWhen.param, values, seen);
 }
 
 export interface ParamIssue {
