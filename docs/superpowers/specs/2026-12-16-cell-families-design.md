@@ -84,7 +84,7 @@ Deferred to #29 (Luke, 2026-12-16): ship the families first, and build the uploa
 
 ## Phasing (each phase is a PR that ships as experimental)
 
-1. The periodic tilings (no region finder needed).
+1. The region finder and the periodic tilings (the Archimedean builder already needs face finding).
 2. The region finder, then bosny's patterns, our patterns, moiré and random dots.
 3. The aperiodic and irregular tilings.
 4. Patterns placed on the picture (image contours; moiré centre presets).
