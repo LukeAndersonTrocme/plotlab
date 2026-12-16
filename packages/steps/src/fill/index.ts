@@ -1,4 +1,4 @@
-import { defineStep, type GeoFeature, type Geometry, type Position } from "@plotlab/engine";
+import { defineStep, type GeoFeature, type TableValue, type Geometry, type Position } from "@plotlab/engine";
 import { help } from "../help.generated.ts";
 import { dots, hatch } from "./lattice.ts";
 import { shapeBands, shapeCentre, shapeTone } from "./shapes.ts";
@@ -13,7 +13,7 @@ export interface FillParams {
   angleSpread: number;
   turnCurve: number;
   dotSize: number;
-  overrides: Record<string, Record<string, number>>;
+  overrides: TableValue;
   cumulative: boolean;
   skipLightest: boolean;
   outline: boolean;
@@ -45,8 +45,19 @@ export function bandPattern(level: number, tone: number, count: number, p: FillP
     angle = p.angle + turn;
   }
   const o = p.overrides[String(level)];
-  return { spacing: o?.spacing ?? spacing, angle: o?.angle ?? angle };
+  return { spacing: typeof o?.spacing === "number" ? o.spacing : spacing, angle: typeof o?.angle === "number" ? o.angle : angle };
 }
+
+export type Texture = "lines" | "dots" | "single" | "solid" | "paper";
+
+/** The texture one band uses: its row's Texture in "Per-band settings", or else "Fill with". */
+export function bandTexture(level: number, p: FillParams): Texture {
+  const t = p.overrides[String(level)]?.texture;
+  return (typeof t === "string" ? t : p.kind) as Texture;
+}
+
+/** Lines and dots stack in cross-hatch; Solid, Single dot and Paper draw only their own band. */
+const stacks = (t: Texture) => t === "lines" || t === "dots";
 
 const line = (coordinates: Position[], level: number): GeoFeature => ({ type: "Feature", geometry: { type: "LineString", coordinates }, properties: { level } });
 
@@ -55,7 +66,8 @@ export const fill = defineStep({
   // v2: "Turn with darkness" also works in Cycle mode (#112); v1 cycle recipes get 0 turn.
   // v3: any shapes (Grid cells too), single dot and solid textures, line up with each shape (#117).
   // v4: Solid stops half a pen inside each shape, so its ink no longer spreads past the edge.
-  version: 4,
+  // v5: each band can have its own texture in "Per-band settings" (#119).
+  version: 5,
   title: "Fill",
   summary: "Fill each band with lines or dots: darker bands get denser patterns.",
   input: "geometry",
@@ -86,11 +98,11 @@ export const fill = defineStep({
         { value: "cycle", label: "Cycle directions" },
       ],
       default: "continuous",
-      visibleWhen: { param: "kind", equals: ["lines", "dots"] },
+      visibleWhen: { param: "kind", equals: ["lines", "dots"], orColumn: { param: "overrides", column: "texture" } },
     },
-    minSpacing: { type: "number", label: "Darkest spacing", help: "Distance between lines (or dots) in the darkest band.", min: 0.1, max: 10, step: 0.05, default: 0.6, unit: "mm", visibleWhen: { param: "kind", equals: ["lines", "dots"] } },
-    maxSpacing: { type: "number", label: "Lightest spacing", help: "Distance between lines (or dots) in the lightest inked band.", min: 0.1, max: 20, step: 0.1, default: 3, unit: "mm", visibleWhen: { param: "kind", equals: ["lines", "dots"] } },
-    angle: { type: "number", label: "Angle", help: "Direction of the lines.", min: 0, max: 180, step: 1, default: 45, unit: "deg", visibleWhen: { param: "kind", equals: ["lines", "dots", "solid"] } },
+    minSpacing: { type: "number", label: "Darkest spacing", help: "Distance between lines (or dots) in the darkest band.", min: 0.1, max: 10, step: 0.05, default: 0.6, unit: "mm", visibleWhen: { param: "kind", equals: ["lines", "dots"], orColumn: { param: "overrides", column: "texture" } } },
+    maxSpacing: { type: "number", label: "Lightest spacing", help: "Distance between lines (or dots) in the lightest inked band.", min: 0.1, max: 20, step: 0.1, default: 3, unit: "mm", visibleWhen: { param: "kind", equals: ["lines", "dots"], orColumn: { param: "overrides", column: "texture" } } },
+    angle: { type: "number", label: "Angle", help: "Direction of the lines.", min: 0, max: 180, step: 1, default: 45, unit: "deg", visibleWhen: { param: "kind", equals: ["lines", "dots", "solid"], orColumn: { param: "overrides", column: "texture" } } },
     angleSpread: {
       type: "number",
       label: "Turn with darkness",
@@ -100,7 +112,7 @@ export const fill = defineStep({
       step: 1,
       default: 0,
       unit: "deg",
-      visibleWhen: { param: "kind", equals: ["lines", "dots"] },
+      visibleWhen: { param: "kind", equals: ["lines", "dots"], orColumn: { param: "overrides", column: "texture" } },
     },
     turnCurve: {
       type: "number",
@@ -111,19 +123,32 @@ export const fill = defineStep({
       step: 0.05,
       default: 0,
       unit: "",
-      visibleWhen: { param: "kind", equals: ["lines", "dots"] },
+      visibleWhen: { param: "kind", equals: ["lines", "dots"], orColumn: { param: "overrides", column: "texture" } },
     },
     overrides: {
       type: "table",
       label: "Per-band settings",
-      help: "Give one band its own spacing or angle. Bands are numbered from the lightest (1).",
+      help: "Give one band its own texture, spacing or angle. Bands are numbered from the lightest (1). A texture here wins over Leave the lightest band as paper.",
       rowLabel: "Band",
-      columns: { spacing: { label: "Spacing", min: 0.1, max: 20, step: 0.05, unit: "mm" }, angle: { label: "Angle", min: 0, max: 180, step: 1, unit: "deg" } },
+      columns: {
+        spacing: { label: "Spacing", min: 0.1, max: 20, step: 0.05, unit: "mm" },
+        angle: { label: "Angle", min: 0, max: 180, step: 1, unit: "deg" },
+        texture: {
+          type: "choice",
+          label: "Texture",
+          options: [
+            { value: "lines", label: "Lines" },
+            { value: "dots", label: "Dots" },
+            { value: "single", label: "Single dot" },
+            { value: "solid", label: "Solid" },
+            { value: "paper", label: "Paper" },
+          ],
+        },
+      },
       default: {},
-      visibleWhen: { param: "kind", equals: ["lines", "dots"] },
     },
-    dotSize: { type: "number", label: "Dot size", help: "Largest dot, in the darkest band. Lighter bands get smaller dots.", min: 0.1, max: 3, step: 0.05, default: 0.6, unit: "mm", visibleWhen: { param: "kind", equals: ["dots"] } },
-    cumulative: { type: "boolean", label: "Cross-hatch (cumulative)", help: "Darker bands also get the lighter bands' lines, so patterns build up like layered hatching.", default: false, visibleWhen: { param: "kind", equals: ["lines", "dots"] } },
+    dotSize: { type: "number", label: "Dot size", help: "Largest dot, in the darkest band. Lighter bands get smaller dots.", min: 0.1, max: 3, step: 0.05, default: 0.6, unit: "mm", visibleWhen: { param: "kind", equals: ["dots"], orColumn: { param: "overrides", column: "texture" } } },
+    cumulative: { type: "boolean", label: "Cross-hatch (cumulative)", help: "Darker bands also get the lighter bands' lines, so patterns build up like layered hatching.", default: false, visibleWhen: { param: "kind", equals: ["lines", "dots"], orColumn: { param: "overrides", column: "texture" } } },
     skipLightest: { type: "boolean", label: "Leave the lightest band as paper", help: "No lines in band 1.", default: true },
     outline: { type: "boolean", label: "Draw band outlines", help: "Also draw the border of each band.", default: false },
     largestDot: {
@@ -135,7 +160,7 @@ export const fill = defineStep({
       step: 1,
       default: 100,
       unit: "%",
-      visibleWhen: { param: "kind", equals: ["single"] },
+      visibleWhen: { param: "kind", equals: ["single"], orColumn: { param: "overrides", column: "texture" } },
     },
     alignToShape: {
       type: "boolean",
@@ -146,14 +171,30 @@ export const fill = defineStep({
   },
   help: help.fill ?? "",
   migrate(params, fromVersion) {
-    // v1 ignored "Turn with darkness" in Cycle mode; keep those recipes' look.
-    if (fromVersion < 2 && params.mapping === "cycle" && Number(params.angleSpread)) {
-      return { params: { ...params, angleSpread: 0 }, note: "Turn with darkness now also works in Cycle mode; it was set to 0 to keep this recipe's look." };
+    // Each upgrade runs in turn, so an old recipe gets all of them.
+    const notes: string[] = [];
+    if (fromVersion < 2) {
+      // v1 ignored "Turn with darkness" in Cycle mode; keep those recipes' look.
+      if (params.mapping === "cycle" && Number(params.angleSpread)) {
+        params = { ...params, angleSpread: 0 };
+        notes.push("Turn with darkness now also works in Cycle mode; it was set to 0 to keep this recipe's look.");
+      } else notes.push("Turn with darkness now also works in Cycle mode; nothing changes for this recipe.");
     }
-    if (fromVersion < 2) return { params, note: "Turn with darkness now also works in Cycle mode; nothing changes for this recipe." };
-    if (fromVersion < 3) return { params, note: "Fill can now also fill Grid cells; nothing changes for this recipe." };
-    if (params.kind === "solid") return { params, note: "Solid now stops half a pen inside each shape, so the ink no longer spreads past its edge." };
-    return { params, note: "Solid fill changed; nothing changes for this recipe." };
+    if (fromVersion < 3) notes.push("Fill can now also fill Grid cells; nothing changes for this recipe.");
+    if (fromVersion < 4) notes.push(params.kind === "solid" ? "Solid now stops half a pen inside each shape, so the ink no longer spreads past its edge." : "Solid fill changed; nothing changes for this recipe.");
+    if (fromVersion < 5) {
+      // Per-band settings were hidden for Solid, so a band angle left there did nothing. Solid
+      // now follows a band's angle; drop the leftovers to keep this recipe's look.
+      const rows = params.overrides as TableValue | undefined;
+      const stale = params.kind === "solid" && rows && typeof rows === "object" && Object.values(rows).some((r) => r && "angle" in r);
+      if (stale) {
+        const kept: TableValue = {};
+        for (const [band, { angle: _, ...rest }] of Object.entries(rows)) if (Object.keys(rest).length) kept[band] = rest;
+        params = { ...params, overrides: kept };
+        notes.push("Fill can now use a different texture per band. Solid now follows a band's own angle, so the band angles this recipe had hidden were removed to keep its look.");
+      } else notes.push("Fill can now use a different texture per band; nothing changes for this recipe.");
+    }
+    return { params, note: notes.join(" ") };
   },
   run(geo, p, ctx): Geometry {
     const params = p as unknown as FillParams;
@@ -170,6 +211,8 @@ export const fill = defineStep({
         // The tone of each level, for cumulative fills that borrow lighter bands' patterns.
         const levelTone = new Map<number, number>();
         for (const f of polys) if (!levelTone.has(levelOf(f))) levelTone.set(levelOf(f), toneOf(f));
+        // Band 1 stays paper when asked, unless its own row picks a texture.
+        const skipped = (j: number) => params.skipLightest && j <= 1 && typeof params.overrides[String(j)]?.texture !== "string";
         const out: GeoFeature[] = [];
         for (const f of l.features.features) {
           if (f.geometry.type !== "Polygon") {
@@ -178,21 +221,24 @@ export const fill = defineStep({
           }
           const level = levelOf(f);
           if (params.outline) out.push(f);
-          if (params.skipLightest && level <= 1) continue;
+          if (skipped(level)) continue;
+          const tex = bandTexture(level, params);
+          if (tex === "paper") continue;
           const rings = f.geometry.coordinates;
-          if (params.kind === "single" || params.kind === "solid") {
-            const origin: Position = params.alignToShape ? shapeCentre(rings) : [0, 0];
-            const paths = params.kind === "single" ? singleDot(rings, toneOf(f), penMm, params.largestDot / 100) : solid(rings, penMm, params.angle + turn, origin);
+          const origin: Position = params.alignToShape ? shapeCentre(rings) : [0, 0];
+          if (tex === "single" || tex === "solid") {
+            // Solid's zigzag takes the band's own angle override, but not Turn with darkness.
+            const own = params.overrides[String(level)]?.angle;
+            const paths = tex === "single" ? singleDot(rings, toneOf(f), penMm, params.largestDot / 100) : solid(rings, penMm, (typeof own === "number" ? own : params.angle) + turn, origin);
             for (const path of paths) out.push(line(path, level));
             continue;
           }
-          const levelsToDraw = params.cumulative ? [...levelTone.keys()].filter((j) => j <= level && !(params.skipLightest && j <= 1)) : [level];
+          const levelsToDraw = params.cumulative ? [...levelTone.keys()].filter((j) => j === level || (j < level && !skipped(j) && stacks(bandTexture(j, params)))) : [level];
           for (const j of levelsToDraw) {
             const t = j === level ? toneOf(f) : (levelTone.get(j) ?? toneOf(f));
             const { spacing, angle: own } = bandPattern(j, t, count, params);
             const angle = own + turn;
-            const origin: Position = params.alignToShape ? shapeCentre(rings) : [0, 0];
-            const paths = params.kind === "dots" ? dots(rings, spacing, angle, (params.dotSize / 2) * Math.sqrt(t), origin) : hatch(rings, spacing, angle, origin);
+            const paths = bandTexture(j, params) === "dots" ? dots(rings, spacing, angle, (params.dotSize / 2) * Math.sqrt(t), origin) : hatch(rings, spacing, angle, origin);
             for (const path of paths) out.push(line(path, level));
           }
         }

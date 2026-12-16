@@ -38,6 +38,12 @@ const fmtTime = (s: number) => {
   return m ? `${m} min ${Math.round(s % 60)} s` : `${s.toFixed(1)} s`;
 };
 
+/** "band" for Fill's overrides table: how the CLI help names one of its rows. */
+function tableRowLabel(def: StepDefinition, param: string): string {
+  const d = def.params[param];
+  return d?.type === "table" ? d.rowLabel.toLowerCase() : "row";
+}
+
 function describe(def: StepDefinition): string {
   const perLayer = def.runLayer ? `, per layer (${(def.accepts ?? ["tone", "categories"]).join(" or ")})` : "";
   const lines = [`${def.id} (v${def.version}${def.experimental ? ", experimental" : ""}): ${def.title}`, `  ${def.summary}`, `  ${def.input} → ${def.output}, ${def.cost}${perLayer}`, "", "Parameters:"];
@@ -48,8 +54,10 @@ function describe(def: StepDefinition): string {
     if (d.type === "enum") range = d.options.map((o) => o.value).join(" | ");
     if (d.type === "boolean") range = "true | false";
     if (d.type === "text") range = "text";
-    if (d.type === "table") range = `{ "<${d.rowLabel.toLowerCase()}>": { ${Object.keys(d.columns).join(", ")} } }`;
-    const cond = d.visibleWhen ? `  (only when ${d.visibleWhen.param} = ${d.visibleWhen.equals.join("/")})` : "";
+    if (d.type === "table") range = `{ "<${d.rowLabel.toLowerCase()}>": { ${Object.entries(d.columns).map(([c, col]) => (col.type === "choice" ? `${c}: ${col.options.map((o) => o.value).join("|")}` : c)).join(", ")} } }`;
+    const w = d.visibleWhen;
+    const orRow = w?.orColumn ? ` or any ${tableRowLabel(def, w.orColumn.param)}'s ${w.orColumn.column} = ${w.equals.join("/")}` : "";
+    const cond = w ? `  (only when ${w.param} = ${w.equals.join("/")}${orRow})` : "";
     lines.push(`  ${k}  [${range}]  default ${JSON.stringify(d.default)}${cond}`, `      ${d.help}`);
   }
   return lines.join("\n");
