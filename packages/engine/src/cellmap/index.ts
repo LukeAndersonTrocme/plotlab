@@ -10,3 +10,4 @@ export * from "./rasterise.ts";
 export * from "./dither.ts";
 export * from "./nearest.ts";
 export * from "./palette.ts";
+export * from "./families/index.ts";

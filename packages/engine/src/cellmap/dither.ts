@@ -9,8 +9,9 @@ import { paintCertainty, paletteProjector, paletteQuantise, type Paint } from ".
 import { sampleCells } from "./rasterise.ts";
 import type { CellMap, CellTransfer, Kernel, Quantise } from "./types.ts";
 import { voronoiCells } from "./voronoi.ts";
+import { familyCells, type TilingName } from "./families/index.ts";
 
-export type CellFamily = "square" | "hex" | "triangle" | "voronoi";
+export type CellFamily = "square" | "hex" | "triangle" | "voronoi" | "tiling" | "pattern" | "moire" | "dots";
 
 /** The order cells are visited in: sweeping rows, along a Hilbert curve, the most certain cells first, or Warnsdorff's rule (experimental). */
 export type CellOrder = "scan" | "hilbert" | "priority" | "warnsdorff";
@@ -40,6 +41,8 @@ export interface CellDitherOptions {
   transfer?: CellTransfer;
   /** Experimental, 0..1, default 0: share of the error sent to the next cell in visit order (scan, Hilbert or Warnsdorff; priority has no next cell), the rest going to the neighbours. */
   zeta?: number;
+  /** Family "tiling" only: which tiling. Default "3-6-3-6"; an unknown name gets the default. */
+  tiling?: TilingName;
 }
 
 export const MAX_CELLS = 250_000;
@@ -57,6 +60,7 @@ export function makeCellMap(frame: Frame, o: CellDitherOptions): CellMap {
     case "hex": return hexGrid(frame, o.cellMm);
     case "triangle": return triangleGrid(frame, o.cellMm);
     case "voronoi": return voronoiCells(frame, o.cellMm, { relax: o.relax, seed: o.seed });
+    default: return familyCells(frame, o);
   }
 }
 

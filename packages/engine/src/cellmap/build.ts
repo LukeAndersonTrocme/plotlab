@@ -29,28 +29,54 @@ function edgeOverlap(a0: Position, a1: Position, b0: Position, b1: Position, tol
   return Math.max(0, Math.min(lr, Math.max(t0, t1)) - Math.max(0, Math.min(t0, t1)));
 }
 
-/** True when any vertex of one ring lies within tol of the other's boundary. */
-function touchesAtVertex(a: Position[], b: Position[], tol: number): boolean {
-  for (const [P, Q] of [[a, b], [b, a]] as const) {
-    for (const p of P) {
-      for (let k = 0; k < Q.length; k++) {
-        if (distToSegment(p, Q[k]!, Q[(k + 1) % Q.length]!) <= tol) return true;
+type Box = readonly [number, number, number, number];
+
+/** Indices of the ring's edges (i → i+1) whose bounding box meets `box`, ascending. */
+function edgesIn(ring: Position[], box: Box): number[] {
+  const out: number[] = [];
+  for (let i = 0, n = ring.length; i < n; i++) {
+    const p = ring[i]!, q = ring[(i + 1) % n]!;
+    if (Math.max(p[0], q[0]) >= box[0] && Math.min(p[0], q[0]) <= box[2] && Math.max(p[1], q[1]) >= box[1] && Math.min(p[1], q[1]) <= box[3]) out.push(i);
+  }
+  return out;
+}
+
+/**
+ * Relationship between two rings: shared edge length (0 if none) and whether they touch at all. `boxA` and `boxB`
+ * are the rings' bounding boxes grown by tol. Only edges whose boxes meet the other ring's grown box are compared: any other pair overlaps by 0 and no vertex there is
+ * within tol of the other ring, so the result is the same as comparing every pair, only faster for many-sided rings.
+ */
+function relate(a: Position[], b: Position[], boxA: Box, boxB: Box, tol: number): Neighbour | null {
+  const ea = edgesIn(a, boxB), eb = edgesIn(b, boxA);
+  let shared = 0;
+  for (const i of ea) {
+    const a0 = a[i]!, a1 = a[(i + 1) % a.length]!;
+    const ax0 = Math.min(a0[0], a1[0]) - tol, ax1 = Math.max(a0[0], a1[0]) + tol, ay0 = Math.min(a0[1], a1[1]) - tol, ay1 = Math.max(a0[1], a1[1]) + tol;
+    for (const k of eb) {
+      const b0 = b[k]!, b1 = b[(k + 1) % b.length]!;
+      if (Math.max(b0[0], b1[0]) < ax0 || Math.min(b0[0], b1[0]) > ax1 || Math.max(b0[1], b1[1]) < ay0 || Math.min(b0[1], b1[1]) > ay1) continue;
+      shared += edgeOverlap(a0, a1, b0, b1, tol);
+    }
+  }
+  if (shared > tol) return { j: -1, sharedMm: shared, vertexOnly: false };
+  return touchesAtVertex(a, ea, b, eb, tol) ? { j: -1, sharedMm: 0, vertexOnly: true } : null;
+}
+
+/** True when any vertex of one ring lies within tol of the other's boundary (edges listed in ea, eb; see `relate`). */
+function touchesAtVertex(a: Position[], ea: number[], b: Position[], eb: number[], tol: number): boolean {
+  for (const [P, EP, Q, EQ] of [[a, ea, b, eb], [b, eb, a, ea]] as const) {
+    // A vertex within tol of an edge of Q is an end of one of P's listed edges.
+    for (const i of EP) {
+      for (const p of [P[i]!, P[(i + 1) % P.length]!]) {
+        for (const k of EQ) {
+          const q0 = Q[k]!, q1 = Q[(k + 1) % Q.length]!;
+          if (p[0] < Math.min(q0[0], q1[0]) - tol || p[0] > Math.max(q0[0], q1[0]) + tol || p[1] < Math.min(q0[1], q1[1]) - tol || p[1] > Math.max(q0[1], q1[1]) + tol) continue;
+          if (distToSegment(p, q0, q1) <= tol) return true;
+        }
       }
     }
   }
   return false;
-}
-
-/** Relationship between two rings: shared edge length (0 if none) and whether they touch at all. */
-function relate(a: Position[], b: Position[], tol: number): Neighbour | null {
-  let shared = 0;
-  for (let i = 0; i < a.length; i++) {
-    for (let k = 0; k < b.length; k++) {
-      shared += edgeOverlap(a[i]!, a[(i + 1) % a.length]!, b[k]!, b[(k + 1) % b.length]!, tol);
-    }
-  }
-  if (shared > tol) return { j: -1, sharedMm: shared, vertexOnly: false };
-  return touchesAtVertex(a, b, tol) ? { j: -1, sharedMm: 0, vertexOnly: true } : null;
 }
 
 /**
@@ -92,7 +118,7 @@ export function findNeighbours(polygons: Position[][], tolMm: number): Neighbour
         stamp[j] = i;
         const b = box[j]!;
         if (a[0] > b[2] || b[0] > a[2] || a[1] > b[3] || b[1] > a[3]) continue;
-        const r = relate(polygons[i]!, polygons[j]!, tolMm);
+        const r = relate(polygons[i]!, polygons[j]!, a, b, tolMm);
         if (!r) continue;
         out[i]!.push({ ...r, j });
         out[j]!.push({ ...r, j: i });
