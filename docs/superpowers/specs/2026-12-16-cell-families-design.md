@@ -36,7 +36,7 @@ A second reason: General Fill (#117–#121, being designed in parallel) needs cl
 ## Constraints
 
 - `MAX_CELLS` (250 000) still applies. Refuse with the existing message style.
-- `cellMm` keeps its meaning for every family: the square root of the mean cell area. The paper's `mean_area` is `cellMm²`. Moiré's ring spacing replaces cell size: it hides `cellMm`, and the step reports the resulting mean cell size.
+- `cellMm` keeps its meaning for every family: the square root of the mean cell area. The paper's `mean_area` is `cellMm²`. Moiré's ring spacing replaces cell size: it hides `cellMm`. (Showing the resulting mean cell size waits on the info line in #162.)
 - Deterministic for a given seed (`createRng`). Random families will not match Python's numpy output point for point; they must match it statistically.
 - Must work in every browser (no SharedArrayBuffer). It runs in the existing worker, and the step stays `cost: "on-demand"`.
 - New params need a step version bump (cell-dither is v4), and old recipes keep working.

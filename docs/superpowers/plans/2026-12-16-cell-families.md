@@ -196,7 +196,7 @@
   - `centres placed so two rings are tangent to 1e-7 mm: area sum = frame area to 1e-6`
   - `moire covers A4 and the strip`
 - [ ] **Step 2:** Run them. Expected: FAIL.
-- [ ] **Step 3:** Implement. `makeCellMap` routes `moire` here. The step reports mean cell size through `ctx.warn`-free channels only: no new UI channel.
+- [ ] **Step 3:** Implement. `makeCellMap` routes `moire` here. The step does not show the mean cell size yet: that needs the info line from #162. The help says that ring spacing sets the cell size.
 - [ ] **Step 4:** Run them. Expected: PASS.
 - [ ] **Step 5:** Commit: `feat(engine): moiré cell family with settable centres and spacing`.
 
