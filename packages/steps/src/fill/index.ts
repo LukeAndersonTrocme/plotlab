@@ -1,7 +1,7 @@
 import { defineStep, type GeoFeature, type Geometry, type Position } from "@plotlab/engine";
 import { help } from "../help.generated.ts";
 import { dots, hatch } from "./lattice.ts";
-import { shapeBands, shapeTone } from "./shapes.ts";
+import { shapeBands, shapeCentre, shapeTone } from "./shapes.ts";
 
 export interface FillParams {
   kind: string;
@@ -16,6 +16,7 @@ export interface FillParams {
   cumulative: boolean;
   skipLightest: boolean;
   outline: boolean;
+  alignToShape: boolean;
 }
 
 const CYCLE = [0, 90, 45, 135];
@@ -114,6 +115,12 @@ export const fill = defineStep({
     cumulative: { type: "boolean", label: "Cross-hatch (cumulative)", help: "Darker bands also get the lighter bands' lines, so patterns build up like layered hatching.", default: false },
     skipLightest: { type: "boolean", label: "Leave the lightest band as paper", help: "No lines in band 1.", default: true },
     outline: { type: "boolean", label: "Draw band outlines", help: "Also draw the border of each band.", default: false },
+    alignToShape: {
+      type: "boolean",
+      label: "Line up with each shape",
+      help: "Off: one grid across the whole page, so neighbouring shapes line up. On: each shape's lines or dots are centred in it (good for squares).",
+      default: false,
+    },
   },
   help: help.fill ?? "",
   migrate(params, fromVersion) {
@@ -151,7 +158,8 @@ export const fill = defineStep({
             const { spacing, angle: own } = bandPattern(j, t, count, params);
             const angle = own + turn;
             const rings = f.geometry.coordinates;
-            const paths = params.kind === "dots" ? dots(rings, spacing, angle, (params.dotSize / 2) * Math.sqrt(t)) : hatch(rings, spacing, angle);
+            const origin: Position = params.alignToShape ? shapeCentre(rings) : [0, 0];
+            const paths = params.kind === "dots" ? dots(rings, spacing, angle, (params.dotSize / 2) * Math.sqrt(t), origin) : hatch(rings, spacing, angle, origin);
             for (const path of paths) out.push(line(path, level));
           }
         }

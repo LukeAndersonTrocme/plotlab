@@ -1,4 +1,4 @@
-import type { GeoFeature } from "@plotlab/engine";
+import type { GeoFeature, Position } from "@plotlab/engine";
 
 /**
  * Reading any closed shape for Fill (#117): bands from Bands, squares from Grid cells, later
@@ -35,3 +35,15 @@ export function shapeBands(polys: GeoFeature[]): { levelOf: (f: GeoFeature) => n
   return { levelOf: (f) => Math.min(n, Math.max(1, Math.floor(shapeTone(f, n) * n) + 1)), count: n };
 }
 
+
+/** The centre of a shape's outer ring's bounding box. */
+export function shapeCentre(rings: Position[][]): Position {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [x, y] of rings[0] ?? []) {
+    x0 = Math.min(x0, x!);
+    x1 = Math.max(x1, x!);
+    y0 = Math.min(y0, y!);
+    y1 = Math.max(y1, y!);
+  }
+  return Number.isFinite(x0) ? [(x0 + x1) / 2, (y0 + y1) / 2] : [0, 0];
+}

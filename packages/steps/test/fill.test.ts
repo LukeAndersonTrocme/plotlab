@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { applyStep, defaultParams, type GeoFeature, type Geometry, type Ink, type Position, type StepContext } from "@plotlab/engine";
 import { fill } from "../src/index.ts";
 import { bandPattern } from "../src/fill/index.ts";
-import { FALLBACK_BANDS, shapeBands, shapeTone } from "../src/fill/shapes.ts";
+import { FALLBACK_BANDS, shapeBands, shapeCentre, shapeTone } from "../src/fill/shapes.ts";
 
 const ink: Ink = { id: "k", name: "k", color: "#000", mix: "multiply", widthMm: 0.5 };
 const ctx: StepContext = { paper: { widthMm: 40, heightMm: 40 }, target: { kind: "plotter" }, inks: [ink], inkFor: () => ink, passOrder: "light-to-dark" };
@@ -125,5 +125,18 @@ describe("fill on Grid cells", () => {
     const linesIn = (x: number, y: number) => out.filter((f) => { const [p] = f.geometry.coordinates as Position[]; return p![0] >= x && p![0] <= x + 10 && p![1] >= y && p![1] <= y + 10; }).length;
     // i = 299 is darkest (x 190, y 140); i = 90 is tone 0.3 (x 100, y 40).
     expect(linesIn(190, 140)).toBeGreaterThan(linesIn(100, 40));
+  });
+});
+
+describe("line up with each shape", () => {
+  it("shapeCentre is the outer ring's bounding-box centre", () => {
+    expect(shapeCentre([rect(2, 4, 6, 2)])).toEqual([5, 5]);
+  });
+  it("alignToShape centres the lattice in each square", async () => {
+    // 1.5 mm cell from 0.25: paper grid at spacing ≥ 1 vs one centred line.
+    const sq: GeoFeature = { type: "Feature", geometry: { type: "Polygon", coordinates: [rect(0.25, 0.25, 1.5, 1.5)] }, properties: { tone: 1 } };
+    const out = await run([sq], { alignToShape: true, angle: 0, minSpacing: 2, maxSpacing: 2, skipLightest: false });
+    const ys = out.filter((f) => f.geometry.type === "LineString").map((f) => (f.geometry.coordinates as Position[])[0]![1]);
+    expect(ys).toEqual([1]);
   });
 });
