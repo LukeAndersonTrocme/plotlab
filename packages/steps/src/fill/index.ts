@@ -171,15 +171,30 @@ export const fill = defineStep({
   },
   help: help.fill ?? "",
   migrate(params, fromVersion) {
-    // v1 ignored "Turn with darkness" in Cycle mode; keep those recipes' look.
-    if (fromVersion < 2 && params.mapping === "cycle" && Number(params.angleSpread)) {
-      return { params: { ...params, angleSpread: 0 }, note: "Turn with darkness now also works in Cycle mode; it was set to 0 to keep this recipe's look." };
+    // Each upgrade runs in turn, so an old recipe gets all of them.
+    const notes: string[] = [];
+    if (fromVersion < 2) {
+      // v1 ignored "Turn with darkness" in Cycle mode; keep those recipes' look.
+      if (params.mapping === "cycle" && Number(params.angleSpread)) {
+        params = { ...params, angleSpread: 0 };
+        notes.push("Turn with darkness now also works in Cycle mode; it was set to 0 to keep this recipe's look.");
+      } else notes.push("Turn with darkness now also works in Cycle mode; nothing changes for this recipe.");
     }
-    if (fromVersion < 2) return { params, note: "Turn with darkness now also works in Cycle mode; nothing changes for this recipe." };
-    if (fromVersion < 3) return { params, note: "Fill can now also fill Grid cells; nothing changes for this recipe." };
-    if (fromVersion < 4 && params.kind === "solid") return { params, note: "Solid now stops half a pen inside each shape, so the ink no longer spreads past its edge." };
-    if (fromVersion < 4) return { params, note: "Solid fill changed; nothing changes for this recipe." };
-    return { params, note: "Fill can now use a different texture per band; nothing changes for this recipe." };
+    if (fromVersion < 3) notes.push("Fill can now also fill Grid cells; nothing changes for this recipe.");
+    if (fromVersion < 4) notes.push(params.kind === "solid" ? "Solid now stops half a pen inside each shape, so the ink no longer spreads past its edge." : "Solid fill changed; nothing changes for this recipe.");
+    if (fromVersion < 5) {
+      // Per-band settings were hidden for Solid, so a band angle left there did nothing. Solid
+      // now follows a band's angle; drop the leftovers to keep this recipe's look.
+      const rows = params.overrides as TableValue | undefined;
+      const stale = params.kind === "solid" && rows && typeof rows === "object" && Object.values(rows).some((r) => r && "angle" in r);
+      if (stale) {
+        const kept: TableValue = {};
+        for (const [band, { angle: _, ...rest }] of Object.entries(rows)) if (Object.keys(rest).length) kept[band] = rest;
+        params = { ...params, overrides: kept };
+        notes.push("Fill can now use a different texture per band. Solid now follows a band's own angle, so the band angles this recipe had hidden were removed to keep its look.");
+      } else notes.push("Fill can now use a different texture per band; nothing changes for this recipe.");
+    }
+    return { params, note: notes.join(" ") };
   },
   run(geo, p, ctx): Geometry {
     const params = p as unknown as FillParams;

@@ -212,6 +212,23 @@ describe("a texture per band (#119)", () => {
     expect(m.params).toEqual(P);
     expect(m.note).toBe("Fill can now use a different texture per band; nothing changes for this recipe.");
   });
+  it("a v4 Solid recipe's hidden per-band angle is dropped, so it draws as before", async () => {
+    const v4 = { ...P, kind: "solid", overrides: { "3": { angle: 0 }, "2": { angle: 10, spacing: 2 } } };
+    const m = fill.migrate!(v4, 4);
+    expect(m.params.overrides).toEqual({ "2": { spacing: 2 } });
+    const shapes = [band(2, 0), band(3, 12)];
+    expect(await run(shapes, m.params as typeof P)).toEqual(await run(shapes, { kind: "solid" }));
+  });
+  it("a v3 Solid recipe gets every upgrade: the inset note, the per-band note and the hidden angle dropped", () => {
+    const m = fill.migrate!({ ...P, kind: "solid", overrides: { "3": { angle: 0 } } }, 3);
+    expect(m.params.overrides).toEqual({});
+    expect(m.note).toMatch(/half a pen inside/);
+    expect(m.note).toMatch(/texture per band/);
+  });
+  it("a v4 Lines recipe keeps its per-band angles", () => {
+    const v4 = { ...P, kind: "lines", overrides: { "3": { angle: 0 } } };
+    expect(fill.migrate!(v4, 4).params).toEqual(v4);
+  });
   it("the table shows for every kind, and Dot size shows when a band uses dots", () => {
     expect("visibleWhen" in fill.params.overrides).toBe(false);
     expect(isVisible(fill.params, "dotSize", { ...P, kind: "lines", overrides: { "2": { texture: "dots" } } })).toBe(true);
