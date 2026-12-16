@@ -1,14 +1,14 @@
-import { cellDitherColour, cellDitherMono, defineStep, linearLuminance, linearRgbFromImage, luminance, parsePalette, type RawImage, ownerRaster, seedParam, type CellDitherOptions, type CellFamily, type CellOrder, type CellTransfer, type CellWeights, type Layer, type Layers, type OffsetKernelName, type ParamValues } from "@plotlab/engine";
+import { cellDitherColour, cellDitherMono, defineStep, linearLuminance, linearRgbFromImage, luminance, DEFAULT_TILING, TILINGS, parsePalette, type RawImage, ownerRaster, seedParam, type CellDitherOptions, type TilingName, type CellFamily, type CellOrder, type CellTransfer, type CellWeights, type Layer, type Layers, type OffsetKernelName, type ParamValues } from "@plotlab/engine";
 import { help } from "../help.generated.ts";
 
-const FAMILIES = ["square", "hex", "triangle", "voronoi"];
+const FAMILIES = ["square", "hex", "triangle", "voronoi", "tiling"];
 const ORDERS = ["scan", "hilbert", "priority", "warnsdorff"];
 
 export const cellDither = defineStep({
   id: "cell-dither",
-  version: 4,
+  version: 5,
   title: "Cell dither",
-  summary: "Dither the image over cells of any shape (squares, hexagons, triangles or irregular Voronoi tiles): each cell becomes full ink or bare paper, or, with a palette, one of your paints.",
+  summary: "Dither the image over cells of any shape (squares, hexagons, triangles, irregular Voronoi tiles or, experimentally, named tilings): each cell becomes full ink or bare paper, or, with a palette, one of your paints.",
   experimental: true,
   input: "image",
   output: "layers",
@@ -17,12 +17,13 @@ export const cellDither = defineStep({
     family: {
       type: "enum",
       label: "Cell shape",
-      help: "The shape every cell has. Squares are the classic dither grid; hexagons and triangles tile the paper regularly; irregular (Voronoi) tiles look like a mosaic of uneven stones.",
+      help: "The shape every cell has. Squares are the classic dither grid; hexagons and triangles tile the paper regularly; irregular (Voronoi) tiles look like a mosaic of uneven stones. Tiling (experimental) cuts the picture into one of a gallery of named tilings.",
       options: [
         { value: "square", label: "Squares" },
         { value: "hex", label: "Hexagons" },
         { value: "triangle", label: "Triangles" },
         { value: "voronoi", label: "Irregular (Voronoi)" },
+        { value: "tiling", label: "Tiling" },
       ],
       default: "hex",
     },
@@ -36,6 +37,14 @@ export const cellDither = defineStep({
       default: 1,
       unit: "mm",
     },
+    tiling: {
+      type: "enum",
+      label: "Tiling",
+      help: "Experimental. Which tiling cuts the picture: the shape and arrangement of the cells, such as the pentagons of Cairo or the offset bricks of herringbone. Cell size still sets roughly how many cells there are.",
+      options: TILINGS.map((t) => ({ value: t.name, label: t.label })),
+      default: DEFAULT_TILING,
+      visibleWhen: { param: "family", equals: ["tiling"] },
+    },
     relax: {
       type: "number",
       label: "Evenness",
@@ -47,7 +56,7 @@ export const cellDither = defineStep({
       unit: "",
       visibleWhen: { param: "family", equals: ["voronoi"] },
     },
-    seed: { ...seedParam(), help: "Voronoi: a different seed gives a different arrangement of tiles. Most certain first: it breaks ties between equally certain cells. The same seed always gives the same result." },
+    seed: { ...seedParam(), help: "Voronoi and random tilings: a different seed gives a different arrangement of tiles. Most certain first: it breaks ties between equally certain cells. The same seed always gives the same result." },
     squareKernel: {
       type: "enum",
       label: "How error is passed on",
@@ -69,7 +78,7 @@ export const cellDither = defineStep({
       step: 1,
       default: 100,
       unit: "%",
-      visibleWhen: { param: "family", equals: ["hex", "triangle", "voronoi"] },
+      visibleWhen: { param: "family", equals: ["hex", "triangle", "voronoi", "tiling"] },
     },
     angle: {
       type: "number",
@@ -80,7 +89,7 @@ export const cellDither = defineStep({
       step: 1,
       default: 0,
       unit: "deg",
-      visibleWhen: { param: "family", equals: ["hex", "triangle", "voronoi"] },
+      visibleWhen: { param: "family", equals: ["hex", "triangle", "voronoi", "tiling"] },
     },
     order: {
       type: "enum",
@@ -133,7 +142,9 @@ export const cellDither = defineStep({
   migrate: (params, from) => ({
     params,
     // v2 sent error with nowhere to go to the nearest cells, so only a v2 recipe keeps its picture.
-    note: from < 2
+    note: from >= 4
+      ? "Adds the experimental Tiling family and its Tiling setting; output is unchanged."
+      : from < 2
       ? "Adds 'Palette', empty by default. Settings and output may differ: since v2, error a cell cannot pass to its neighbours goes to the nearest cells."
       : from < 3
         ? "Adds 'Palette', empty by default, and experimental weights, transfer, zeta and linear tone; output is unchanged."
@@ -177,9 +188,11 @@ export function cellDitherInk(img: RawImage, invert: boolean, linear = false): F
 /** Step parameters as engine options (shared with the command line). */
 export function cellDitherOptions(p: ParamValues<typeof cellDither.params>): CellDitherOptions {
   const family = FAMILIES.includes(p.family) ? (p.family as CellFamily) : "hex";
+  const tiling = TILINGS.some((t) => t.name === p.tiling) ? (p.tiling as TilingName) : DEFAULT_TILING;
   const order = ORDERS.includes(p.order) ? (p.order as CellOrder) : "scan";
   return {
     family,
+    tiling,
     cellMm: p.cellMm,
     relax: p.relax,
     seed: p.seed,

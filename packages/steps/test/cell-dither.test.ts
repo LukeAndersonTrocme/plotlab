@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { applyStep, cellDitherMono, isVisible, linearLuminance, loadRecipe, luminance, defaultParams, diffuse, geometricKernel, monoQuantise, resolveParams, scanOrder, type Image, type Ink, type Layers, type RawImage, type StepContext } from "@plotlab/engine";
+import { TILINGS } from "@plotlab/engine";
 import { cellDither, createRegistry, dither } from "../src/index.ts";
 import { cellDitherInk, cellDitherOptions } from "../src/cell-dither/index.ts";
 
@@ -127,7 +128,7 @@ describe("cell-dither", () => {
       expect(a).toEqual(b);
     }
   });
-  it("is version 4", () => expect(cellDither.version).toBe(4));
+  it("is version 5", () => expect(cellDither.version).toBe(5));
 
   it("hex output changes only slightly from version 1", () => {
     // Hex flat 0.3 on 40×40 mm, default settings. Version 1 is the same scan and kernel with no nearest-cells fallback.
@@ -196,7 +197,7 @@ describe("cell-dither", () => {
     };
     const { recipe, warnings } = loadRecipe(raw, createRegistry());
     const step = recipe.steps[0]!;
-    expect(step.version).toBe(4);
+    expect(step.version).toBe(5);
     expect(step.params.shareByArea).toBe(false);
     expect(warnings.some((w) => w.index === 0 && w.message.includes("cell-dither") && w.message.includes("v1"))).toBe(true);
     // v2 turned the nearest-cells fallback on, so a v1 picture may change: the note must not say otherwise.
@@ -296,7 +297,7 @@ describe("cell-dither", () => {
         steps: [{ step: "cell-dither", version: 2, params }],
       };
       const { recipe, warnings } = loadRecipe(raw, createRegistry());
-      expect(recipe.steps[0]!.version).toBe(4);
+      expect(recipe.steps[0]!.version).toBe(5);
       expect(recipe.steps[0]!.params.palette).toBe("");
       expect(warnings.some((w) => w.index === 0 && w.message.includes("v2") && w.message.includes("output is unchanged"))).toBe(true);
       const img = inkImage(24, 24, (x) => x / 23);
@@ -304,8 +305,45 @@ describe("cell-dither", () => {
     });
   });
 
+  describe("tilings family", () => {
+    const v4params = { family: "hex", cellMm: 2, relax: 8, seed: 1, squareKernel: "floyd-steinberg", spread: 100, angle: 0, order: "scan", serpentine: true, invert: false, shareByArea: false, palette: "", suggestColours: 6, weights: "shape", transfer: "mass", zeta: 0, linear: false };
+    it("a v4 recipe migrates to v5 with the same options", async () => {
+      const raw = {
+        schemaVersion: 2, input: "image", target: { kind: "raster", dpi: 150 }, paper: { widthMm: 100, heightMm: 100 },
+        inks: [{ id: "k", name: "k", color: "#000", mix: "multiply", widthMm: 0.5 }],
+        steps: [{ step: "cell-dither", version: 4, params: v4params }],
+      };
+      const { recipe } = loadRecipe(raw, createRegistry());
+      expect(recipe.steps[0]!.version).toBe(5);
+      const img = inkImage(24, 24, (x) => x / 23);
+      expect(await run(img, recipe.steps[0]!.params as Record<string, unknown>)).toEqual(await run(img, v4params));
+      expect(cellDitherOptions(resolveParams(cellDither.params, recipe.steps[0]!.params as never).values).family).toBe("hex");
+    });
+    it("tiling is a visible-when-tiling enum built from TILINGS, default 3-6-3-6", () => {
+      const p = cellDither.params.tiling;
+      expect(p.default).toBe("3-6-3-6");
+      expect(p.options.map((o) => o.value)).toEqual(TILINGS.map((t) => t.name));
+      expect(isVisible(cellDither.params, "tiling", { family: "tiling" })).toBe(true);
+      expect(isVisible(cellDither.params, "tiling", { family: "hex" })).toBe(false);
+    });
+    it("an unknown tiling value falls back to 3-6-3-6", () => {
+      const o = cellDitherOptions({ ...defaultParams(cellDither.params), family: "tiling", tiling: "nonsense" } as never);
+      expect(o.tiling).toBe("3-6-3-6");
+    });
+    it("an unknown family still falls back to hex", () => {
+      expect(cellDitherOptions({ ...defaultParams(cellDither.params), family: "pattern" } as never).family).toBe("hex");
+    });
+    it("family=tiling runs and returns one tone layer", async () => {
+      const out = await runStep(cellDither, inkImage(30, 30, (x) => x / 29), { family: "tiling", tiling: "cairo", cellMm: 3 });
+      expect(out.layers.length).toBe(1);
+      expect(out.layers[0]!.values.kind).toBe("tone");
+      const d = (out.layers[0]!.values as { data: Float32Array }).data;
+      expect(d.some((v) => v === 1)).toBe(true);
+    });
+  });
+
   describe("ablation params (experimental)", () => {
-    it("a version-3 recipe migrates to v4 with the output-unchanged note and the same picture", async () => {
+    it("a version-3 recipe migrates to v5 with the output-unchanged note and the same picture", async () => {
       const params = { family: "hex", cellMm: 2, relax: 8, seed: 1, squareKernel: "floyd-steinberg", spread: 100, angle: 0, order: "scan", serpentine: true, invert: false, shareByArea: false, palette: "", suggestColours: 6 };
       const raw = {
         schemaVersion: 2, input: "image", target: { kind: "raster", dpi: 150 }, paper: { widthMm: 100, heightMm: 100 },
@@ -313,7 +351,7 @@ describe("cell-dither", () => {
         steps: [{ step: "cell-dither", version: 3, params }],
       };
       const { recipe, warnings } = loadRecipe(raw, createRegistry());
-      expect(recipe.steps[0]!.version).toBe(4);
+      expect(recipe.steps[0]!.version).toBe(5);
       expect(warnings.some((w) => w.index === 0 && w.message.includes("v3") && w.message.includes("experimental weights, transfer, zeta and linear tone") && w.message.includes("output is unchanged"))).toBe(true);
       const img = inkImage(24, 24, (x) => x / 23);
       expect(await run(img, recipe.steps[0]!.params as Record<string, unknown>)).toEqual(await run(img, params));

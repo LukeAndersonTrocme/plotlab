@@ -1,12 +1,14 @@
 # Cell dither
 
 **What it does:** dithers the image over cells of any shape instead of square pixels. The
-picture is cut into squares, hexagons, triangles or irregular Voronoi tiles; each cell
+picture is cut into squares, hexagons, triangles, irregular Voronoi tiles or a named
+tiling; each cell
 becomes either full ink or bare paper, and the rounding error is passed on to the cells
 that touch it. Dark areas get many inked cells and light areas few. Without a palette the
 result is one layer: one ink. With a palette it is one layer per paint.
 
-This step is **experimental**: its look and settings may still change. The idea came from
+This step is **experimental**, and each cell family in it is too: its look and settings may
+still change. The idea came from
 bosny, who asked why every dither starts from a square pixel.
 
 Cell size means the side of a square with the same area, so at one size every shape gives
@@ -16,20 +18,26 @@ about the same number of cells and you can compare shapes fairly.
 screens…)
 
 **What the sliders do physically:**
-- **Cell shape:** squares, hexagons, triangles, or irregular (Voronoi) tiles of uneven
+- **Cell shape:** squares, hexagons, triangles, a named tiling (experimental), or irregular (Voronoi) tiles of uneven
   size, like stones in a mosaic.
+- **Tiling (Tiling shape only):** which tiling cuts the picture, such as the pentagons of
+  Cairo, the rhombs of the rhombille or the offset bricks of herringbone. Each gives the
+  picture a different grain: the same tones, built from different cell shapes. The tiling
+  family is **experimental**, so which tilings are offered, and how they look, may change.
+  Cell size still sets about how many cells there are.
 - **Cell size:** the side of a square of the same area as one cell, in mm. Very small cells
   on a big picture are refused (the limit is 250 000 cells).
 - **Evenness (irregular only):** how far the tiles are smoothed towards equal sizes. 0 is
   wild; higher is more regular.
-- **Seed:** for irregular tiles, a different seed gives a different arrangement. For
+- **Seed:** for irregular tiles and random tilings, a different seed gives a different
+  arrangement. For
   "Most certain first", it breaks ties. The same seed always gives the same result.
 - **How error is passed on (squares only):** Floyd–Steinberg gives fine organic grain;
   Atkinson passes on only part of the error for cleaner highlights and shadows; "By shape"
   works from the cells' shared edges, like the other shapes.
-- **Error passed on (other shapes):** how much of each cell's rounding error goes to its
+- **Error passed on (other shapes, tilings):** how much of each cell's rounding error goes to its
   neighbours. 100% is the most faithful to the tones; less gives more contrast.
-- **Scan direction (hexagons, triangles, irregular):** the way the dither sweeps across the
+- **Scan direction (hexagons, triangles, irregular, tilings):** the way the dither sweeps across the
   picture. It changes the grain, not the tones. Squares always scan along rows, left to
   right, so they have no scan direction.
 - **Visit order:** the order the cells are dithered in. "Rows" sweeps across the picture,

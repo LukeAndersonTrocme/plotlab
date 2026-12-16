@@ -114,7 +114,7 @@ function cellsMap(cells: CellsInput, frame: Frame): CellMap {
 
 /** Step params that only shape the cells `family` cuts, so a `--cells` run ignores them. `seed` still breaks ties in order "priority". */
 function ignoredWithCells(raw: Record<string, unknown>, order: string): string[] {
-  return ["family", "cellMm", "relax", "seed"].filter((k) => k in raw && !(k === "seed" && order === "priority"));
+  return ["family", "cellMm", "relax", "tiling", "seed"].filter((k) => k in raw && !(k === "seed" && order === "priority"));
 }
 
 /**
@@ -184,6 +184,7 @@ function cellDitherRun(img: RawImage, rawParams: Record<string, unknown>, widthM
     params.family = "custom";
     delete params.cellMm;
     delete params.relax;
+    delete params.tiling;
   }
   const paints = parsePalette(values.palette);
   const givenMap = cells ? cellsMap(cells, frame) : undefined;
