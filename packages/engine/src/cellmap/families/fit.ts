@@ -6,8 +6,12 @@ import { clipToRect, pointInPolygon, polygonArea } from "../geometry.ts";
 /** A pattern built at its own unit scale around the origin, and the mean area of one whole tile in unit². */
 export interface UnitBuild { tiles: Position[][]; unitArea: number }
 
-/** Builds a pattern covering at least the disc of radius `reach` (unit lengths) around the origin. */
-export type UnitBuilder = (reach: number, seed: number) => UnitBuild;
+/**
+ * Builds a pattern covering at least the disc of radius `reach` (unit lengths) around the origin. `half`, when given,
+ * is the frame's half width and half height in unit lengths: a builder that cuts the plane up as a whole (the stacked
+ * patterns) may cover just that rectangle round the origin instead of the whole disc.
+ */
+export type UnitBuilder = (reach: number, seed: number, half?: readonly [number, number]) => UnitBuild;
 
 /** Pieces of a clipped tile with this area or less, mm², are dropped. */
 const DROP_MM2 = 1e-6;
@@ -56,7 +60,7 @@ export function fitToFrame(b: UnitBuilder, frame: Frame, cellMm: number, seed: n
   const k = Math.sqrt((cellMm * cellMm) / unitArea);
   const w = frame.widthMm, h = frame.heightMm, x0 = frame.xMm, y0 = frame.yMm, x1 = x0 + w, y1 = y0 + h;
   const cx = x0 + w / 2, cy = y0 + h / 2;
-  const { tiles } = b(Math.hypot(w, h) / 2 / k, seed);
+  const { tiles } = b(Math.hypot(w, h) / 2 / k, seed, [w / 2 / k, h / 2 / k]);
   const out: Position[][] = [];
   for (const t of tiles) {
     let lx = Infinity, ly = Infinity, hx = -Infinity, hy = -Infinity;

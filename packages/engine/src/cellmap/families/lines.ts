@@ -196,10 +196,10 @@ export const hexTruchet: UnitBuilder = (reach, seed) => {
 export const flower: UnitBuilder = (reach) => arrangement([circle(0, 0, 1)], [1, 0], [0.5, R3 / 2], reach, CRUMB);
 
 /** Points a turn of the spiral; cell length along the band, in band widths. */
-const SPIRAL_STEPS = 720, SPIRAL_CELL = 1.5;
+export const SPIRAL_STEPS = 720, SPIRAL_CELL = 1.5;
 
 /** Python's round(): halves go to the even neighbour. */
-function roundHalfEven(x: number): number {
+export function roundHalfEven(x: number): number {
   const f = Math.floor(x);
   return x - f === 0.5 ? (f % 2 === 0 ? f : f + 1) : Math.round(x);
 }

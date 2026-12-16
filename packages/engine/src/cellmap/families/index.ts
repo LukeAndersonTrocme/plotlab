@@ -6,7 +6,9 @@ import type { CellMap } from "../types.ts";
 import { fitToFrame, type UnitBuilder } from "./fit.ts";
 import { diamonds, diamondsTwo, flower, glass, hex, hexTruchet, spiral, truchet, zigzag } from "./lines.ts";
 import { archimedean, basketweave, dual, herringbone, scales, twoSquares } from "./periodic.ts";
+import { mixed, ripples, rings, spirals, squares, triangles, waves } from "./stacked.ts";
 
+export { placeDiscs } from "./dots.ts";
 export { fitToFrame, type UnitBuild, type UnitBuilder } from "./fit.ts";
 
 /** Every tiling in the gallery, in the gallery's order. Only those in `TILINGS` are built so far. */
@@ -57,11 +59,18 @@ const PATTERN_BUILDERS: Partial<Record<PatternName, { label: string; by: "bosny"
   "diamonds-two": { label: "Two diamonds", by: "bosny", build: diamondsTwo },
   glass: { label: "Stained glass", by: "bosny", build: glass },
   hex: { label: "Hexagons", by: "bosny", build: hex },
+  rings: { label: "Overlapping rings", by: "bosny", build: rings },
   truchet: { label: "Concentric Truchet", by: "plotlab", build: truchet },
   zigzag: { label: "Zigzag Truchet", by: "plotlab", build: zigzag },
   "hex-truchet": { label: "Hexagonal Truchet", by: "plotlab", build: hexTruchet },
   flower: { label: "Overlapping circles", by: "plotlab", build: flower },
   spiral: { label: "Spiral", by: "plotlab", build: spiral },
+  waves: { label: "Waves", by: "plotlab", build: waves },
+  squares: { label: "Stacked squares", by: "plotlab", build: squares },
+  triangles: { label: "Stacked triangles", by: "plotlab", build: triangles },
+  spirals: { label: "Stacked spirals", by: "plotlab", build: spirals },
+  mixed: { label: "Stacked mixed shapes", by: "plotlab", build: mixed },
+  ripples: { label: "Ripples", by: "plotlab", build: ripples },
 };
 
 /** The patterns that are built, bosny's first: the list the step's menu is made from. Labels are the paper's titles. */

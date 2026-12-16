@@ -83,21 +83,43 @@ class Edges {
   readonly pts = new PointIndex(1024);
   /** Per region, per ring, the vertex ids. */
   readonly ids: number[][][];
-  /** Directed edge key → region owning it. */
-  readonly owner = new Map<number, number>();
-  private readonly V: number;
+  /** Directed edges grouped by their first vertex: those from vertex v are start[v] to start[v + 1] − 1. */
+  private readonly start: Int32Array;
+  private readonly to: Int32Array;
+  private readonly by: Int32Array;
 
   constructor(regions: Region[]) {
     this.regions = regions.map(oriented);
     this.ids = this.regions.map((r) => [r.outer, ...r.holes].map((ring) => ring.map(([x, y]) => this.pts.id(x, y))));
-    this.V = this.pts.size;
+    const V = this.pts.size;
+    this.start = new Int32Array(V + 1);
+    let E = 0;
+    for (const rings of this.ids) {
+      for (const ring of rings) {
+        for (const v of ring) this.start[v + 1]!++;
+        E += ring.length;
+      }
+    }
+    for (let v = 0; v < V; v++) this.start[v + 1]! += this.start[v]!;
+    const fill = this.start.slice(0, V);
+    this.to = new Int32Array(E);
+    this.by = new Int32Array(E);
     this.ids.forEach((rings, i) => {
-      for (const ring of rings) for (let k = 0, n = ring.length; k < n; k++) this.owner.set(this.key(ring[k]!, ring[(k + 1) % n]!), i);
+      for (const ring of rings) {
+        for (let k = 0, n = ring.length; k < n; k++) {
+          const e = fill[ring[k]!]!++;
+          this.to[e] = ring[(k + 1) % n]!;
+          this.by[e] = i;
+        }
+      }
     });
   }
 
-  key(a: number, b: number): number {
-    return a * this.V + b;
+  /** The region owning the directed edge a→b (the last one listed, if several do), or −1. */
+  owner(a: number, b: number): number {
+    let j = -1;
+    for (let e = this.start[a]!, end = this.start[a + 1]!; e < end; e++) if (this.to[e] === b) j = this.by[e]!;
+    return j;
   }
 
   /** Calls fn(neighbour, length) for each edge of region i that another region has reversed. */
@@ -106,8 +128,8 @@ class Edges {
     for (const ring of this.ids[i]!) {
       for (let k = 0, n = ring.length; k < n; k++) {
         const a = ring[k]!, b = ring[(k + 1) % n]!;
-        const j = this.owner.get(this.key(b, a));
-        if (j !== undefined && j !== i) fn(j, Math.hypot(xs[b]! - xs[a]!, ys[b]! - ys[a]!));
+        const j = this.owner(b, a);
+        if (j >= 0 && j !== i) fn(j, Math.hypot(xs[b]! - xs[a]!, ys[b]! - ys[a]!));
       }
     }
   }
@@ -122,8 +144,8 @@ class Edges {
       for (const ring of this.ids[i]!) {
         for (let k = 0, n = ring.length; k < n; k++) {
           const a = ring[k]!, b = ring[(k + 1) % n]!;
-          const j = this.owner.get(this.key(b, a));
-          if (j !== undefined && groupOf[j] === g) continue;
+          const j = this.owner(b, a);
+          if (j >= 0 && groupOf[j] === g) continue;
           const e = from.length;
           from.push(a);
           to.push(b);

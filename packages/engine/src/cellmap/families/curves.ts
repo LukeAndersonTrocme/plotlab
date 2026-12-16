@@ -78,12 +78,10 @@ export function faces(curves: Curve[], minArea: number): Position[][] {
 
 /**
  * Copies of `curves` (one repeat unit) at every lattice vector, cut into hole-free faces of more than `minArea`,
- * covering the disc of radius `reach`. The unit area is the lattice cell's area over the number of distinct faces per
- * cell: faces with their centroid near the origin, counted once per lattice translation class (the centroid modulo the
- * lattice, to 5 decimals).
+ * covering the disc of radius `reach`: see `repeatFaces`.
  *
- * The faces are found once, on a patch round the origin, and the one nearest the origin in each class is copied
- * across the lattice: the same faces as cutting the whole disc, far quicker.
+ * The faces are found once, on a patch round the origin, and copied across the lattice: the same faces as cutting the
+ * whole disc, far quicker.
  */
 export function arrangement(curves: Curve[], v1: Vec, v2: Vec, reach: number, minArea: number): UnitBuild {
   const span = 2 * Math.max(Math.hypot(...v1), Math.hypot(...v2));
@@ -99,11 +97,23 @@ export function arrangement(curves: Curve[], v1: Vec, v2: Vec, reach: number, mi
       lines.push({ points, closed: c.closed });
     }
   }
+  return repeatFaces(faces(lines, minArea), v1, v2, reach);
+}
+
+/**
+ * The faces of a lattice-periodic pattern, found on a patch round the origin (reaching at least twice the longer
+ * lattice vector), copied across the lattice to cover the disc of radius `reach`. The unit area is the lattice cell's
+ * area over the number of distinct faces per cell: faces with their centroid near the origin, counted once per lattice
+ * translation class (the centroid modulo the lattice, to 5 decimals); the one nearest the origin in each class is the
+ * one copied.
+ */
+export function repeatFaces(patch: Position[][], v1: Vec, v2: Vec, reach: number): UnitBuild {
+  const span = 2 * Math.max(Math.hypot(...v1), Math.hypot(...v2));
   // Inverse of the matrix with columns v1, v2.
   const det = v1[0] * v2[1] - v2[0] * v1[1];
   const classes = new Map<string, { face: Position[]; d: number }>();
   const r5 = (v: number) => pyMod(Math.round(v * 1e5) / 1e5, 1) + 0;
-  for (const face of faces(lines, minArea)) {
+  for (const face of patch) {
     const [x, y] = polygonCentroid(face), d = Math.hypot(x, y);
     if (d >= span) continue;
     const f = (v2[1] * x - v2[0] * y) / det, g = (-v1[1] * x + v1[0] * y) / det;
@@ -114,7 +124,7 @@ export function arrangement(curves: Curve[], v1: Vec, v2: Vec, reach: number, mi
   const reps = [...classes.values()].map((c) => c.face);
   const sum = reps.reduce((s, f) => s + polygonArea(f), 0);
   if (Math.abs(sum - Math.abs(det)) > 1e-6 * Math.abs(det)) {
-    throw new Error(`Line pattern faces do not fill one lattice cell: ${reps.length} faces cover ${sum}, the cell is ${Math.abs(det)}.`);
+    throw new Error(`Pattern faces do not fill one lattice cell: ${reps.length} faces cover ${sum}, the cell is ${Math.abs(det)}.`);
   }
   return repeat(reps, v1, v2, reach);
 }
