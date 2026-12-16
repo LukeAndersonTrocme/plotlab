@@ -233,7 +233,7 @@
       "p50": 2.249999999,
       "p90": 2.250000001,
       "k": 1.5,
-      "random": true
+      "random": false
     },
     "quadtree": {
       "count": 545,
@@ -353,7 +353,7 @@
       "p50": 1.504972273,
       "p90": 4.42692252,
       "k": 0.855881916,
-      "random": true
+      "random": false
     },
     "squares": {
       "count": 823,
