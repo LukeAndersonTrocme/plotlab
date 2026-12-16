@@ -16,8 +16,9 @@ screens, Ben Day dots, the old R prototype's banded hatches…).
   - *Single dot* (experimental): one filled dot in each shape, its area growing with darkness.
     On Grid cells this is a halftone.
   - *Solid* (experimental): each shape filled with ink, its outline and then lines close
-    enough to overlap. The pen width comes from the layer's ink (Inks panel), so set it to
-    your real pen.
+    enough to overlap. The pen runs half its width inside the shape's edge, so the ink stops
+    at the edge instead of spreading past it; a shape thinner than the pen gets one tap. The
+    pen width comes from the layer's ink (Inks panel), so set it to your real pen.
 - **Pattern:** *Smooth with darkness* changes spacing (and optionally angle) gradually.
   *Cycle directions* switches each band between horizontal, vertical and the diagonals.
 - **Darkest / lightest spacing:** how tight the lines are in the darkest and lightest bands.
