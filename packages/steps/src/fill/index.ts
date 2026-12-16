@@ -2,6 +2,7 @@ import { defineStep, type GeoFeature, type Geometry, type Position } from "@plot
 import { help } from "../help.generated.ts";
 import { dots, hatch } from "./lattice.ts";
 import { shapeBands, shapeCentre, shapeTone } from "./shapes.ts";
+import { singleDot, solid } from "./textures.ts";
 
 export interface FillParams {
   kind: string;
@@ -17,6 +18,7 @@ export interface FillParams {
   skipLightest: boolean;
   outline: boolean;
   alignToShape: boolean;
+  largestDot: number;
 }
 
 const CYCLE = [0, 90, 45, 135];
@@ -51,7 +53,8 @@ const line = (coordinates: Position[], level: number): GeoFeature => ({ type: "F
 export const fill = defineStep({
   id: "fill",
   // v2: "Turn with darkness" also works in Cycle mode (#112); v1 cycle recipes get 0 turn.
-  version: 2,
+  // v3: any shapes (Grid cells too), single dot and solid textures, line up with each shape (#117).
+  version: 3,
   title: "Fill",
   summary: "Fill each band with lines or dots: darker bands get denser patterns.",
   input: "geometry",
@@ -63,10 +66,12 @@ export const fill = defineStep({
     kind: {
       type: "enum",
       label: "Fill with",
-      help: "Lines are hatching. Dots suit screen printing and letterpress.",
+      help: "Lines are hatching. Dots suit screen printing and letterpress. Single dot: one dot per shape, bigger where darker (a halftone on Grid cells). Solid: fills each shape with ink at your pen's width.",
       options: [
         { value: "lines", label: "Lines (hatching)" },
         { value: "dots", label: "Dots" },
+        { value: "single", label: "Single dot (experimental)" },
+        { value: "solid", label: "Solid (experimental)" },
       ],
       default: "lines",
     },
@@ -79,10 +84,11 @@ export const fill = defineStep({
         { value: "cycle", label: "Cycle directions" },
       ],
       default: "continuous",
+      visibleWhen: { param: "kind", equals: ["lines", "dots"] },
     },
-    minSpacing: { type: "number", label: "Darkest spacing", help: "Distance between lines (or dots) in the darkest band.", min: 0.1, max: 10, step: 0.05, default: 0.6, unit: "mm" },
-    maxSpacing: { type: "number", label: "Lightest spacing", help: "Distance between lines (or dots) in the lightest inked band.", min: 0.1, max: 20, step: 0.1, default: 3, unit: "mm" },
-    angle: { type: "number", label: "Angle", help: "Direction of the lines.", min: 0, max: 180, step: 1, default: 45, unit: "deg" },
+    minSpacing: { type: "number", label: "Darkest spacing", help: "Distance between lines (or dots) in the darkest band.", min: 0.1, max: 10, step: 0.05, default: 0.6, unit: "mm", visibleWhen: { param: "kind", equals: ["lines", "dots"] } },
+    maxSpacing: { type: "number", label: "Lightest spacing", help: "Distance between lines (or dots) in the lightest inked band.", min: 0.1, max: 20, step: 0.1, default: 3, unit: "mm", visibleWhen: { param: "kind", equals: ["lines", "dots"] } },
+    angle: { type: "number", label: "Angle", help: "Direction of the lines.", min: 0, max: 180, step: 1, default: 45, unit: "deg", visibleWhen: { param: "kind", equals: ["lines", "dots", "solid"] } },
     angleSpread: {
       type: "number",
       label: "Turn with darkness",
@@ -92,6 +98,7 @@ export const fill = defineStep({
       step: 1,
       default: 0,
       unit: "deg",
+      visibleWhen: { param: "kind", equals: ["lines", "dots"] },
     },
     turnCurve: {
       type: "number",
@@ -102,6 +109,7 @@ export const fill = defineStep({
       step: 0.05,
       default: 0,
       unit: "",
+      visibleWhen: { param: "kind", equals: ["lines", "dots"] },
     },
     overrides: {
       type: "table",
@@ -110,11 +118,23 @@ export const fill = defineStep({
       rowLabel: "Band",
       columns: { spacing: { label: "Spacing", min: 0.1, max: 20, step: 0.05, unit: "mm" }, angle: { label: "Angle", min: 0, max: 180, step: 1, unit: "deg" } },
       default: {},
+      visibleWhen: { param: "kind", equals: ["lines", "dots"] },
     },
     dotSize: { type: "number", label: "Dot size", help: "Largest dot, in the darkest band. Lighter bands get smaller dots.", min: 0.1, max: 3, step: 0.05, default: 0.6, unit: "mm", visibleWhen: { param: "kind", equals: ["dots"] } },
-    cumulative: { type: "boolean", label: "Cross-hatch (cumulative)", help: "Darker bands also get the lighter bands' lines, so patterns build up like layered hatching.", default: false },
+    cumulative: { type: "boolean", label: "Cross-hatch (cumulative)", help: "Darker bands also get the lighter bands' lines, so patterns build up like layered hatching.", default: false, visibleWhen: { param: "kind", equals: ["lines", "dots"] } },
     skipLightest: { type: "boolean", label: "Leave the lightest band as paper", help: "No lines in band 1.", default: true },
     outline: { type: "boolean", label: "Draw band outlines", help: "Also draw the border of each band.", default: false },
+    largestDot: {
+      type: "number",
+      label: "Largest dot",
+      help: "The darkest shape's dot, as a share of the room in the shape.",
+      min: 10,
+      max: 100,
+      step: 1,
+      default: 100,
+      unit: "%",
+      visibleWhen: { param: "kind", equals: ["single"] },
+    },
     alignToShape: {
       type: "boolean",
       label: "Line up with each shape",
@@ -128,7 +148,8 @@ export const fill = defineStep({
     if (fromVersion < 2 && params.mapping === "cycle" && Number(params.angleSpread)) {
       return { params: { ...params, angleSpread: 0 }, note: "Turn with darkness now also works in Cycle mode; it was set to 0 to keep this recipe's look." };
     }
-    return { params, note: "Turn with darkness now also works in Cycle mode; nothing changes for this recipe." };
+    if (fromVersion < 2) return { params, note: "Turn with darkness now also works in Cycle mode; nothing changes for this recipe." };
+    return { params, note: "Fill can now also fill Grid cells; nothing changes for this recipe." };
   },
   run(geo, p, ctx): Geometry {
     const params = p as unknown as FillParams;
@@ -137,6 +158,8 @@ export const fill = defineStep({
       layers: geo.layers.map((l, li) => {
         // Print screen angles (when on) turn each ink's lattice, so the inks don't hatch alike.
         const turn = ctx.screenAngle?.(l.id, li) ?? 0;
+        // Solid and single dot draw at the pen's width: this layer's ink (ADR 0016).
+        const penMm = ctx.inkFor(l.id)?.widthMm || 0.5;
         const polys = l.features.features.filter((f) => f.geometry.type === "Polygon");
         const { levelOf, count } = shapeBands(polys);
         const toneOf = (f: GeoFeature) => shapeTone(f, count);
@@ -152,12 +175,18 @@ export const fill = defineStep({
           const level = levelOf(f);
           if (params.outline) out.push(f);
           if (params.skipLightest && level <= 1) continue;
+          const rings = f.geometry.coordinates;
+          if (params.kind === "single" || params.kind === "solid") {
+            const origin: Position = params.alignToShape ? shapeCentre(rings) : [0, 0];
+            const paths = params.kind === "single" ? singleDot(rings, toneOf(f), penMm, params.largestDot / 100) : solid(rings, penMm, params.angle + turn, origin);
+            for (const path of paths) out.push(line(path, level));
+            continue;
+          }
           const levelsToDraw = params.cumulative ? [...levelTone.keys()].filter((j) => j <= level && !(params.skipLightest && j <= 1)) : [level];
           for (const j of levelsToDraw) {
             const t = j === level ? toneOf(f) : (levelTone.get(j) ?? toneOf(f));
             const { spacing, angle: own } = bandPattern(j, t, count, params);
             const angle = own + turn;
-            const rings = f.geometry.coordinates;
             const origin: Position = params.alignToShape ? shapeCentre(rings) : [0, 0];
             const paths = params.kind === "dots" ? dots(rings, spacing, angle, (params.dotSize / 2) * Math.sqrt(t), origin) : hatch(rings, spacing, angle, origin);
             for (const path of paths) out.push(line(path, level));

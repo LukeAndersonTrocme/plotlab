@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Position } from "@plotlab/engine";
-import { insidePoint, singleDot } from "../src/fill/textures.ts";
+import { insidePoint, singleDot, solid } from "../src/fill/textures.ts";
 import { pointInRing } from "../src/bands/trace.ts";
 
 const rect = (x: number, y: number, w: number, h: number): Position[] => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
@@ -37,5 +37,20 @@ describe("single dot", () => {
   it("largest-dot share scales the darkest dot", () => {
     const half = far(singleDot([rect(0, 0, 4, 4)], 1, 0.3, 0.5), [2, 2]) + 0.15;
     expect(half).toBeCloseTo(1, 1);
+  });
+});
+
+describe("solid", () => {
+  it("draws the outline, then a hatch at 0.8 × the pen width", () => {
+    const paths = solid([rect(0, 0, 5, 5)], 0.5, 0, [0, 0]);
+    expect(paths[0]).toHaveLength(5);
+    expect(paths[0]![0]).toEqual(paths[0]![4]);
+    const ys = paths.slice(1).map((l) => l[0]![1]).sort((a, b) => a - b);
+    expect(ys[1]! - ys[0]!).toBeCloseTo(0.4);
+  });
+  it("a shape narrower than the pen still gets its outline", () => {
+    const paths = solid([rect(0, 0, 0.2, 0.2)], 0.5, 0, [0, 0]);
+    expect(paths.length).toBeGreaterThanOrEqual(1);
+    expect(paths[0]).toHaveLength(5);
   });
 });

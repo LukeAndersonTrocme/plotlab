@@ -140,3 +140,27 @@ describe("line up with each shape", () => {
     expect(ys).toEqual([1]);
   });
 });
+
+describe("fill v3 textures", () => {
+  it("single dot: one path per cell", async () => {
+    const out = await run([cell(0.5)], { kind: "single", skipLightest: false });
+    expect(out).toHaveLength(1);
+  });
+  it("solid on a band: outline plus a dense hatch", async () => {
+    const out = await run([band(3, 0)], { kind: "solid" });
+    expect(out.length).toBeGreaterThan(10);
+    const first = out[0]!.geometry.coordinates as Position[];
+    expect(first[0]).toEqual(first[first.length - 1]);
+  });
+  it("solid takes the layer's pen width, 0.5 mm when the ink has none", async () => {
+    const noWidth = { ...ink, widthMm: undefined } as unknown as Ink;
+    const c2: StepContext = { ...ctx, inkFor: () => noWidth };
+    const res = (await applyStep(fill, geo([band(3, 0)]), { params: { ...P, kind: "solid", angle: 0 } }, c2)) as Geometry;
+    const ys = res.layers[0]!.features.features.slice(1).map((f) => (f.geometry.coordinates as Position[])[0]![1]).sort((a, b) => a - b);
+    expect(ys[1]! - ys[0]!).toBeCloseTo(0.4);
+  });
+  it("is version 3, and v2 recipes migrate unchanged", () => {
+    expect(fill.version).toBe(3);
+    expect(fill.migrate!(P, 2).params).toEqual(P);
+  });
+});

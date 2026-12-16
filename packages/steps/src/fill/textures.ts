@@ -1,6 +1,7 @@
 import type { Position } from "@plotlab/engine";
 import { pointInRing } from "../bands/trace.ts";
-import { discPath } from "./disc.ts";
+import { discPath, PITCH_SHARE } from "./disc.ts";
+import { hatch } from "./lattice.ts";
 import { shapeCentre } from "./shapes.ts";
 
 /**
@@ -68,4 +69,13 @@ export function singleDot(rings: Position[][], darkness: number, penMm: number, 
   const { at, room } = insidePoint(rings);
   if (!(room > 0)) return [];
   return [discPath(at, largestShare * room * Math.sqrt(Math.min(1, darkness)), penMm, "rings")];
+}
+
+/**
+ * A shape filled with ink: its outline, then a hatch at PITCH_SHARE × the pen width (as filled
+ * dots use), so neighbouring strokes overlap. Darkness is not used: the shape's size carries it.
+ */
+export function solid(rings: Position[][], penMm: number, angleDeg: number, origin: Position): Position[][] {
+  const outlines = rings.filter((r) => r.length >= 3).map((r) => [...r, r[0]!]);
+  return [...outlines, ...hatch(rings, PITCH_SHARE * penMm, angleDeg, origin)];
 }
