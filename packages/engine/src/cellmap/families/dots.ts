@@ -4,6 +4,12 @@ import type { Frame, Position } from "../../types.ts";
 
 /** Consecutive failed random tries before the lattice sweep. */
 const GIVE_UP = 20_000;
+/** Bucket offsets within two of a bucket, nearest first, as (di, dj) pairs. */
+const NEAR = (() => {
+  const o: [number, number][] = [];
+  for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) o.push([a, b]);
+  return o.sort((p, q) => p[0] ** 2 + p[1] ** 2 - (q[0] ** 2 + q[1] ** 2)).flat();
+})();
 
 /**
  * Centres of equal discs of diameter `diameterMm`, each at least r = d/2 from every earlier one (so outside every
@@ -22,11 +28,12 @@ export function placeDiscs(frame: Frame, diameterMm: number, seed: number): Posi
 
   const ok = (x: number, y: number) => {
     const i = bucket(x, x0, nx), j = bucket(y, y0, ny);
-    for (let a = Math.max(0, i - 2); a < Math.min(nx, i + 3); a++) {
-      for (let b = Math.max(0, j - 2); b < Math.min(ny, j + 3); b++) {
-        const q = grid[a * ny + b]!;
-        if (q >= 0 && (xs[q]! - x) ** 2 + (ys[q]! - y) ** 2 < r2) return false;
-      }
+    // Nearest buckets first: most tries fail on one of them.
+    for (let o = 0; o < NEAR.length; o += 2) {
+      const a = i + NEAR[o]!, b = j + NEAR[o + 1]!;
+      if (a < 0 || a >= nx || b < 0 || b >= ny) continue;
+      const q = grid[a * ny + b]!;
+      if (q >= 0 && (xs[q]! - x) ** 2 + (ys[q]! - y) ** 2 < r2) return false;
     }
     return true;
   };
@@ -52,7 +59,8 @@ export function placeDiscs(frame: Frame, diameterMm: number, seed: number): Posi
       cand[k + 1] = y0 + j * step + rng() * step;
     }
   }
-  const order = Uint32Array.from({ length: gx * gy }, (_, i) => i);
+  const order = new Uint32Array(gx * gy);
+  for (let i = 0; i < order.length; i++) order[i] = i;
   for (let i = order.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
     [order[i], order[j]] = [order[j]!, order[i]!];

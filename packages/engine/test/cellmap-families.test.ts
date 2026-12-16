@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { CellDitherOptions, Frame, PatternName, TilingName } from "../src/index.ts";
 import { makeCellMap, MAX_CELLS, PATTERNS, placeDiscs, spacedThousands, TILINGS } from "../src/index.ts";
+import { polygonArea, polygonCentroid } from "../src/cellmap/geometry.ts";
+import { ripplesFrom, stack, target } from "../src/cellmap/families/stacked.ts";
 import { expectCover } from "./helpers/cover.ts";
 
 interface Stats { count: number; areaSum: number; mean: number; p10: number; p50: number; p90: number; random: boolean }
@@ -188,48 +190,79 @@ describe("disc placing", () => {
 });
 
 /**
- * The paper's own seed-to-seed spread (standard deviation) of each random stacked pattern's count and mean area on the
- * fixture frame: measured with its mosaics.py (fixtures branch, 31b001c) at seeds 1 to 8. The fixture is the seed-1
- * draw, so a port with other random numbers can only be held to it within that spread: the tolerance is two standard
- * deviations, and never under 5%.
+ * The paper's mean count and mean cell area (with their standard deviations) of each random stacked pattern on the
+ * fixture frame (40 x 40 mm, 2.25 mm² cells), over seeds 1 to 8: measured with its mosaics.py (fixtures branch,
+ * 31b001c, `mosaic(name, 40, 40, 2.25)` with the builder's seed set). The fixture file holds the seed-1 draw only.
  */
-const PAPER_SPREAD: Partial<Record<PatternName, { count: number; mean: number }>> = {
-  rings: { count: 32.6, mean: 0.0795 },
-  squares: { count: 17.6, mean: 0.0417 },
-  triangles: { count: 58.6, mean: 0.1404 },
-  spirals: { count: 26.6, mean: 0.0684 },
-  mixed: { count: 22.8, mean: 0.0528 },
-  ripples: { count: 12.1, mean: 0.0306 },
+const PAPER_SEEDS = 8;
+const PAPER_MEANS: Partial<Record<PatternName, { count: [number, number]; mean: [number, number] }>> = {
+  rings: { count: [814.4, 32.6], mean: [1.9679, 0.0795] },
+  squares: { count: [824.1, 17.6], mean: [1.9423, 0.0417] },
+  triangles: { count: [818.5, 58.6], mean: [1.9648, 0.1404] },
+  spirals: { count: [792.8, 26.6], mean: [2.0206, 0.0684] },
+  mixed: { count: [846.6, 22.8], mean: [1.8913, 0.0528] },
+  ripples: { count: [800.6, 12.1], mean: [1.9989, 0.0306] },
 };
-const stackedTolerance = (name: PatternName, want: Stats) => ({
-  count: Math.max(0.05, (2 * PAPER_SPREAD[name]!.count) / want.count),
-  mean: Math.max(0.05, (2 * PAPER_SPREAD[name]!.mean) / want.mean),
-});
+/** Seeds the port is averaged over (each costs a unit sample and a frame). */
+const PORT_SEEDS = 4;
+
+const meanSd = (v: number[]) => {
+  const m = v.reduce((s, x) => s + x, 0) / v.length;
+  return [m, Math.sqrt(v.reduce((s, x) => s + (x - m) ** 2, 0) / (v.length - 1))] as const;
+};
 
 describe("stacked patterns", () => {
   const pattern: CellDitherOptions = { ...base, family: "pattern" };
 
-  it("each stacked pattern matches the paper fixture: exactly when deterministic (waves), count and mean within tolerance when random", () => {
+  it("on the paper's own targets and ripple seeds, the cells near the centre are the paper's", () => {
+    const paper = JSON.parse(readFileSync(new URL("./fixtures/stacked-targets.json", import.meta.url), "utf8")) as {
+      stacks: Record<string, { targets: [number, number, "circle" | "square" | "triangle" | "spiral", number, number][]; count: number; areaSum: number }>;
+      ripples: { centres: [number, number][]; half: number; count: number; areaSum: number };
+    };
+    const near = (cells: [number, number][][]) => cells.filter((c) => Math.hypot(...polygonCentroid(c)) < 10).map(polygonArea);
+    const check = (name: string, areas: number[], want: { count: number; areaSum: number }) => {
+      expect(areas.length, name).toBe(want.count);
+      expect(areas.reduce((s, a) => s + a, 0), name).toBeCloseTo(want.areaSum, 6);
+    };
+    for (const [name, { targets, ...want }] of Object.entries(paper.stacks)) {
+      const ts = targets.map(([x, y, shape, k, turn], i) => target(x, y, shape, k, turn, shape === "spiral" && i % 2 === 1));
+      check(name, near(stack(ts, 40, 40)), want);
+    }
+    const h = paper.ripples.half;
+    check("ripples", near(ripplesFrom(paper.ripples.centres, 19, 19, [-h, -h, h, h])), paper.ripples);
+  }, 30_000);
+
+  it("waves match the paper fixture exactly", () => {
+    const frame: Frame = { xMm: 0, yMm: 0, ...fixture.frame };
+    const want = fixture.families.waves!;
+    const areas = [...makeCellMap(frame, { ...pattern, cellMm: fixture.cellMm, pattern: "waves" }).areas].sort((a, b) => a - b);
+    const sum = areas.reduce((s, a) => s + a, 0);
+    const got = { count: areas.length, areaSum: sum, mean: sum / areas.length, p10: percentile(areas, 10), p50: percentile(areas, 50), p90: percentile(areas, 90) };
+    expect(want.random).toBe(false);
+    expect(got.count).toBe(want.count);
+    for (const k of ["areaSum", "mean", "p10", "p50", "p90"] as const) expect(got[k], k).toBeCloseTo(want[k], 6);
+  });
+
+  it("each random stacked pattern's mean count and mean cell area over seeds match the paper's, within max(3%, 3 combined SE)", () => {
     const frame: Frame = { xMm: 0, yMm: 0, ...fixture.frame };
     const rows: string[] = [];
-    for (const name of STACKED_PATTERNS) {
-      const want = fixture.families[name]!;
-      const areas = [...makeCellMap(frame, { ...pattern, cellMm: fixture.cellMm, pattern: name }).areas].sort((a, b) => a - b);
-      const sum = areas.reduce((s, a) => s + a, 0);
-      const got = { count: areas.length, areaSum: sum, mean: sum / areas.length, p10: percentile(areas, 10), p50: percentile(areas, 50), p90: percentile(areas, 90) };
-      if (!want.random) {
-        const off = (["areaSum", "mean", "p10", "p50", "p90"] as const).filter((k) => Math.abs(got[k] - want[k]) > 1e-6);
-        if (got.count !== want.count || off.length) rows.push(`${name}: count ${got.count}/${want.count}, ${off.map((k) => `${k} ${got[k]}/${want[k]}`).join(", ")}`);
-        continue;
+    for (const name of STACKED_PATTERNS.filter((n) => n !== "waves")) {
+      const paper = PAPER_MEANS[name]!;
+      const counts: number[] = [], means: number[] = [];
+      for (let seed = 1; seed <= PORT_SEEDS; seed++) {
+        const areas = makeCellMap(frame, { ...pattern, cellMm: fixture.cellMm, pattern: name, seed }).areas;
+        counts.push(areas.length);
+        means.push(areas.reduce((s, a) => s + a, 0) / areas.length);
       }
-      const tol = stackedTolerance(name, want);
-      const pct = (k: "count" | "mean") => `${((100 * (got[k] - want[k])) / want[k]).toFixed(1)}% (tolerance ${(100 * tol[k]).toFixed(1)}%)`;
-      console.log(`${name}: count ${got.count}/${want.count} ${pct("count")}, mean ${got.mean.toFixed(4)}/${want.mean.toFixed(4)} ${pct("mean")}`);
-      const off = (["count", "mean"] as const).filter((k) => Math.abs(got[k] - want[k]) > tol[k] * want[k]);
-      if (off.length) rows.push(`${name}: ${off.map((k) => `${k} ${got[k]}/${want[k]}`).join(", ")}`);
+      for (const [k, v] of [["count", counts], ["mean", means]] as const) {
+        const [m, sd] = meanSd(v), [pm, psd] = paper[k];
+        const se = Math.sqrt((sd * sd) / PORT_SEEDS + (psd * psd) / PAPER_SEEDS), limit = Math.max(0.03 * pm, 3 * se);
+        console.log(`${name} ${k}: ${m.toFixed(4)} vs paper ${pm} (${((100 * (m - pm)) / pm).toFixed(1)}%, limit ${((100 * limit) / pm).toFixed(1)}%)`);
+        if (Math.abs(m - pm) > limit) rows.push(`${name} ${k}: ${m} vs ${pm}, limit ${limit}`);
+      }
     }
     expect(rows).toEqual([]);
-  }, 60_000);
+  }, 120_000);
 
   it("each stacked pattern covers A4 portrait and a 300 x 40 strip, dropping under 1e-6 of the frame's area", () => {
     const frames: [Frame, number][] = [[{ xMm: 0, yMm: 0, widthMm: 210, heightMm: 297 }, 3], [{ xMm: 5, yMm: -3, widthMm: 300, heightMm: 40 }, 1.5]];

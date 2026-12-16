@@ -6,7 +6,9 @@
  * The paper builds these by subtracting shapes (`_stack` in its `mosaics.py`). Here every target's outlines are drawn
  * (only the parts no later target hides: those could only be merged away again), the region finder cuts the plane,
  * each face is labelled with the topmost target over it and that target's band, and neighbouring faces with the same
- * label are merged: the same cells. Pieces of 1e-4 unit² or less (a band is 1 unit wide) are dropped, as in the paper.
+ * label are merged: the same cells. Bands no later target comes near skip all that and are built directly. Pieces of
+ * 1e-4 unit² or less (a band is 1 unit wide) are dropped, as in the paper. On the paper's own targets the cells are
+ * the paper's (a test checks it).
  *
  * Ripples are rings round random seeds, each cut off at its seed's Voronoi cell; slivers join a neighbouring piece of
  * the same cell instead of being dropped.
@@ -40,6 +42,8 @@ const STRIDE = 1024;
 const BLOCK = 16;
 /** Cells with their centroid within this distance of the centre (unit lengths) give the unit area, as the paper's `_sampled_unit`. */
 const SAMPLE_NEAR = 40;
+/** How far a cut line runs on past the outline that cut it, unit lengths: a hundred snap steps. */
+const OVERSHOOT = 1e-7;
 /** Snap grid of the region finder, unit lengths. */
 const SNAP = 1e-9;
 
@@ -60,7 +64,8 @@ interface Target {
   hull?: Position[];
 }
 
-function target(x: number, y: number, shape: Shape, k: number, turnDeg = 0, mirror = false): Target {
+/** A target centred at (x, y) with k bands round its centre, turned by `turnDeg`. */
+export function target(x: number, y: number, shape: Shape, k: number, turnDeg = 0, mirror = false): Target {
   const t = (turnDeg * Math.PI) / 180, outer = 0.5 + k;
   const [inr, circ] =
     shape === "square" ? [outer, outer * Math.SQRT2] : shape === "triangle" ? [outer, 2 * outer] : [outer * Math.cos(Math.PI / CIRCLE_POINTS), outer];
@@ -295,11 +300,15 @@ function emit(points: Position[], closed: boolean, own: Target | null, hiders: T
       }
       if (!visible.length) close();
       const at = (t: number): Position => (t === 0 ? a : t === 1 ? b : [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]);
+      // A cut end runs on a little past the outline that cut it, so the region finder sees a crossing (a stub it then
+      // prunes) rather than an end point lying on the outline, which snapping to its grid can move off it.
+      const past = OVERSHOOT / Math.hypot(b[0] - a[0], b[1] - a[1]);
       for (const [t0, t1] of visible) {
-        if (run && t0 === 0) run.push(at(t1));
+        const end = at(t1 === 1 ? 1 : t1 + past);
+        if (run && t0 === 0) run.push(end);
         else {
           close();
-          run = [at(t0), at(t1)];
+          run = [at(t0 === 0 ? 0 : t0 - past), end];
         }
         if (t1 !== 1) close();
       }
@@ -346,8 +355,10 @@ class Buckets {
 const box = (hx: number, hy: number): Frame => ({ xMm: -hx, yMm: -hy, widthMm: 2 * hx, heightMm: 2 * hy });
 
 /** Hole-free visible pieces of the targets (later on top) inside the rectangle, over 1e-4 unit² each. */
-function stack(targets: Target[], hx: number, hy: number): Position[][] {
-  const buckets = new Buckets(targets), curves: Curve[] = [];
+export function stack(targets: Target[], hx: number, hy: number): Position[][] {
+  const buckets = new Buckets(targets), curves: Curve[] = [], cells: Position[][] = [];
+  // Per target, the last band built directly (−1: none).
+  const direct = new Int32Array(targets.length).fill(-1);
   targets.forEach((t, i) => {
     if (Math.abs(t.x) - t.circ > hx || Math.abs(t.y) - t.circ > hy) return;
     const later: Target[] = [];
@@ -373,19 +384,92 @@ function stack(targets: Target[], hx: number, hy: number): Position[][] {
     if (t.shape === "spiral") {
       lines(() => hull(t), true, t.circ, null);
       for (const l of spiralLines(t.k)) lines(() => l.map((p) => place(t, p)), false, t.circ, t);
-    } else {
-      for (let b = 0; b <= t.k; b++) {
-        const reach = t.shape === "square" ? (0.5 + b) * Math.SQRT2 : t.shape === "triangle" ? 1 + 2 * b : 0.5 + b;
-        lines(() => outline(t, b), true, reach, null);
-      }
+      return;
     }
+    const reach = (b: number) => (t.shape === "square" ? (0.5 + b) * Math.SQRT2 : t.shape === "triangle" ? 1 + 2 * b : 0.5 + b);
+    // The bands no later target comes near are whole cells: built directly, and the face inside the last of them is
+    // left out of the merge.
+    let whole = -1;
+    while (whole < t.k && !later.some((u) => Math.hypot(u.x - t.x, u.y - t.y) < reach(whole + 1) + u.circ)) whole++;
+    direct[i] = whole;
+    for (let b = 0; b <= whole; b++) cells.push(...band(t, b));
+    for (let b = Math.max(whole, 0); b <= t.k; b++) lines(() => outline(t, b), true, reach(b), null);
   });
   const regions = findRegions(curves, { frame: box(hx, hy), snapMm: SNAP });
   const merged = mergeByLabel(regions, (_, [x, y]) => {
     const i = buckets.top(x, y);
-    return i < 0 ? -1 : i * STRIDE + pieceAt(targets[i]!, x, y);
+    if (i < 0) return -1;
+    const piece = pieceAt(targets[i]!, x, y);
+    return piece <= direct[i]! ? -1 : i * STRIDE + piece;
   });
-  return merged.flatMap(splitHoles).filter((p) => polygonArea(p) > DROP);
+  for (const r of merged) for (const p of splitHoles(r)) cells.push(p);
+  return cells.filter((p) => polygonArea(p) > DROP);
+}
+
+/** v snapped to the region finder's grid, as it returns points (1/SNAP is a whole number). */
+const GRID = Math.round(1 / SNAP);
+const snap = (v: number) => Math.round(v * GRID) / GRID;
+const snapRing = (ring: Position[]): Position[] => ring.map(([x, y]): Position => [snap(x) + 0, snap(y) + 0]);
+
+/** x of a ring's centroid taken as a line, as `splitHoles` cuts through a hole. */
+function lineCentroidX(ring: Position[]): number {
+  let sx = 0, sl = 0;
+  for (let i = 0, n = ring.length; i < n; i++) {
+    const [x0, y0] = ring[i]!, [x1, y1] = ring[(i + 1) % n]!;
+    const l = Math.hypot(x1 - x0, y1 - y0);
+    sx += ((x0 + x1) / 2) * l;
+    sl += l;
+  }
+  return sx / sl;
+}
+
+/** The part of a convex counter-clockwise polygon on one side of the line x = c (Sutherland–Hodgman), counter-clockwise. */
+function half(poly: Position[], c: number, right: boolean): Position[] {
+  const inside = (p: Position) => (right ? p[0] >= c : p[0] <= c);
+  const out: Position[] = [];
+  for (let i = 0, n = poly.length; i < n; i++) {
+    const a = poly[i]!, b = poly[(i + 1) % n]!;
+    if (inside(a)) out.push(a);
+    if (inside(a) !== inside(b) && a[0] !== c && b[0] !== c) out.push([c, snap(a[1] + ((c - a[0]) / (b[0] - a[0])) * (b[1] - a[1])) + 0]);
+  }
+  return out.filter((p, i) => p[0] !== out[(i + out.length - 1) % out.length]![0] || p[1] !== out[(i + out.length - 1) % out.length]![1]);
+}
+
+/** The polygon's points from its lowest (or highest) point on x = c, onwards. */
+function fromLine(poly: Position[], c: number, lowest: boolean): Position[] {
+  let k = -1;
+  poly.forEach((p, i) => {
+    if (p[0] === c && (k < 0 || (lowest ? p[1] < poly[k]![1] : p[1] > poly[k]![1]))) k = i;
+  });
+  return [...poly.slice(k), ...poly.slice(0, k)];
+}
+
+/**
+ * The cells of band b of a target no later target comes near: the centre whole, any other band (a ring of two convex
+ * outlines) cut in two along the vertical through its hole, as `splitHoles` cuts it. Points are on the region
+ * finder's grid, so they meet the faces round them.
+ */
+function band(t: Target, b: number): Position[][] {
+  const outer = snapRing(outline(t, b));
+  if (b === 0) return [outer];
+  const inner = snapRing(outline(t, b - 1)), c = snap(lineCentroidX(inner)) + 0;
+  const right = [...fromLine(half(outer, c, true), c, true), ...fromLine(half(inner, c, true), c, true).reverse()];
+  const left = [...fromLine(half(outer, c, false), c, false), ...fromLine(half(inner, c, false), c, false).reverse()];
+  return [left, right];
+}
+
+// Module-level cache of the last few disc placings: a frame and seed built again (or a unit sample) places once.
+const placed = new Map<string, Position[]>();
+/** `placeDiscs`, remembered per frame, diameter and seed. */
+function discs(frame: Frame, d: number, seed: number): Position[] {
+  const key = `${frame.xMm} ${frame.yMm} ${frame.widthMm} ${frame.heightMm} ${d} ${seed}`;
+  let c = placed.get(key);
+  if (!c) {
+    c = placeDiscs(frame, d, seed);
+    if (placed.size >= 8) placed.delete(placed.keys().next().value!);
+    placed.set(key, c);
+  }
+  return c;
 }
 
 /** The seed of stream `stream` of a step seed, as lines.ts makes the hexagonal Truchet's. */
@@ -398,16 +482,16 @@ const STREAMS = { circle: 16, square: 20, triangle: 24, spiral: 28, mixed: 32, r
 const largest = (shape: Shape | "mixed") => (shape === "triangle" || shape === "mixed" ? 2 : shape === "square" ? Math.SQRT2 : 1) * (0.5 + RINGS_MAX);
 
 /**
- * Random targets over the rectangle grown by the largest target: centres as the random dots, spaced so the smallest
- * target (RINGS_MIN bands) covers the plane, in placing order; RINGS_MIN to RINGS_MAX bands each, turned at random
+ * Random targets for a build out to `reach`: centres as the random dots over the square out to reach + 0.5 + RINGS_MAX
+ * (as the paper places them, so its frame and unit sample are near copies of one draw), spaced so the smallest target
+ * (RINGS_MIN bands) covers the plane, in placing order; RINGS_MIN to RINGS_MAX bands each, turned at random
  * (0 to 90°). "circle": concentric 96-gons; "square", "triangle": nested squares or equilateral triangles, the centre's
  * inradius 1/2; "spiral": a spiral of one band a turn, cut off at the circle of the same size, every other one
  * mirrored; "mixed": circles, squares and triangles at random.
  */
-function randomTargets(hx: number, hy: number, seed: number, shape: Shape | "mixed"): Target[] {
-  const s = STREAMS[shape], cover = 0.5 + RINGS_MIN;
-  const grow = largest(shape);
-  const centres = placeDiscs(box(hx + grow, hy + grow), 2 * cover, substream(seed, s));
+function randomTargets(reach: number, seed: number, shape: Shape | "mixed"): Target[] {
+  const s = STREAMS[shape], cover = 0.5 + RINGS_MIN, side = reach + 0.5 + RINGS_MAX;
+  const centres = discs(box(side, side), 2 * cover, substream(seed, s));
   const bands = createRng(substream(seed, s + 1)), turns = createRng(substream(seed, s + 2)), kinds = createRng(substream(seed, s + 3));
   const SHAPES = ["circle", "square", "triangle"] as const;
   return centres.map(([x, y], i) => {
@@ -435,21 +519,32 @@ function waveTargets(hx: number, hy: number): Target[] {
  * Rings one band apart round random seeds (RIPPLES_GAP apart, as the random dots), each cut off at its seed's Voronoi
  * cell. Pieces under RIPPLE_SLIVER join the neighbouring piece of the same cell they share the longest edge with.
  */
-const rippleCells: Cells = (wx, wy, seed) => {
+const rippleCells: Cells = (wx, wy, seed, reach) => {
   // A Voronoi cell reaches about RIPPLES_GAP from its seed, so a cell meeting the rectangle is inside this one. Seeds
-  // are placed over at least the unit sample's rectangle, as for the random targets.
-  const m = 3 * RIPPLES_GAP, hx = wx + m, hy = wy + m, grow = 2 * RIPPLES_GAP;
-  const domain = box(Math.max(hx, SAMPLE_NEAR + m) + grow, Math.max(hy, SAMPLE_NEAR + m) + grow);
-  const centres = placeDiscs(domain, 2 * RIPPLES_GAP, substream(seed, STREAMS.ripples));
-  const pad = RIPPLES_GAP + 1, flat = centres.flat();
-  const delaunay = new Delaunay(flat);
-  const vor = delaunay.voronoi([domain.xMm - pad, domain.yMm - pad, domain.xMm + domain.widthMm + pad, domain.yMm + domain.heightMm + pad]);
+  // are placed over the square out to reach × √2 + 2 × RIPPLES_GAP, and the cells cut off at it, as in the paper.
+  const m = 3 * RIPPLES_GAP, side = reach * Math.SQRT2 + 2 * RIPPLES_GAP;
+  const centres = discs(box(side, side), 2 * RIPPLES_GAP, substream(seed, STREAMS.ripples));
+  return ripplesFrom(centres, wx + m, wy + m, [-side, -side, side, side]);
+};
+
+/** The ripple cells round these seeds inside the rectangle, Voronoi cells clipped to `bounds`. */
+export function ripplesFrom(centres: Position[], hx: number, hy: number, bounds: readonly [number, number, number, number]): Position[][] {
+  const delaunay = new Delaunay(centres.flat());
+  const vor = delaunay.voronoi([...bounds]);
   const curves: Curve[] = [];
+  // Per seed, the last ring wholly inside its cell (−1: none), and the cells built directly from those rings.
+  const direct = new Int32Array(centres.length).fill(-1);
+  const bySite = new Map<number, Region[]>();
+  const add = (i: number, ring: Position[]) => {
+    const group = bySite.get(i), r = { outer: ring, holes: [] };
+    if (group) group.push(r);
+    else bySite.set(i, [r]);
+  };
   centres.forEach(([x, y], i) => {
     const cell = vor.cellPolygon(i);
     if (!cell) return;
     let poly = cell.slice(0, -1).map(([px, py]): Position => [px, py]);
-    let lx = Infinity, ly = Infinity, ux = -Infinity, uy = -Infinity, far = 0, area = 0;
+    let lx = Infinity, ly = Infinity, ux = -Infinity, uy = -Infinity, far = 0, area = 0, inr = Infinity;
     for (let k = 0; k < poly.length; k++) {
       const [px, py] = poly[k]!, [qx, qy] = poly[(k + 1) % poly.length]!;
       lx = Math.min(lx, px);
@@ -458,18 +553,20 @@ const rippleCells: Cells = (wx, wy, seed) => {
       uy = Math.max(uy, py);
       far = Math.max(far, Math.hypot(px - x, py - y));
       area += px * qy - qx * py;
+      inr = Math.min(inr, Math.abs((qx - px) * (y - py) - (qy - py) * (x - px)) / Math.hypot(qx - px, qy - py));
     }
     if (ux < -hx || lx > hx || uy < -hy || ly > hy) return;
     if (area < 0) poly = poly.reverse();
     curves.push({ points: poly, closed: true });
-    // The cell as an outline to clip the rings to: its inradius round the seed lets most ring segments skip the clip.
-    let inr = Infinity;
-    for (let k = 0; k < poly.length; k++) {
-      const [px, py] = poly[k]!, [qx, qy] = poly[(k + 1) % poly.length]!;
-      inr = Math.min(inr, Math.abs((qx - px) * (y - py) - (qy - py) * (x - px)) / Math.hypot(qx - px, qy - py));
-    }
+    // The cell as an outline to clip the rings to; its inradius round the seed lets most ring segments skip the clip.
     const cellT = { ...target(x, y, "circle", 0), inr, hull: poly };
-    for (let b = 0; b < Math.ceil(far + 0.5); b++) emit(circle(x, y, 0.5 + b, CIRCLE_POINTS).points, true, cellT, [], curves);
+    // Rings wholly inside the cell (clear of its edges by more than the snap) bound whole cells: built directly.
+    const rings = Math.ceil(far + 0.5);
+    let whole = -1;
+    while (whole + 1 < rings && 0.5 + whole + 1 < inr - 1e3 * SNAP) whole++;
+    direct[i] = whole;
+    for (let b = 0; b <= whole; b++) for (const r of band(target(x, y, "circle", b), b)) add(i, r);
+    for (let b = Math.max(whole, 0); b < rings; b++) emit(circle(x, y, 0.5 + b, CIRCLE_POINTS).points, true, cellT, [], curves);
   });
   const ring = target(0, 0, "circle", 0);
   let hint = 0;
@@ -478,26 +575,27 @@ const rippleCells: Cells = (wx, wy, seed) => {
     const i = site(px, py);
     ring.x = centres[i]![0];
     ring.y = centres[i]![1];
-    return i * STRIDE + Math.max(0, Math.ceil(gauge(ring, px, py) - 0.5));
+    const b = Math.max(0, Math.ceil(gauge(ring, px, py) - 0.5));
+    return b <= direct[i]! ? -1 : i * STRIDE + b;
   };
   const pieces = mergeByLabel(findRegions(curves, { frame: box(hx, hy), snapMm: SNAP }), (_, [px, py]) => label(px, py))
     .flatMap(splitHoles)
     .filter((p) => polygonArea(p) > 1e-12);
-  const bySite = new Map<number, Region[]>();
   for (const p of pieces) {
     const [px, py] = interiorPoint({ outer: p, holes: [] });
-    const i = site(px, py), group = bySite.get(i);
-    if (group) group.push({ outer: p, holes: [] });
-    else bySite.set(i, [{ outer: p, holes: [] }]);
+    add(site(px, py), p);
   }
   return [...bySite.values()].flatMap((g) => mergeSmall(g, RIPPLE_SLIVER).flatMap(splitHoles));
-};
+}
 
 /**
  * Cells covering the rectangle [−hx, hx] × [−hy, hy]; every cell that meets it is whole. (The plane is cut over a
  * larger rectangle, and the cells across that one's edge are cut short.)
  */
-type Cells = (hx: number, hy: number, seed: number) => Position[][];
+type Cells = (hx: number, hy: number, seed: number, reach: number) => Position[][];
+
+/** Reach of the unit sample: the paper's `_sampled_unit` builds out to 50. */
+const SAMPLE_REACH = 50;
 
 // Module-level cache: the unit area depends only on the family and seed; fitToFrame asks twice per call.
 const units = new Map<string, number>();
@@ -510,7 +608,7 @@ function unitOf(name: string, seed: number, cells: Cells): number {
   const key = `${name} ${seed}`;
   let unit = units.get(key);
   if (unit === undefined) {
-    const near = cells(SAMPLE_NEAR, SAMPLE_NEAR, seed).filter((c) => Math.hypot(...polygonCentroid(c)) < SAMPLE_NEAR);
+    const near = cells(SAMPLE_NEAR, SAMPLE_NEAR, seed, SAMPLE_REACH).filter((c) => Math.hypot(...polygonCentroid(c)) < SAMPLE_NEAR);
     unit = near.reduce((s, c) => s + polygonArea(c), 0) / near.length;
     if (units.size > 32) units.clear();
     units.set(key, unit);
@@ -518,24 +616,26 @@ function unitOf(name: string, seed: number, cells: Cells): number {
   return unit;
 }
 
-/** A builder from a cells function, covering the frame (or the square round the disc of radius `reach`). */
+/**
+ * A builder from a cells function, covering the frame (or the square round the disc of radius `reach`). The tiles are
+ * cut only when asked for: `fitToFrame` first asks for the unit area alone.
+ */
 function stacked(name: string, cells: Cells): UnitBuilder {
   return (reach, seed, half): UnitBuild => {
     const [hx, hy] = half ?? [reach, reach];
-    return { tiles: cells(hx, hy, seed), unitArea: unitOf(name, seed, cells) };
+    return {
+      get tiles() {
+        return cells(hx, hy, seed, Math.max(reach, Math.hypot(hx, hy)));
+      },
+      unitArea: unitOf(name, seed, cells),
+    };
   };
 }
 
-/**
- * Stacked random targets of one shape. A cell is at most a target across, so the plane is cut that much wider than
- * asked. Targets are placed over at least the unit sample's rectangle, so a frame no bigger than the sample is cut
- * from the very targets its unit area was measured on: the cells then average the size asked for, give or take the
- * frame's edge, whatever the seed. (The paper's frame and sample are nearly the same draw too: its centres are placed
- * over a square scaled to each, from the same random numbers.)
- */
-const randomStack = (shape: Shape | "mixed"): Cells => (wx, wy, seed) => {
-  const m = 2 * largest(shape), hx = wx + m, hy = wy + m;
-  return stack(randomTargets(Math.max(hx, SAMPLE_NEAR + m), Math.max(hy, SAMPLE_NEAR + m), seed, shape), hx, hy);
+/** Stacked random targets of one shape. A cell is at most a target across, so the plane is cut that much wider than asked. */
+const randomStack = (shape: Shape | "mixed"): Cells => (wx, wy, seed, reach) => {
+  const m = 2 * largest(shape);
+  return stack(randomTargets(reach, seed, shape), wx + m, wy + m);
 };
 
 export const rings: UnitBuilder = stacked("rings", randomStack("circle"));
@@ -554,10 +654,13 @@ let waveFaces: Position[][] | null = null;
  * Waves: the faces of one lattice cell, cut from a patch of the stack, copied across the lattice (the same cells as
  * cutting the whole frame, far quicker). The unit area is sampled as for the random stacks, as the paper does.
  */
-export const waves: UnitBuilder = (reach) => {
-  waveFaces ??= waveCells(4 * WAVE_V1[0], 4 * WAVE_V1[0], 0);
-  return { tiles: repeatFaces(waveFaces, WAVE_V1, WAVE_V2, reach).tiles, unitArea: unitOf("waves", 0, waveCells) };
-};
+export const waves: UnitBuilder = (reach) => ({
+  get tiles() {
+    waveFaces ??= waveCells(4 * WAVE_V1[0], 4 * WAVE_V1[0], 0, 0);
+    return repeatFaces(waveFaces, WAVE_V1, WAVE_V2, reach).tiles;
+  },
+  unitArea: unitOf("waves", 0, waveCells),
+});
 export const squares: UnitBuilder = stacked("squares", randomStack("square"));
 export const triangles: UnitBuilder = stacked("triangles", randomStack("triangle"));
 export const spirals: UnitBuilder = stacked("spirals", randomStack("spiral"));
