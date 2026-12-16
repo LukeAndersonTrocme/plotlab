@@ -100,13 +100,65 @@ function zigzag(lines: Position[][], rings: Position[][], pitch: number): Positi
   return out;
 }
 
+/** Longest a corner may move, in insets: sharper spikes are dropped rather than followed. */
+const MITER_LIMIT = 4;
+
 /**
- * A shape filled with ink: its outline, then a hatch at PITCH_SHARE × the pen width (as filled
- * dots use), so neighbouring strokes overlap, joined into zigzags. Darkness is not used: the
- * shape's size carries it.
+ * The shape shrunk by `d`: each ring's edges move `d` into the shape (holes grow), meeting at
+ * mitred corners. A corner that lands outside the shape or nearer than `d` to its edge (a part
+ * thinner than 2d collapsing, or a spike) is dropped. A ring left with under 3 corners goes;
+ * a hole that goes keeps its old outline (a little ink in the hole beats ink over all of it).
+ * Returns [] when the outer ring goes: the shape is too thin.
+ */
+export function insetRings(rings: Position[][], d: number): Position[][] {
+  const out: Position[][] = [];
+  for (const [ri, ring] of rings.entries()) {
+    const pts = ring.filter((p, i) => {
+      const q = ring[(i + 1) % ring.length]!;
+      return p[0] !== q[0] || p[1] !== q[1];
+    });
+    const n = pts.length;
+    const kept: Position[] = [];
+    if (n >= 3) {
+      // Each edge's unit normal, turned to point into the shape.
+      const normals = pts.map((a, i) => {
+        const b = pts[(i + 1) % n]!;
+        const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        let nx = -(b[1] - a[1]) / len, ny = (b[0] - a[0]) / len;
+        const eps = Math.min(1e-4, len / 4);
+        if (!inside([(a[0] + b[0]) / 2 + eps * nx, (a[1] + b[1]) / 2 + eps * ny], rings)) [nx, ny] = [-nx, -ny];
+        return [nx, ny] as const;
+      });
+      for (let i = 0; i < n; i++) {
+        const n1 = normals[(i + n - 1) % n]!, n2 = normals[i]!;
+        const denom = 1 + n1[0] * n2[0] + n1[1] * n2[1];
+        if (denom < 1e-9) continue;
+        const mx = ((n1[0] + n2[0]) * d) / denom, my = ((n1[1] + n2[1]) * d) / denom;
+        if (Math.hypot(mx, my) > MITER_LIMIT * d) continue;
+        const v: Position = [pts[i]![0] + mx, pts[i]![1] + my];
+        if (inside(v, rings) && edgeDistance(v, rings) >= d * (1 - 1e-6)) kept.push(v);
+      }
+    }
+    if (kept.length >= 3) out.push(kept);
+    else if (ri === 0) return [];
+    else out.push(ring);
+  }
+  return out;
+}
+
+/**
+ * A shape filled with ink: the shape shrunk by half the pen width (so the ink stops at its edge
+ * instead of spreading half a pen past it), its outline, then a hatch at PITCH_SHARE × the pen
+ * width (as filled dots use), so neighbouring strokes overlap, joined into zigzags. A shape
+ * thinner than the pen gets one pen tap. Darkness is not used: the shape's size carries it.
  */
 export function solid(rings: Position[][], penMm: number, angleDeg: number, origin: Position): Position[][] {
-  const outlines = rings.filter((r) => r.length >= 3).map((r) => [...r, r[0]!]);
+  const inset = insetRings(rings, penMm / 2);
+  if (!inset.length) {
+    const { at } = insidePoint(rings);
+    return [[at, at]];
+  }
+  const outlines = inset.map((r) => [...r, r[0]!]);
   const pitch = PITCH_SHARE * penMm;
-  return [...outlines, ...zigzag(hatch(rings, pitch, angleDeg, origin), rings, pitch)];
+  return [...outlines, ...zigzag(hatch(inset, pitch, angleDeg, origin), inset, pitch)];
 }

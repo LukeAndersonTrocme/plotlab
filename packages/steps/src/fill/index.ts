@@ -54,7 +54,8 @@ export const fill = defineStep({
   id: "fill",
   // v2: "Turn with darkness" also works in Cycle mode (#112); v1 cycle recipes get 0 turn.
   // v3: any shapes (Grid cells too), single dot and solid textures, line up with each shape (#117).
-  version: 3,
+  // v4: Solid stops half a pen inside each shape, so its ink no longer spreads past the edge.
+  version: 4,
   title: "Fill",
   summary: "Fill each band with lines or dots: darker bands get denser patterns.",
   input: "geometry",
@@ -150,7 +151,9 @@ export const fill = defineStep({
       return { params: { ...params, angleSpread: 0 }, note: "Turn with darkness now also works in Cycle mode; it was set to 0 to keep this recipe's look." };
     }
     if (fromVersion < 2) return { params, note: "Turn with darkness now also works in Cycle mode; nothing changes for this recipe." };
-    return { params, note: "Fill can now also fill Grid cells; nothing changes for this recipe." };
+    if (fromVersion < 3) return { params, note: "Fill can now also fill Grid cells; nothing changes for this recipe." };
+    if (params.kind === "solid") return { params, note: "Solid now stops half a pen inside each shape, so the ink no longer spreads past its edge." };
+    return { params, note: "Solid fill changed; nothing changes for this recipe." };
   },
   run(geo, p, ctx): Geometry {
     const params = p as unknown as FillParams;

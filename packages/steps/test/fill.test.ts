@@ -160,8 +160,10 @@ describe("fill v3 textures", () => {
     const ys = [...new Set(res.layers[0]!.features.features.slice(1).flatMap((f) => (f.geometry.coordinates as Position[]).map((p) => +p[1].toFixed(6))))].sort((a, b) => a - b);
     expect(ys[1]! - ys[0]!).toBeCloseTo(0.4);
   });
-  it("is version 3, and v2 recipes migrate unchanged", () => {
-    expect(fill.version).toBe(3);
+  it("is version 4; v2 and v3 recipes migrate unchanged, and a v3 Solid recipe is told about the inset", () => {
+    expect(fill.version).toBe(4);
     expect(fill.migrate!(P, 2).params).toEqual(P);
+    expect(fill.migrate!(P, 3).params).toEqual(P);
+    expect(fill.migrate!({ ...P, kind: "solid" }, 3).note).toMatch(/half a pen inside/);
   });
 });
