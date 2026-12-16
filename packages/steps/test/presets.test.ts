@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { enterAt, lanesOf, loadRecipe, type Recipe } from "@plotlab/engine";
+import { enterAt, lanesOf, loadRecipe, Pipeline, type RawImage, type Recipe } from "@plotlab/engine";
 import { applyPreset, createRegistry, presets, presetSteps } from "../src/index.ts";
 
 const casesDir = new URL("../../../golden/cases/", import.meta.url);
@@ -71,5 +71,18 @@ describe("presets", () => {
       expect(fitted.switchedOff.length).toBeGreaterThan(0);
       expect(fitted.issues).toEqual([]);
     });
+  });
+  it("halftone leaves near-white paper empty: no pen taps on a white background (#117)", async () => {
+    // Left half dark grey, right half paper-white with a faint scanner tint.
+    const w = 200, h = 100, data = new Float32Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) data[y * w + x] = x < w / 2 ? 0.3 : 0.985;
+    const img: RawImage = { width: w, height: h, channels: 1, data };
+    const reg = createRegistry();
+    const r = loadRecipe({ schemaVersion: 3, paper: { widthMm: 210, heightMm: 297 }, inks: [{ id: "k", color: "#000", widthMm: 0.3 }], steps: presetSteps("halftone") }, reg).recipe;
+    const { plot } = await new Pipeline(reg).run(img, r);
+    const xs = plot!.layers.flatMap((l) => l.paths.flat().map((q) => q[0]));
+    expect(xs.length).toBeGreaterThan(0);
+    // The picture is centred on the paper (x 105 mm): dots only over the grey half, left of it.
+    expect(xs.reduce((m, x) => Math.max(m, x), -Infinity)).toBeLessThan(105 + 1.5);
   });
 });

@@ -45,3 +45,22 @@ describe("dots", () => {
     expect(d![0]).toEqual(d![8]);
   });
 });
+
+describe("lattice anchored at a point (line up with each shape)", () => {
+  it("hatch through the origin given", () => {
+    const ys = (ls: Position[][]) => ls.map((l) => +l[0]![1].toFixed(6)).sort((a, b) => a - b);
+    // Half-open rows, as on the paper grid: the bottom edge (y 0.3) counts, the top (2.3) does not.
+    expect(ys(hatch([rect(0.3, 0.3, 2, 2)], 1, 0, [1.3, 1.3]))).toEqual([0.3, 1.3]);
+    expect(ys(hatch([rect(0.3, 0.3, 2, 2)], 1, 0))).toEqual([1, 2]);
+  });
+  it("dots through the origin given", () => {
+    const ds = dots([rect(0.3, 0.3, 2, 2)], 1, 0, 0.05, [1.3, 1.3]);
+    expect(ds.some((d) => Math.hypot(d[0]![0] - 1.3, d[0]![1] - 1.3) < 1e-9)).toBe(true);
+  });
+  it("holes stay empty when anchored", () => {
+    const hole = rect(3, 3, 4, 4).reverse();
+    const ls = hatch([rect(0, 0, 10, 10), hole], 0.7, 30, [5, 5]);
+    expect(ls.length).toBeGreaterThan(5);
+    expect(ls.filter((l) => pointInRing(mid(l), hole))).toEqual([]);
+  });
+});

@@ -16,6 +16,7 @@ export interface StepContext {
   /**
    * The ink for a layer id. Only steps that output a plot should depend on inks: the
    * pipeline leaves ink changes out of other steps' cache keys so recolouring is instant.
+   * A step that sets `usesInkWidths` may read the ink's `widthMm` (its cache keys on widths).
    */
   inkFor(layerId: string): Ink;
   passOrder: PassOrder;
@@ -96,6 +97,8 @@ export interface StepDefinition<
   linesPerLayer?: boolean;
   /** Lattice steps (Fill): their output follows the recipe's print screen angles (`StepContext.screenAngle`). */
   usesScreenAngles?: boolean;
+  /** Steps that draw at the pen's width (Fill's solid and single dot): their output follows each layer's ink width. */
+  usesInkWidths?: boolean;
   /** Layer value kinds `runLayer` can handle (default: both). */
   accepts?: LayerValueKind[];
   /**
