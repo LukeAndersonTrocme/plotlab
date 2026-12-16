@@ -50,13 +50,27 @@ export interface TextParam extends ParamBase {
   placeholder?: string;
 }
 
-export interface TableColumn {
+/** A number cell. A column with no `type` is a number column. */
+export interface NumberColumn {
+  type?: "number";
   label: string;
   min: number;
   max: number;
   step?: number;
   unit?: NumberParam["unit"];
 }
+
+/** A cell that picks one value from a list. */
+export interface ChoiceColumn {
+  type: "choice";
+  label: string;
+  options: Array<{ value: string; label: string }>;
+}
+
+export type TableColumn = NumberColumn | ChoiceColumn;
+
+/** A table's value: row key ("3") → column → cell. */
+export type TableValue = Record<string, Record<string, number | string>>;
 
 /**
  * Per-row overrides, e.g. settings for band 3. The value maps a row key ("3") to the
@@ -66,7 +80,7 @@ export interface TableParam extends ParamBase {
   type: "table";
   rowLabel: string;
   columns: Record<string, TableColumn>;
-  default: Record<string, Record<string, number>>;
+  default: TableValue;
 }
 
 export type ParamDecl = NumberParam | BooleanParam | EnumParam | TextParam | TableParam;
@@ -83,7 +97,7 @@ export type ParamValues<D extends ParamDecls> = {
         : D[K] extends TextParam
           ? string
           : D[K] extends TableParam
-            ? Record<string, Record<string, number>>
+            ? TableValue
             : never;
 };
 
@@ -152,14 +166,19 @@ export function resolveParams<D extends ParamDecls>(
           values[k] = d.default;
           break;
         }
-        const table: Record<string, Record<string, number>> = {};
+        const table: TableValue = {};
         for (const [row, cols] of Object.entries(v as Record<string, unknown>)) {
           if (typeof cols !== "object" || cols === null) continue;
-          const out: Record<string, number> = {};
+          const out: Record<string, number | string> = {};
           for (const [col, x] of Object.entries(cols as Record<string, unknown>)) {
             const c = d.columns[col];
             if (!c) {
               issues.push({ param: k, message: `row ${row}: unknown column "${col}"` });
+              continue;
+            }
+            if (c.type === "choice") {
+              if (typeof x === "string" && c.options.some((o) => o.value === x)) out[col] = x;
+              else issues.push({ param: k, message: `row ${row}: ${col} must be one of ${c.options.map((o) => o.value).join(", ")}, got ${JSON.stringify(x)}` });
               continue;
             }
             if (typeof x !== "number" || Number.isNaN(x)) {

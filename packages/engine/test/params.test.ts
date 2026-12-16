@@ -55,3 +55,36 @@ describe("text and table params", () => {
     expect(r.issues.map((i) => i.message).join()).toMatch(/bogus/);
   });
 });
+
+describe("choice columns in tables", () => {
+  const decls = {
+    overrides: {
+      type: "table" as const,
+      label: "Overrides",
+      help: "",
+      rowLabel: "Band",
+      columns: {
+        spacing: { label: "Spacing", min: 0.1, max: 20 },
+        texture: { type: "choice" as const, label: "Texture", options: [{ value: "lines", label: "Lines" }, { value: "solid", label: "Solid" }] },
+      },
+      default: {},
+    },
+  } satisfies ParamDecls;
+  it("choice cell keeps a known value", () => {
+    const r = resolveParams(decls, { overrides: { "5": { texture: "solid" } } });
+    expect(r.values.overrides).toEqual({ "5": { texture: "solid" } });
+    expect(r.issues).toEqual([]);
+  });
+  it("choice cell drops an unknown value", () => {
+    const r = resolveParams(decls, { overrides: { "5": { texture: "turing", spacing: 2 } } });
+    expect(r.values.overrides).toEqual({ "5": { spacing: 2 } });
+    expect(r.issues).toHaveLength(1);
+    expect(r.issues[0]?.message).toMatch(/texture/);
+    expect(r.issues[0]?.message).toMatch(/turing/);
+  });
+  it("number column still rejects text", () => {
+    const r = resolveParams(decls, { overrides: { "5": { spacing: "x" } } });
+    expect(r.values.overrides).toEqual({});
+    expect(r.issues).toHaveLength(1);
+  });
+});

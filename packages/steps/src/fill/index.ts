@@ -1,4 +1,4 @@
-import { defineStep, type GeoFeature, type Geometry, type Position } from "@plotlab/engine";
+import { defineStep, type GeoFeature, type TableValue, type Geometry, type Position } from "@plotlab/engine";
 import { help } from "../help.generated.ts";
 import { dots, hatch } from "./lattice.ts";
 import { shapeBands, shapeCentre, shapeTone } from "./shapes.ts";
@@ -13,7 +13,7 @@ export interface FillParams {
   angleSpread: number;
   turnCurve: number;
   dotSize: number;
-  overrides: Record<string, Record<string, number>>;
+  overrides: TableValue;
   cumulative: boolean;
   skipLightest: boolean;
   outline: boolean;
@@ -45,7 +45,7 @@ export function bandPattern(level: number, tone: number, count: number, p: FillP
     angle = p.angle + turn;
   }
   const o = p.overrides[String(level)];
-  return { spacing: o?.spacing ?? spacing, angle: o?.angle ?? angle };
+  return { spacing: typeof o?.spacing === "number" ? o.spacing : spacing, angle: typeof o?.angle === "number" ? o.angle : angle };
 }
 
 const line = (coordinates: Position[], level: number): GeoFeature => ({ type: "Feature", geometry: { type: "LineString", coordinates }, properties: { level } });
