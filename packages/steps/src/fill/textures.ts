@@ -71,11 +71,42 @@ export function singleDot(rings: Position[][], darkness: number, penMm: number, 
   return [discPath(at, largestShare * room * Math.sqrt(Math.min(1, darkness)), penMm, "rings")];
 }
 
+/** A pen-down step between hatch lines may be at most this many hatch pitches long. */
+const JOIN_PITCHES = 3;
+
+/**
+ * Hatch lines joined into zigzags: each line is added to the current path when the step from
+ * its nearer end is short (≤ JOIN_PITCHES pitches) and stays in the shape (its middle inside or
+ * on the edge), so a shape's fill is one pen-down stroke instead of a lift per line. Otherwise a
+ * new path starts (across a gap in a concave shape, say).
+ */
+function zigzag(lines: Position[][], rings: Position[][], pitch: number): Position[][] {
+  const out: Position[][] = [];
+  let cur: Position[] | null = null;
+  for (const l of lines) {
+    if (cur) {
+      const end = cur[cur.length - 1]!;
+      const [a, b] = Math.hypot(l[0]![0] - end[0], l[0]![1] - end[1]) <= Math.hypot(l[1]![0] - end[0], l[1]![1] - end[1]) ? [l[0]!, l[1]!] : [l[1]!, l[0]!];
+      const step = Math.hypot(a[0] - end[0], a[1] - end[1]);
+      const mid: Position = [(a[0] + end[0]) / 2, (a[1] + end[1]) / 2];
+      if (step <= JOIN_PITCHES * pitch && (inside(mid, rings) || edgeDistance(mid, rings) < pitch / 2)) {
+        cur.push(a, b);
+        continue;
+      }
+    }
+    cur = [l[0]!, l[1]!];
+    out.push(cur);
+  }
+  return out;
+}
+
 /**
  * A shape filled with ink: its outline, then a hatch at PITCH_SHARE × the pen width (as filled
- * dots use), so neighbouring strokes overlap. Darkness is not used: the shape's size carries it.
+ * dots use), so neighbouring strokes overlap, joined into zigzags. Darkness is not used: the
+ * shape's size carries it.
  */
 export function solid(rings: Position[][], penMm: number, angleDeg: number, origin: Position): Position[][] {
   const outlines = rings.filter((r) => r.length >= 3).map((r) => [...r, r[0]!]);
-  return [...outlines, ...hatch(rings, PITCH_SHARE * penMm, angleDeg, origin)];
+  const pitch = PITCH_SHARE * penMm;
+  return [...outlines, ...zigzag(hatch(rings, pitch, angleDeg, origin), rings, pitch)];
 }

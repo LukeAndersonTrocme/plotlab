@@ -45,8 +45,25 @@ describe("solid", () => {
     const paths = solid([rect(0, 0, 5, 5)], 0.5, 0, [0, 0]);
     expect(paths[0]).toHaveLength(5);
     expect(paths[0]![0]).toEqual(paths[0]![4]);
-    const ys = paths.slice(1).map((l) => l[0]![1]).sort((a, b) => a - b);
+    const ys = [...new Set(paths.slice(1).flat().map((p) => +p[1].toFixed(6)))].sort((a, b) => a - b);
     expect(ys[1]! - ys[0]!).toBeCloseTo(0.4);
+  });
+  it("a square's hatch is one zigzag, so the pen lifts once per shape", () => {
+    expect(solid([rect(0, 0, 5, 5)], 0.5, 30, [0, 0])).toHaveLength(2);
+  });
+  it("in a C shape the zigzag never jumps across the gap", () => {
+    const paths = solid([C], 0.5, 0, [0, 0]).slice(1);
+    for (const path of paths) {
+      for (let i = 0; i + 1 < path.length; i++) {
+        const m: Position = [(path[i]![0] + path[i + 1]![0]) / 2, (path[i]![1] + path[i + 1]![1]) / 2];
+        const onEdge = C.some((a, j) => {
+          const b = C[(j + 1) % C.length]!;
+          return Math.abs((b[0] - a[0]) * (m[1] - a[1]) - (b[1] - a[1]) * (m[0] - a[0])) < 1e-6 && Math.min(a[0], b[0]) - 1e-6 <= m[0] && m[0] <= Math.max(a[0], b[0]) + 1e-6 && Math.min(a[1], b[1]) - 1e-6 <= m[1] && m[1] <= Math.max(a[1], b[1]) + 1e-6;
+        });
+        expect(pointInRing(m, C) || onEdge).toBe(true);
+      }
+    }
+    expect(paths.length).toBeLessThan(10);
   });
   it("a shape narrower than the pen still gets its outline", () => {
     const paths = solid([rect(0, 0, 0.2, 0.2)], 0.5, 0, [0, 0]);
