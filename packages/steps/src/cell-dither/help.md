@@ -20,7 +20,7 @@ screens…)
 **What the sliders do physically:**
 - **Cell shape:** squares, hexagons, triangles, a named tiling (experimental), or irregular (Voronoi) tiles of uneven
   size, like stones in a mosaic.
-- **Tiling (Tiling shape only):** which tiling cuts the picture, such as the pentagons of
+- **Tiling (tilings only):** which tiling cuts the picture, such as the pentagons of
   Cairo, the rhombs of the rhombille or the offset bricks of herringbone. Each gives the
   picture a different grain: the same tones, built from different cell shapes. The tiling
   family is **experimental**, so which tilings are offered, and how they look, may change.
