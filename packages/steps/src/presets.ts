@@ -82,7 +82,7 @@ const chains: Array<Omit<Preset, "steps"> & { steps: Array<Omit<RecipeStep, "id"
     id: "halftone",
     title: "Halftone",
     summary: "One dot per grid cell, bigger where the picture is darker, like a newspaper photo. Change the cell size in Grid cells and the dot in Fill (experimental).",
-    steps: [s(tone), s(cells, { mode: "outline", cellMm: 3, threshold: 0 }), s(fill, { kind: "single", alignToShape: true, skipLightest: false }), s(order)],
+    steps: [s(tone), s(cells, { mode: "outline", cellMm: 3, threshold: 3 }), s(fill, { kind: "single", alignToShape: true, skipLightest: false }), s(order)],
   },
   {
     id: "filled-mosaic",

@@ -152,6 +152,7 @@ export class Pipeline {
     const placed = this.place(source, recipe, opts);
     // A pen's chisel tip is only the preview (#122): leaving it out keeps a slow plot step done.
     const inkKey = JSON.stringify([recipe.inks.map(({ tip: _tip, ...ink }) => ink), recipe.layerInks, recipe.passOrder]);
+    const widthKey = JSON.stringify([recipe.inks.map((i) => [i.id, i.widthMm]), recipe.layerInks]);
     let key = `${placed.key}|${JSON.stringify(withoutBudget(recipe.target))}`;
     let data: StageData = placed.data;
     const results: StepResult[] = [];
@@ -166,6 +167,7 @@ export class Pipeline {
       key = `${key}>${def.id}@${def.version}${JSON.stringify([rs.params, rs.layers, rs.layerParams])}`;
       if (def.output === "plot") key += inkKey;
       if (def.usesScreenAngles && angles) key += "|screen-angles";
+      if (def.usesInkWidths && def.output !== "plot") key += widthKey;
       const hit = this.cache.get(index);
       if (opts.runOnDemand === false && def.cost === "on-demand" && hit?.key !== key) {
         stale.push(index);

@@ -61,6 +61,7 @@ export const fill = defineStep({
   output: "geometry",
   cost: "live",
   usesScreenAngles: true,
+  usesInkWidths: true,
   linesPerLayer: true,
   params: {
     kind: {
