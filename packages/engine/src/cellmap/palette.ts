@@ -10,7 +10,7 @@ export interface Paint {
   name: string;
   /** Linear RGB, 0..1. */
   linear: [number, number, number];
-  /** OKLab. */
+  /** OKLab (used to suggest palettes; matching is in linear RGB). */
   lab: [number, number, number];
 }
 
@@ -35,24 +35,23 @@ export function parsePalette(text: string): Paint[] {
 const clamp01 = (x: number): number => (x < 0 ? 0 : x > 1 ? 1 : x);
 
 /**
- * OKLab of the running colour as it is, not clamped to 0..1: a channel the error has driven below zero says the cell
- * owes that channel, and the match must see it (clamping hid it and let the error run away). `Math.cbrt` takes negatives.
+ * Squared distance in linear RGB from the running colour as it is (target plus error received, outside 0..1 included:
+ * a channel driven below zero says the cell owes that channel, and the match must see it) to paint `p`. Matching is
+ * in linear RGB, the space the error is measured and passed on in, so a cell never picks a paint the error rule then
+ * fights: in OKLab, mid grey is nearest a saturated red, and in Hilbert and priority order the error ran away
+ * (red took 6-44% of a flat grey). See ADR 0017.
  */
-function labAt(v: Float64Array, at: number): [number, number, number] {
-  return linearToOklab(v[at]!, v[at + 1]!, v[at + 2]!);
+function dist2At(v: Float64Array, at: number, p: [number, number, number]): number {
+  return (v[at]! - p[0]) ** 2 + (v[at + 1]! - p[1]) ** 2 + (v[at + 2]! - p[2]) ** 2;
 }
 
-const dist2 = (a: [number, number, number], b: [number, number, number]): number =>
-  (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
-
-/** Nearest paint in OKLab over 3 linear-RGB channels; first paint wins ties. */
+/** Nearest paint in linear RGB over 3 linear-RGB channels; first paint wins ties. */
 export function paletteQuantise(paints: Paint[]): Quantise {
   return (v, at, chosen) => {
-    const lab = labAt(v, at);
     let best = 0;
     let bestD = Infinity;
     for (let i = 0; i < paints.length; i++) {
-      const d = dist2(lab, paints[i]!.lab);
+      const d = dist2At(v, at, paints[i]!.linear);
       if (d < bestD) { bestD = d; best = i; }
     }
     const p = paints[best]!.linear;
@@ -61,14 +60,13 @@ export function paletteQuantise(paints: Paint[]): Quantise {
   };
 }
 
-/** Second-nearest minus nearest OKLab distance: small where the choice of paint is a toss-up. */
+/** Second-nearest minus nearest linear-RGB distance: small where the choice of paint is a toss-up. */
 export function paintCertainty(paints: Paint[]): (v: Float64Array, at: number) => number {
   return (v, at) => {
-    const lab = labAt(v, at);
     let d1 = Infinity;
     let d2 = Infinity;
     for (const p of paints) {
-      const d = Math.sqrt(dist2(lab, p.lab));
+      const d = Math.sqrt(dist2At(v, at, p.linear));
       if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
     }
     return d2 - d1;
