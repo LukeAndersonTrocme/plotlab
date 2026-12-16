@@ -111,5 +111,10 @@ export function arrangement(curves: Curve[], v1: Vec, v2: Vec, reach: number, mi
     if (!had || d < had.d) classes.set(key, { face, d });
   }
   // One face per class fills one lattice cell, so repeat's unit area is the cell's area over the number of classes.
-  return repeat([...classes.values()].map((c) => c.face), v1, v2, reach);
+  const reps = [...classes.values()].map((c) => c.face);
+  const sum = reps.reduce((s, f) => s + polygonArea(f), 0);
+  if (Math.abs(sum - Math.abs(det)) > 1e-6 * Math.abs(det)) {
+    throw new Error(`Line pattern faces do not fill one lattice cell: ${reps.length} faces cover ${sum}, the cell is ${Math.abs(det)}.`);
+  }
+  return repeat(reps, v1, v2, reach);
 }

@@ -112,14 +112,18 @@ export const hex: UnitBuilder = (reach) =>
 
 // ---------------- ours, in bosny's manner ----------------
 
-/** One fixed table of turns per seed, so a tile's turn does not depend on reach. */
+/**
+ * One fixed table of turns per seed and stream, so a tile's turn does not depend on reach. Stream 0 is the square
+ * Truchets'; the hexagonal one draws from its own stream (as Python does), so the two patterns are not correlated.
+ */
 const TRUCHET_SIDE = 1024;
-let turns: { seed: number; bits: Uint8Array } | null = null;
-function turnTable(seed: number): Uint8Array {
-  if (turns?.seed !== seed) {
-    const rng = createRng(seed), bits = new Uint8Array(TRUCHET_SIDE * TRUCHET_SIDE);
+// Module-level cache of the last table built (1 MB); fitToFrame builds twice per call with the same seed.
+let turns: { seed: number; stream: number; bits: Uint8Array } | null = null;
+function turnTable(seed: number, stream = 0): Uint8Array {
+  if (turns?.seed !== seed || turns.stream !== stream) {
+    const rng = createRng(stream ? (Math.imul(seed, 0x9e3779b1) + stream) >>> 0 : seed), bits = new Uint8Array(TRUCHET_SIDE * TRUCHET_SIDE);
     for (let i = 0; i < bits.length; i++) bits[i] = rng() < 0.5 ? 0 : 1;
-    turns = { seed, bits };
+    turns = { seed, stream, bits };
   }
   return turns.bits;
 }
@@ -158,13 +162,15 @@ function truchetWith(corner: typeof arc): UnitBuilder {
 export const truchet: UnitBuilder = truchetWith(arc);
 export const zigzag: UnitBuilder = truchetWith(chord);
 
+const HEX_STREAM = 4;
+
 /**
  * Regular hexagons (side 1, corners left and right), each with arcs of radius 1/3 and 2/3 round three alternate
  * corners, one of the two ways at random: the concentric Truchet on hexagons. Seven faces a hexagon: a sector and a
  * band round each of the three corners, and the middle. Built a hexagon at a time, as the Truchet squares are.
  */
 export const hexTruchet: UnitBuilder = (reach, seed) => {
-  const bits = turnTable(seed);
+  const bits = turnTable(seed, HEX_STREAM);
   const n = Math.ceil(reach / 1.5) + 2, tiles: Position[][] = [];
   for (let i = -n; i <= n; i++) {
     for (let j = -2 * n; j <= 2 * n; j++) {
@@ -222,6 +228,7 @@ function spiralCells(turnCount: number): Position[][] {
 }
 
 /** Mean area of the spiral's cells with their centroid within 40 of the centre, in a fixed sample of 52 turns. */
+// Module-level cache: the sample does not depend on the frame or seed, so it is computed once per process.
 let spiralUnit = 0;
 function spiralUnitArea(): number {
   if (!spiralUnit) {
