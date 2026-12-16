@@ -43,21 +43,38 @@ function rows(rings: Position[][], spacing: number, angleDeg: number) {
   return { rows: out, back };
 }
 
-/** Parallel lines at `spacing` mm, `angleDeg` from horizontal, clipped to the rings. */
-export function hatch(rings: Position[][], spacing: number, angleDeg: number): Position[][] {
+/**
+ * Runs `make` on the rings moved so `origin` sits at (0, 0), then moves its paths back: the
+ * lattice then passes through `origin` (Fill's "Line up with each shape").
+ */
+function anchored(rings: Position[][], origin: Position, make: (rings: Position[][]) => Position[][]): Position[][] {
+  const [ox, oy] = origin;
+  if (!ox && !oy) return make(rings);
+  const moved = rings.map((r) => r.map(([x, y]): Position => [x! - ox!, y! - oy!]));
+  return make(moved).map((path) => path.map(([x, y]): Position => [x! + ox!, y! + oy!]));
+}
+
+/** Parallel lines at `spacing` mm, `angleDeg` from horizontal, clipped to the rings; one passes through `origin`. */
+export function hatch(rings: Position[][], spacing: number, angleDeg: number, origin: Position = [0, 0]): Position[][] {
   const sp = Math.max(MIN_SPACING, spacing);
-  const { rows: rs, back } = rows(rings, sp, angleDeg);
-  const out: Position[][] = [];
-  for (const { v, spans } of rs) for (const [u0, u1] of spans) out.push([back(u0, v), back(u1, v)]);
-  return out;
+  return anchored(rings, origin, (rs0) => {
+    const { rows: rs, back } = rows(rs0, sp, angleDeg);
+    const out: Position[][] = [];
+    for (const { v, spans } of rs) for (const [u0, u1] of spans) out.push([back(u0, v), back(u1, v)]);
+    return out;
+  });
 }
 
 /**
  * Dots on a square lattice inside the rings. Dots wider than a fine pen are drawn as small
- * closed circles; smaller ones are a single pen touch ([p, p]).
+ * closed circles; smaller ones are a single pen touch ([p, p]). One dot sits on `origin`.
  */
-export function dots(rings: Position[][], spacing: number, angleDeg: number, radiusMm: number): Position[][] {
+export function dots(rings: Position[][], spacing: number, angleDeg: number, radiusMm: number, origin: Position = [0, 0]): Position[][] {
   const sp = Math.max(MIN_SPACING, spacing);
+  return anchored(rings, origin, (rs0) => dotsAtOrigin(rs0, sp, angleDeg, radiusMm));
+}
+
+function dotsAtOrigin(rings: Position[][], sp: number, angleDeg: number, radiusMm: number): Position[][] {
   const { rows: rs, back } = rows(rings, sp, angleDeg);
   const out: Position[][] = [];
   for (const { v, spans } of rs) {

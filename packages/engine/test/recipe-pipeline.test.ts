@@ -163,4 +163,22 @@ describe("progress from slow steps (#114)", () => {
     const { recipe } = loadRecipe({ ...base, steps: [{ step: "slow" }] }, new StepRegistry([slow]));
     await expect(new Pipeline(new StepRegistry([slow])).run(img, recipe)).resolves.toBeTruthy();
   });
+  it("a step that draws at the pen's width reruns when a pen width changes; others stay cached (#117)", async () => {
+    const spy = vi.fn();
+    const pen = defineStep({
+      id: "pen", version: 1, title: "Pen", summary: "", input: "image", output: "image", cost: "live", help: "", params: {},
+      usesInkWidths: true,
+      run: (i) => { spy("pen"); return i; },
+    });
+    const reg = new StepRegistry([...makeRegistry(spy).list(), pen]);
+    const p = new Pipeline(reg);
+    // A fixed working resolution, so the width change doesn't rerun everything by itself.
+    const load = (widthMm: number, color = "#000") =>
+      loadRecipe({ ...base, workingMmPerPx: 0.2, inks: [{ id: "p", widthMm, color }], steps: [{ step: "a" }, { step: "pen" }] }, reg).recipe;
+    await p.run(img, load(0.3));
+    const wider = await p.run(img, load(1));
+    expect(wider.results.map((r) => r.cached)).toEqual([true, false]);
+    const recoloured = await p.run(img, load(1, "#f00"));
+    expect(recoloured.results.map((r) => r.cached)).toEqual([true, true]);
+  });
 });

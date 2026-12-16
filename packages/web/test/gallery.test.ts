@@ -36,7 +36,7 @@ describe("preset gallery", () => {
   });
 
   it("lists the everyday looks first; the single-line trace, dotted bands and experiments after (#110)", () => {
-    expect(presets.map((p) => p.id)).toEqual(["topo-hatch", "contours", "pixel-bands", "vector-mosaic", "cmyk-print", "atkinson-print", "centerline", "topo-dots", "turing", "turing-print", "stipple", "tsp-line"]);
+    expect(presets.map((p) => p.id)).toEqual(["topo-hatch", "contours", "pixel-bands", "vector-mosaic", "halftone", "filled-mosaic", "cmyk-print", "atkinson-print", "centerline", "topo-dots", "turing", "turing-print", "stipple", "tsp-line"]);
   });
 
   it("a preset with a slow step shows an example picture of the real result, which exists (#110)", () => {

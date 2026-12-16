@@ -79,6 +79,24 @@ const chains: Array<Omit<Preset, "steps"> & { steps: Array<Omit<RecipeStep, "id"
     steps: [s(tone), s(levels, { count: 5, smoothing: 0.5 }), s(cells, { mode: "scaled", cellMm: 4, threshold: 10, minSize: 15, maxSize: 95 }), s(order)],
   },
   {
+    id: "halftone",
+    title: "Halftone",
+    summary: "One dot per grid cell, bigger where the picture is darker, like a newspaper photo. Change the cell size in Grid cells and the dot in Fill (experimental).",
+    steps: [s(tone), s(cells, { mode: "outline", cellMm: 3, threshold: 3 }), s(fill, { kind: "single", alignToShape: true, skipLightest: false }), s(order)],
+  },
+  {
+    id: "filled-mosaic",
+    title: "Filled mosaic",
+    summary: "Vector mosaic's squares filled solid with ink: five sizes of square, one per tone (experimental).",
+    steps: [
+      s(tone),
+      s(levels, { count: 5, smoothing: 0.5 }),
+      s(cells, { mode: "scaled", cellMm: 4, threshold: 10, minSize: 15, maxSize: 95 }),
+      s(fill, { kind: "solid", skipLightest: false }),
+      s(order),
+    ],
+  },
+  {
     id: "cmyk-print",
     title: "CMYK print",
     summary: "Four inks, cyan, magenta, yellow and black, each hatched in four bands at its own print angle. Linked: one set of settings for all four.",
