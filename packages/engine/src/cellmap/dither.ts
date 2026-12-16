@@ -9,7 +9,7 @@ import { paintCertainty, paletteProjector, paletteQuantise, type Paint } from ".
 import { sampleCells } from "./rasterise.ts";
 import type { CellMap, CellTransfer, Kernel, Quantise } from "./types.ts";
 import { voronoiCells } from "./voronoi.ts";
-import { familyCells, type PatternName, type TilingName } from "./families/index.ts";
+import { familyCells, moireMap, type MoireOptions, type PatternName, type TilingName } from "./families/index.ts";
 
 export type CellFamily = "square" | "hex" | "triangle" | "voronoi" | "tiling" | "pattern" | "moire" | "dots";
 
@@ -45,6 +45,8 @@ export interface CellDitherOptions {
   tiling?: TilingName;
   /** Family "pattern" only: which pattern. Default "diamonds"; an unknown name gets the default. */
   pattern?: PatternName;
+  /** Family "moire" only: centres, spacing and the rest, over `DEFAULT_MOIRE`. The ring spacing sets the cell size: `cellMm` is not used. */
+  moire?: Partial<MoireOptions>;
 }
 
 export const MAX_CELLS = 250_000;
@@ -54,6 +56,7 @@ export const spacedThousands = (n: number) => String(n).replace(/\B(?=(\d{3})+(?
 
 /** Cut the frame into cells of the chosen family, refusing sizes that would make too many. */
 export function makeCellMap(frame: Frame, o: CellDitherOptions): CellMap {
+  if (o.family === "moire") return moireMap(frame, o.moire);
   if (!Number.isFinite(o.cellMm) || !(o.cellMm > 0)) throw new Error(`Cell size ${o.cellMm} mm is not a size. Use a number above zero.`);
   const n = Math.ceil((frame.widthMm * frame.heightMm) / (o.cellMm * o.cellMm));
   if (n > MAX_CELLS) throw new Error(`Cell size ${o.cellMm} mm makes about ${spacedThousands(n)} cells on this picture; the most is ${spacedThousands(MAX_CELLS)}. Make the cell size bigger.`);

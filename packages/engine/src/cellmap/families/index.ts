@@ -1,14 +1,16 @@
 /** The cell families beyond the classic grids: a registry of builders, and `familyCells` to cut a frame with one. */
 import type { Frame } from "../../types.ts";
 import { buildCellMap } from "../build.ts";
-import type { CellDitherOptions } from "../dither.ts";
+import { MAX_CELLS, spacedThousands, type CellDitherOptions } from "../dither.ts";
 import type { CellMap } from "../types.ts";
 import { fitToFrame, type UnitBuilder } from "./fit.ts";
 import { diamonds, diamondsTwo, flower, glass, hex, hexTruchet, spiral, truchet, zigzag } from "./lines.ts";
 import { archimedean, basketweave, dual, herringbone, scales, twoSquares } from "./periodic.ts";
+import { DEFAULT_MOIRE, moireCells, moireEstimate, type MoireOptions } from "./moire.ts";
 import { mixed, ripples, rings, spirals, squares, triangles, waves } from "./stacked.ts";
 
 export { placeDiscs } from "./dots.ts";
+export { DEFAULT_MOIRE, moireCells, moireEstimate, type MoireOptions } from "./moire.ts";
 export { fitToFrame, type UnitBuild, type UnitBuilder } from "./fit.ts";
 
 /** Every tiling in the gallery, in the gallery's order. Only those in `TILINGS` are built so far. */
@@ -91,5 +93,19 @@ export function familyCells(frame: Frame, o: Pick<CellDitherOptions, "family" | 
   else throw new Error(`The ${o.family} cell family is not available yet.`);
   const map = buildCellMap(fitToFrame(build, frame, o.cellMm, o.seed), frame, { tolMm: 1e-6 * o.cellMm });
   map.rowPitchMm = o.cellMm;
+  return map;
+}
+
+/**
+ * Cut the frame into moiré cells: `o` over `DEFAULT_MOIRE`. The ring spacing sets the cell size, so the cell count is
+ * estimated from the rings, and a spacing that would make more than `MAX_CELLS` is refused before anything is built.
+ */
+export function moireMap(frame: Frame, o: Partial<MoireOptions> = {}): CellMap {
+  const opts: MoireOptions = { ...DEFAULT_MOIRE };
+  for (const [k, v] of Object.entries(o)) if (v !== undefined) (opts as unknown as Record<string, unknown>)[k] = v;
+  const n = moireEstimate(frame, opts);
+  if (n > MAX_CELLS) throw new Error(`Ring spacing ${opts.spacingMm} mm makes about ${spacedThousands(n)} cells on this picture; the most is ${spacedThousands(MAX_CELLS)}. Make the ring spacing bigger.`);
+  const map = buildCellMap(moireCells(frame, opts), frame, { tolMm: 1e-6 * opts.spacingMm });
+  map.rowPitchMm = opts.spacingMm;
   return map;
 }
