@@ -64,14 +64,17 @@ describe("periodic tilings", () => {
     }
   });
 
-  it("a cell size over MAX_CELLS is refused with the existing message", () => {
-    const frame: Frame = { xMm: 0, yMm: 0, widthMm: 1000, heightMm: 1000 };
-    const n = Math.ceil((1000 * 1000) / (1.9 * 1.9));
-    expect(n).toBeGreaterThan(MAX_CELLS);
-    expect(() => makeCellMap(frame, { ...base, cellMm: 1.9, tiling: "cairo" })).toThrow(
-      `Cell size 1.9 mm makes about ${spacedThousands(n)} cells on this picture; the most is ${spacedThousands(MAX_CELLS)}. Make the cell size bigger.`,
+  it("a cell size just over MAX_CELLS is refused with the existing message, and one just under is not", () => {
+    // 500 x 500 mm at 1 mm is exactly MAX_CELLS by the estimate; a hair smaller makes it one more.
+    const frame: Frame = { xMm: 0, yMm: 0, widthMm: 500, heightMm: 500 };
+    const over = 0.999999, n = Math.ceil((500 * 500) / (over * over));
+    expect(n).toBe(MAX_CELLS + 1);
+    expect(() => makeCellMap(frame, { ...base, cellMm: over, tiling: "basketweave" })).toThrow(
+      `Cell size ${over} mm makes about ${spacedThousands(n)} cells on this picture; the most is ${spacedThousands(MAX_CELLS)}. Make the cell size bigger.`,
     );
-  });
+    // Just under (an estimate of exactly MAX_CELLS) builds: basketweave is the quickest tiling to build at this size.
+    expect(makeCellMap(frame, { ...base, cellMm: 1, tiling: "basketweave" }).polygons.length).toBeGreaterThan(MAX_CELLS * 0.99);
+  }, 30_000);
 
   it("an unknown tiling name falls back to the default", () => {
     const frame: Frame = { xMm: 0, yMm: 0, widthMm: 20, heightMm: 20 };

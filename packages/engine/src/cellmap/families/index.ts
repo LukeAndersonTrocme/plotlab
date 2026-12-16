@@ -8,7 +8,7 @@ import { archimedean, basketweave, dual, herringbone, scales, twoSquares } from 
 
 export { fitToFrame, type UnitBuild, type UnitBuilder } from "./fit.ts";
 
-/** Every tiling the paper's gallery has, in its order. Only those in `TILINGS` are built so far. */
+/** Every tiling in the gallery, in the gallery's order. Only those in `TILINGS` are built so far. */
 export type TilingName =
   | "3-6-3-6" | "4-8-8" | "3-12-12" | "4-6-12" | "3-4-6-4" | "3-3-3-4-4" | "3-3-4-3-4" | "3-3-3-3-6"
   | "rhombille" | "cairo" | "floret" | "kites"
@@ -37,7 +37,10 @@ const TILING_BUILDERS: Partial<Record<TilingName, { label: string; build: UnitBu
   scales: { label: "Fish scales", build: scales },
 };
 
-/** The tilings that are built, in the paper's order: the list the step's menu is made from. */
+/**
+ * The tilings that are built, in the gallery's order: the list the step's menu is made from. Labels are the Python
+ * gallery titles with `--` written as an en dash `–` (Ammann–Beenker, when it lands).
+ */
 export const TILINGS: ReadonlyArray<{ name: TilingName; label: string }> = Object.entries(TILING_BUILDERS).map(([name, t]) => ({ name: name as TilingName, label: t!.label }));
 
 /** Cut the frame into cells of one of the families in the registry (`tiling` so far). An unknown tiling gets the default. */

@@ -31,6 +31,12 @@ function edgeOverlap(a0: Position, a1: Position, b0: Position, b1: Position, tol
 
 type Box = readonly [number, number, number, number];
 
+/**
+ * How far the box tests reach: tol grown by a millionth, so a box test is never stricter than the float distance
+ * tests it guards (they round by about an ulp of the coordinates, far less than tol·1e-6 for any cell size in use).
+ */
+const boxSlack = (tol: number) => tol * (1 + 1e-6);
+
 /** Indices of the ring's edges (i → i+1) whose bounding box meets `box`, ascending. */
 function edgesIn(ring: Position[], box: Box): number[] {
   const out: number[] = [];
@@ -43,15 +49,15 @@ function edgesIn(ring: Position[], box: Box): number[] {
 
 /**
  * Relationship between two rings: shared edge length (0 if none) and whether they touch at all. `boxA` and `boxB`
- * are the rings' bounding boxes grown by tol. Only edges whose boxes meet the other ring's grown box are compared: any other pair overlaps by 0 and no vertex there is
+ * are the rings' bounding boxes grown by `boxSlack(tol)`. Only edges whose boxes meet the other ring's grown box are compared: any other pair overlaps by 0 and no vertex there is
  * within tol of the other ring, so the result is the same as comparing every pair, only faster for many-sided rings.
  */
 function relate(a: Position[], b: Position[], boxA: Box, boxB: Box, tol: number): Neighbour | null {
-  const ea = edgesIn(a, boxB), eb = edgesIn(b, boxA);
+  const ea = edgesIn(a, boxB), eb = edgesIn(b, boxA), slack = boxSlack(tol);
   let shared = 0;
   for (const i of ea) {
     const a0 = a[i]!, a1 = a[(i + 1) % a.length]!;
-    const ax0 = Math.min(a0[0], a1[0]) - tol, ax1 = Math.max(a0[0], a1[0]) + tol, ay0 = Math.min(a0[1], a1[1]) - tol, ay1 = Math.max(a0[1], a1[1]) + tol;
+    const ax0 = Math.min(a0[0], a1[0]) - slack, ax1 = Math.max(a0[0], a1[0]) + slack, ay0 = Math.min(a0[1], a1[1]) - slack, ay1 = Math.max(a0[1], a1[1]) + slack;
     for (const k of eb) {
       const b0 = b[k]!, b1 = b[(k + 1) % b.length]!;
       if (Math.max(b0[0], b1[0]) < ax0 || Math.min(b0[0], b1[0]) > ax1 || Math.max(b0[1], b1[1]) < ay0 || Math.min(b0[1], b1[1]) > ay1) continue;
@@ -64,13 +70,14 @@ function relate(a: Position[], b: Position[], boxA: Box, boxB: Box, tol: number)
 
 /** True when any vertex of one ring lies within tol of the other's boundary (edges listed in ea, eb; see `relate`). */
 function touchesAtVertex(a: Position[], ea: number[], b: Position[], eb: number[], tol: number): boolean {
+  const slack = boxSlack(tol);
   for (const [P, EP, Q, EQ] of [[a, ea, b, eb], [b, eb, a, ea]] as const) {
     // A vertex within tol of an edge of Q is an end of one of P's listed edges.
     for (const i of EP) {
       for (const p of [P[i]!, P[(i + 1) % P.length]!]) {
         for (const k of EQ) {
           const q0 = Q[k]!, q1 = Q[(k + 1) % Q.length]!;
-          if (p[0] < Math.min(q0[0], q1[0]) - tol || p[0] > Math.max(q0[0], q1[0]) + tol || p[1] < Math.min(q0[1], q1[1]) - tol || p[1] > Math.max(q0[1], q1[1]) + tol) continue;
+          if (p[0] < Math.min(q0[0], q1[0]) - slack || p[0] > Math.max(q0[0], q1[0]) + slack || p[1] < Math.min(q0[1], q1[1]) - slack || p[1] > Math.max(q0[1], q1[1]) + slack) continue;
           if (distToSegment(p, q0, q1) <= tol) return true;
         }
       }
@@ -90,7 +97,8 @@ export function findNeighbours(polygons: Position[][], tolMm: number): Neighbour
   const box = polygons.map((ring) => {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const [x, y] of ring) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
-    return [x0 - tolMm, y0 - tolMm, x1 + tolMm, y1 + tolMm] as const;
+    const pad = boxSlack(tolMm);
+    return [x0 - pad, y0 - pad, x1 + pad, y1 + pad] as const;
   });
   let w = 0;
   for (const b of box) w += (b[2] - b[0] + b[3] - b[1]) / 2;
