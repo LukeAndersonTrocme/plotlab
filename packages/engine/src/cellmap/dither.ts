@@ -96,7 +96,7 @@ export function cellDitherMonoOnMap(ink: ArrayLike<number>, grid: Grid, map: Cel
 
 /**
  * Dither linear RGB (3 per pixel of `grid`, row-major) over cells: each cell gets one of `paints`, the
- * nearest in OKLab, and passes on its error in linear RGB. Each cell's mean is first moved to the nearest colour the
+ * nearest in linear RGB, and passes on its error in linear RGB. Each cell's mean is first moved to the nearest colour the
  * paints can mix (error the paints cannot absorb would otherwise grow without bound). `target` is the raw mean linear
  * RGB, 3 per cell, so the colour lost to the palette can be measured.
  */

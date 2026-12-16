@@ -118,13 +118,32 @@ describe("cellDitherColour", () => {
       expectGreyKept(text, ["square", "hex"], ["scan"]);
     });
 
-    // Known open: with the clamp gone the error still runs away in Hilbert and priority order (red share 6-44%,
-    // running values in the hundreds), and Voronoi scan under the help palette gives 2.6% red. See final-fix-report.md.
-    // This flips to passing once matching is stable in every order; then make it a plain `it`.
-    it.fails(`flat grey under ${label} keeps the mean in every family and order (open: Hilbert, priority)`, () => {
-      expectGreyKept(text, ["square", "hex", "voronoi"], ORDERS);
-    });
+    if (label === "white, black, red") {
+      it(`flat grey under ${label} keeps the mean in every family and order`, () => {
+        expectGreyKept(text, ["square", "hex", "voronoi"], ORDERS);
+      });
+    } else {
+      // Known open: with linear-RGB matching (ADR 0017) a warm white leaves red nearer than white or black to the
+      // midtones the running error passes through, so Hilbert and priority order still give 3-4.5% red (OKLab gave
+      // 6-44%). A paint the target's mix doesn't need should not be chosen (MBVC, Shaked et al. 1996); then make
+      // this a plain `it`.
+      it.fails(`flat grey under ${label} keeps the mean in every family and order (open: MBVC)`, () => {
+        expectGreyKept(text, ["square", "hex", "voronoi"], ORDERS);
+      });
+    }
   }
+
+  it("flat grey under the help palette stays within 5% red and 0.03 of the mean in every family and order", () => {
+    const paints = parsePalette(GREY_PALETTES[1][1]), g = srgbToLinear(0.5);
+    for (const family of ["square", "hex", "voronoi"] as CellFamily[]) {
+      for (const order of ORDERS) {
+        const { map, assignment } = cellDitherColour(flatRgb(g, g, g), grid, { ...base, family, order }, paints);
+        const { share, mean } = summary(map, assignment, paints);
+        expect(share[2], `${family} ${order}: red share`).toBeLessThan(0.05);
+        for (let c = 0; c < 3; c++) expect(Math.abs(mean[c]! - g), `${family} ${order}: mean channel ${c}`).toBeLessThan(0.03);
+      }
+    }
+  });
 
   it("matches on the running colour as it is, outside 0..1, with no NaN and a valid paint", () => {
     const paints = parsePalette("#ffffff, #000000, #ff0000"), q = paletteQuantise(paints), cert = paintCertainty(paints);
