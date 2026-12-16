@@ -22,5 +22,6 @@ export * from "./defaults.ts";
 export * from "./svg.ts";
 export * from "./colour.ts";
 export * from "./cellmap/index.ts";
+export * from "./geometry/index.ts";
 export * from "./hpgl.ts";
 export * from "./chisel.ts";

@@ -114,7 +114,7 @@ function cellsMap(cells: CellsInput, frame: Frame): CellMap {
 
 /** Step params that only shape the cells `family` cuts, so a `--cells` run ignores them. `seed` still breaks ties in order "priority". */
 function ignoredWithCells(raw: Record<string, unknown>, order: string): string[] {
-  return ["family", "cellMm", "relax", "seed"].filter((k) => k in raw && !(k === "seed" && order === "priority"));
+  return ["family", "cellMm", "relax", "tiling", "seed"].filter((k) => k in raw && !(k === "seed" && order === "priority"));
 }
 
 /**
@@ -169,7 +169,7 @@ interface CellDitherRun { map: CellMap; assignment: Int32Array; paints: Paint[] 
 function cellDitherRun(img: RawImage, rawParams: Record<string, unknown>, widthMm: number, warn: (m: string) => void, cells?: CellsInput): CellDitherRun & { json: CellDitherJson | CellDitherColourJson } {
   const { values, issues } = resolveParams(cellDither.params, rawParams);
   // A bad value for an experimental param would silently run the default, so refuse it.
-  const bad = issues.find((i) => ["weights", "transfer", "zeta", "linear"].includes(i.param));
+  const bad = issues.find((i) => ["weights", "transfer", "zeta", "linear", "tiling"].includes(i.param));
   if (bad) throw new Error(`${bad.param}: ${bad.message}`);
   for (const i of issues) warn(`${i.param}: ${i.message}`);
   const frame: Frame = { xMm: 0, yMm: 0, widthMm, heightMm: (widthMm * img.height) / img.width };
@@ -184,6 +184,7 @@ function cellDitherRun(img: RawImage, rawParams: Record<string, unknown>, widthM
     params.family = "custom";
     delete params.cellMm;
     delete params.relax;
+    delete params.tiling;
   }
   const paints = parsePalette(values.palette);
   const givenMap = cells ? cellsMap(cells, frame) : undefined;
