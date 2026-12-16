@@ -7,8 +7,11 @@ interface ParamBase {
   label: string;
   /** One-line tooltip. Long-form help lives in the step's help.md. */
   help: string;
-  /** Show (and validate) this param only when another param has one of these values. */
-  visibleWhen?: { param: string; equals: Array<string | number | boolean> };
+  /**
+   * Show (and validate) this param only when another param has one of these values,
+   * or (with `orColumn`) when any row of a table has one of them in that column.
+   */
+  visibleWhen?: { param: string; equals: Array<string | number | boolean>; orColumn?: { param: string; column: string } };
 }
 
 export interface NumberParam extends ParamBase {
@@ -110,7 +113,12 @@ export function defaultParams<D extends ParamDecls>(decls: D): ParamValues<D> {
 export function isVisible(decls: ParamDecls, name: string, values: Record<string, unknown>): boolean {
   const d = decls[name];
   if (!d?.visibleWhen) return true;
-  return d.visibleWhen.equals.includes(values[d.visibleWhen.param] as never);
+  const { param, equals, orColumn } = d.visibleWhen;
+  if (equals.includes(values[param] as never)) return true;
+  if (!orColumn) return false;
+  const table = values[orColumn.param];
+  if (typeof table !== "object" || table === null) return false;
+  return Object.values(table as Record<string, Record<string, unknown> | null>).some((row) => equals.includes(row?.[orColumn.column] as never));
 }
 
 export interface ParamIssue {

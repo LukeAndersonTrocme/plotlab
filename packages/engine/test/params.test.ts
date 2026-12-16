@@ -88,3 +88,27 @@ describe("choice columns in tables", () => {
     expect(r.issues).toHaveLength(1);
   });
 });
+
+describe("isVisible via a table column", () => {
+  const decls = {
+    kind: { type: "enum", label: "Kind", help: "", options: [{ value: "lines", label: "Lines" }, { value: "dots", label: "Dots" }], default: "lines" },
+    dotSize: { type: "number", label: "Dot size", help: "", min: 0, max: 1, default: 0.5, visibleWhen: { param: "kind", equals: ["dots"], orColumn: { param: "overrides", column: "texture" } } },
+    overrides: {
+      type: "table",
+      label: "Overrides",
+      help: "",
+      rowLabel: "Band",
+      columns: { texture: { type: "choice", label: "Texture", options: [{ value: "lines", label: "Lines" }, { value: "dots", label: "Dots" }] } },
+      default: {},
+    },
+  } satisfies ParamDecls;
+  it("hidden when no row uses it", () => {
+    expect(isVisible(decls, "dotSize", { kind: "lines", overrides: {} })).toBe(false);
+  });
+  it("shown when a row uses it", () => {
+    expect(isVisible(decls, "dotSize", { kind: "lines", overrides: { "5": { texture: "dots" } } })).toBe(true);
+  });
+  it("hidden, without throwing, when the table is missing", () => {
+    expect(isVisible(decls, "dotSize", { kind: "lines" })).toBe(false);
+  });
+});
