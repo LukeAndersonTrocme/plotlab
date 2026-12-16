@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { applyStep, defaultParams, type GeoFeature, type Geometry, type Ink, type Position, type StepContext } from "@plotlab/engine";
+import { applyStep, defaultParams, isVisible, type GeoFeature, type Geometry, type Ink, type Position, type StepContext } from "@plotlab/engine";
 import { fill } from "../src/index.ts";
-import { bandPattern } from "../src/fill/index.ts";
+import { bandPattern, bandTexture } from "../src/fill/index.ts";
 import { FALLBACK_BANDS, shapeBands, shapeCentre, shapeTone } from "../src/fill/shapes.ts";
 
 const ink: Ink = { id: "k", name: "k", color: "#000", mix: "multiply", widthMm: 0.5 };
@@ -160,10 +160,61 @@ describe("fill v3 textures", () => {
     const ys = [...new Set(res.layers[0]!.features.features.slice(1).flatMap((f) => (f.geometry.coordinates as Position[]).map((p) => +p[1].toFixed(6))))].sort((a, b) => a - b);
     expect(ys[1]! - ys[0]!).toBeCloseTo(0.4);
   });
-  it("is version 4; v2 and v3 recipes migrate unchanged, and a v3 Solid recipe is told about the inset", () => {
-    expect(fill.version).toBe(4);
+  it("v2 and v3 recipes migrate unchanged, and a v3 Solid recipe is told about the inset", () => {
     expect(fill.migrate!(P, 2).params).toEqual(P);
     expect(fill.migrate!(P, 3).params).toEqual(P);
     expect(fill.migrate!({ ...P, kind: "solid" }, 3).note).toMatch(/half a pen inside/);
+  });
+});
+
+describe("a texture per band (#119)", () => {
+  const at = (out: GeoFeature[], level: number) => out.filter((f) => f.properties.level === level);
+  it("bandTexture falls back to kind", () => {
+    const p = { ...P, kind: "lines", overrides: { "5": { texture: "solid" } } };
+    expect(bandTexture(3, p)).toBe("lines");
+    expect(bandTexture(5, p)).toBe("solid");
+  });
+  it("a solid band among lines", async () => {
+    const shapes = [band(2, 0), band(3, 12)];
+    const mixed = await run(shapes, { overrides: { "3": { texture: "solid" } } });
+    expect(at(mixed, 3)).toEqual(at(await run(shapes, { kind: "solid" }), 3));
+    expect(at(mixed, 2)).toEqual(at(await run(shapes), 2));
+  });
+  it("paper band draws nothing but its outline", async () => {
+    const out = await run([band(2, 0), band(3, 12)], { outline: true, overrides: { "3": { texture: "paper" } } });
+    expect(at(out, 3).map((f) => f.geometry.type)).toEqual(["Polygon"]);
+    expect(at(out, 2).length).toBeGreaterThan(1);
+  });
+  it("band 1 row wins over skipLightest", async () => {
+    const out = await run([band(1, 0), band(2, 12)], { skipLightest: true, overrides: { "1": { texture: "dots" } } });
+    expect(at(out, 1).length).toBeGreaterThan(0);
+  });
+  it("cumulative skips non-stackable lighter bands", async () => {
+    const b = (level: number) => band(level, 12 * level, 4);
+    const withSolid2 = await run([b(2), b(3), b(4)], { cumulative: true, overrides: { "2": { texture: "solid" } } });
+    const without2 = await run([b(3), b(4)], { cumulative: true });
+    expect(at(withSolid2, 4)).toEqual(at(without2, 4));
+    expect(at(withSolid2, 4).length).toBeGreaterThan(at(await run([b(4)]), 4).length);
+  });
+  it("cumulative draws each lighter band in its own texture", async () => {
+    const b = (level: number) => band(level, 12 * level, 4);
+    const dots3 = await run([b(3), b(4)], { cumulative: true, overrides: { "3": { texture: "dots" } } });
+    const lines3 = await run([b(3), b(4)], { cumulative: true });
+    expect(at(dots3, 4).length).toBeGreaterThan(at(lines3, 4).length);
+  });
+  it("row for a missing band is harmless", async () => {
+    const shapes = [band(2, 0), band(3, 12)];
+    expect(await run(shapes, { overrides: { "9": { texture: "solid" } } })).toEqual(await run(shapes, { overrides: {} }));
+  });
+  it("is version 5; v4 recipes migrate unchanged", () => {
+    expect(fill.version).toBe(5);
+    const m = fill.migrate!(P, 4);
+    expect(m.params).toEqual(P);
+    expect(m.note).toBe("Fill can now use a different texture per band; nothing changes for this recipe.");
+  });
+  it("the table shows for every kind, and Dot size shows when a band uses dots", () => {
+    expect("visibleWhen" in fill.params.overrides).toBe(false);
+    expect(isVisible(fill.params, "dotSize", { ...P, kind: "lines", overrides: { "2": { texture: "dots" } } })).toBe(true);
+    expect(isVisible(fill.params, "dotSize", { ...P, kind: "lines" })).toBe(false);
   });
 });
