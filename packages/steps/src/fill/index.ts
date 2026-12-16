@@ -1,6 +1,7 @@
 import { defineStep, type GeoFeature, type Geometry, type Position } from "@plotlab/engine";
 import { help } from "../help.generated.ts";
 import { dots, hatch } from "./lattice.ts";
+import { shapeBands, shapeTone } from "./shapes.ts";
 
 export interface FillParams {
   kind: string;
@@ -130,26 +131,23 @@ export const fill = defineStep({
         // Print screen angles (when on) turn each ink's lattice, so the inks don't hatch alike.
         const turn = ctx.screenAngle?.(l.id, li) ?? 0;
         const polys = l.features.features.filter((f) => f.geometry.type === "Polygon");
-        const count = polys.reduce((m, f) => Math.max(m, Number(f.properties.level) || 0), 0);
-        const toneOf = (f: GeoFeature) => {
-          const lo = Number(f.properties.toneLo), hi = Number(f.properties.toneHi);
-          return Number.isFinite(lo) && Number.isFinite(hi) ? (lo + hi) / 2 : (Number(f.properties.level) || 1) / Math.max(1, count);
-        };
+        const { levelOf, count } = shapeBands(polys);
+        const toneOf = (f: GeoFeature) => shapeTone(f, count);
         // The tone of each level, for cumulative fills that borrow lighter bands' patterns.
         const levelTone = new Map<number, number>();
-        for (const f of polys) levelTone.set(Number(f.properties.level), toneOf(f));
+        for (const f of polys) if (!levelTone.has(levelOf(f))) levelTone.set(levelOf(f), toneOf(f));
         const out: GeoFeature[] = [];
         for (const f of l.features.features) {
           if (f.geometry.type !== "Polygon") {
             out.push(f);
             continue;
           }
-          const level = Number(f.properties.level) || 1;
+          const level = levelOf(f);
           if (params.outline) out.push(f);
           if (params.skipLightest && level <= 1) continue;
           const levelsToDraw = params.cumulative ? [...levelTone.keys()].filter((j) => j <= level && !(params.skipLightest && j <= 1)) : [level];
           for (const j of levelsToDraw) {
-            const t = levelTone.get(j) ?? toneOf(f);
+            const t = j === level ? toneOf(f) : (levelTone.get(j) ?? toneOf(f));
             const { spacing, angle: own } = bandPattern(j, t, count, params);
             const angle = own + turn;
             const rings = f.geometry.coordinates;

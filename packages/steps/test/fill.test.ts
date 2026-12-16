@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { applyStep, defaultParams, type GeoFeature, type Geometry, type Ink, type Position, type StepContext } from "@plotlab/engine";
 import { fill } from "../src/index.ts";
 import { bandPattern } from "../src/fill/index.ts";
+import { FALLBACK_BANDS, shapeBands, shapeTone } from "../src/fill/shapes.ts";
 
 const ink: Ink = { id: "k", name: "k", color: "#000", mix: "multiply", widthMm: 0.5 };
 const ctx: StepContext = { paper: { widthMm: 40, heightMm: 40 }, target: { kind: "plotter" }, inks: [ink], inkFor: () => ink, passOrder: "light-to-dark" };
@@ -86,3 +87,43 @@ describe("fill", () => {
   });
 });
 
+
+const cell = (tone: number, x = 0, y = 0, size = 10): GeoFeature => ({
+  type: "Feature",
+  geometry: { type: "Polygon", coordinates: [rect(x, y, size, size)] },
+  properties: { tone, col: 0, row: 0 },
+});
+
+describe("shapes", () => {
+  it("shapeTone reads the band's tone range, then tone, then level/count", () => {
+    const f = (properties: Record<string, unknown>): GeoFeature => ({ type: "Feature", geometry: { type: "Polygon", coordinates: [rect(0, 0, 1, 1)] }, properties });
+    expect(shapeTone(f({ toneLo: 0.2, toneHi: 0.4, tone: 0.9, level: 1 }), 4)).toBeCloseTo(0.3);
+    expect(shapeTone(f({ tone: 0.7, level: 1 }), 4)).toBe(0.7);
+    expect(shapeTone(f({ level: 2 }), 4)).toBe(0.5);
+  });
+  it("shapeBands keeps Bands' own levels", () => {
+    const { levelOf, count } = shapeBands([band(1, 0), band(3, 12)]);
+    expect(count).toBe(3);
+    expect(levelOf(band(3, 12))).toBe(3);
+  });
+  it("shapeBands puts shapes without a level into 5 even darkness bands", () => {
+    const cs = [0.1, 0.3, 0.5, 0.7, 0.9, 1, 0].map((t) => cell(t));
+    const { levelOf, count } = shapeBands(cs);
+    expect(count).toBe(FALLBACK_BANDS);
+    expect(cs.map(levelOf)).toEqual([1, 2, 3, 4, 5, 5, 1]);
+  });
+});
+
+describe("fill on Grid cells", () => {
+  it("a mosaic square gets lines (not a blank page)", async () => {
+    const out = await run([cell(0.7)]);
+    expect(out.filter((f) => f.geometry.type === "LineString").length).toBeGreaterThan(0);
+  });
+  it("continuous-tone cells: no throw, darker squares get more lines", async () => {
+    const cs = Array.from({ length: 300 }, (_, i) => cell(i / 300, (i % 20) * 10, Math.floor(i / 20) * 10));
+    const out = await run(cs, { skipLightest: false });
+    const linesIn = (x: number, y: number) => out.filter((f) => { const [p] = f.geometry.coordinates as Position[]; return p![0] >= x && p![0] <= x + 10 && p![1] >= y && p![1] <= y + 10; }).length;
+    // i = 299 is darkest (x 190, y 140); i = 90 is tone 0.3 (x 100, y 40).
+    expect(linesIn(190, 140)).toBeGreaterThan(linesIn(100, 40));
+  });
+});
