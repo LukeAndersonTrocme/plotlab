@@ -97,6 +97,18 @@ const chains: Array<Omit<Preset, "steps"> & { steps: Array<Omit<RecipeStep, "id"
     ],
   },
   {
+    id: "mixed-bands",
+    title: "Mixed bands",
+    summary: "Topographic hatching with a different texture per band: the darkest solid, the lightest dots (experimental).",
+    steps: [
+      s(tone),
+      s(levels, { count: 6, smoothing: 0.8 }),
+      s(bands, { simplify: 0.2 }),
+      s(fill, { mapping: "cycle", cumulative: true, minSpacing: 0.7, maxSpacing: 2.4, overrides: { "6": { texture: "solid" }, "2": { texture: "dots" } } }),
+      s(order),
+    ],
+  },
+  {
     id: "cmyk-print",
     title: "CMYK print",
     summary: "Four inks, cyan, magenta, yellow and black, each hatched in four bands at its own print angle. Linked: one set of settings for all four.",

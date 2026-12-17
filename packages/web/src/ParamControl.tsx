@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { randomSeed, type NumberParam, type ParamDecl, type TableParam } from "@plotlab/engine";
+import { randomSeed, type NumberParam, type ParamDecl, type TableColumn, type TableParam, type TableValue } from "@plotlab/engine";
 import { fromSlider, SLIDER_STEPS, toSlider, typedValue } from "./sliderScale.ts";
 
 const UNIT: Record<string, string> = { mm: "mm", "%": "%", deg: "°", px: "px", s: "s", "": "" };
@@ -117,7 +117,7 @@ export function ParamControl(props: {
       </div>
     );
   }
-  if (d.type === "table") return <TableControl decl={d} value={value as Record<string, Record<string, number>>} onCommit={props.onCommit} label={label} />;
+  if (d.type === "table") return <TableControl decl={d} value={value as TableValue} onCommit={props.onCommit} label={label} />;
   if (d.type === "enum") {
     return (
       <div className="param" title={d.help}>
@@ -174,8 +174,11 @@ function NumberField(props: { decl: NumberParam; value: number; onCommit: (v: nu
   );
 }
 
+/** The value a new row starts with in its first column. */
+const firstCell = (c: TableColumn): number | string => (c.type === "choice" ? c.options[0]!.value : c.min);
+
 /** Per-row overrides (e.g. one band's spacing). Blank cells use the step's other settings. */
-function TableControl(props: { decl: TableParam; value: Record<string, Record<string, number>>; onCommit: (v: unknown) => void; label: JSX.Element }) {
+function TableControl(props: { decl: TableParam; value: TableValue; onCommit: (v: unknown) => void; label: JSX.Element }) {
   const { decl: d } = props;
   const value = props.value ?? {};
   const rows = Object.keys(value).sort((a, b) => Number(a) - Number(b));
@@ -183,7 +186,7 @@ function TableControl(props: { decl: TableParam; value: Record<string, Record<st
   const setCell = (row: string, col: string, raw: string) => {
     const next = { ...value, [row]: { ...value[row] } };
     if (raw === "") delete next[row]![col];
-    else next[row]![col] = Number(raw);
+    else next[row]![col] = d.columns[col]?.type === "choice" ? raw : Number(raw);
     if (!Object.keys(next[row]!).length) delete next[row];
     props.onCommit(next);
   };
@@ -199,7 +202,7 @@ function TableControl(props: { decl: TableParam; value: Record<string, Record<st
               {cols.map(([k, c]) => (
                 <th key={k}>
                   {c.label}
-                  {c.unit ? ` (${c.unit})` : ""}
+                  {c.type !== "choice" && c.unit ? ` (${c.unit})` : ""}
                 </th>
               ))}
               <th />
@@ -222,7 +225,19 @@ function TableControl(props: { decl: TableParam; value: Record<string, Record<st
                     }}
                   />
                 </td>
-                {cols.map(([k, c]) => (
+                {cols.map(([k, c]) =>
+                  c.type === "choice" ? (
+                    <td key={k}>
+                      <select className="tiny" aria-label={`${d.rowLabel} ${row} ${c.label}`} value={String(value[row]?.[k] ?? "")} onChange={(e) => setCell(row, k, e.target.value)}>
+                        <option value="">–</option>
+                        {c.options.map((o) => (
+                          <option key={o.value} value={o.value}>
+                            {o.label}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                  ) : (
                   <td key={k}>
                     <input
                       className="num tiny"
@@ -235,7 +250,8 @@ function TableControl(props: { decl: TableParam; value: Record<string, Record<st
                       onBlur={(e) => setCell(row, k, e.target.value)}
                     />
                   </td>
-                ))}
+                  ),
+                )}
                 <td>
                   <button
                     className="icon"
@@ -253,7 +269,7 @@ function TableControl(props: { decl: TableParam; value: Record<string, Record<st
           </tbody>
         </table>
       )}
-      <button onClick={() => props.onCommit({ ...value, [nextRow]: { [cols[0]![0]]: cols[0]![1].min } })}>+ Override a {d.rowLabel.toLowerCase()}</button>
+      <button onClick={() => props.onCommit({ ...value, [nextRow]: { [cols[0]![0]]: firstCell(cols[0]![1]) } })}>+ Override a {d.rowLabel.toLowerCase()}</button>
     </div>
   );
 }

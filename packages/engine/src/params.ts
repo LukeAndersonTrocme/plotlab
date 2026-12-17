@@ -7,8 +7,11 @@ interface ParamBase {
   label: string;
   /** One-line tooltip. Long-form help lives in the step's help.md. */
   help: string;
-  /** Show (and validate) this param only when another param has one of these values and is itself shown. */
-  visibleWhen?: { param: string; equals: Array<string | number | boolean> };
+  /**
+   * Show (and validate) this param only when another param has one of these values and is itself shown,
+   * or (with `orColumn`) when any row of a table has one of them in that column.
+   */
+  visibleWhen?: { param: string; equals: Array<string | number | boolean>; orColumn?: { param: string; column: string } };
 }
 
 export interface NumberParam extends ParamBase {
@@ -50,13 +53,27 @@ export interface TextParam extends ParamBase {
   placeholder?: string;
 }
 
-export interface TableColumn {
+/** A number cell. A column with no `type` is a number column. */
+export interface NumberColumn {
+  type?: "number";
   label: string;
   min: number;
   max: number;
   step?: number;
   unit?: NumberParam["unit"];
 }
+
+/** A cell that picks one value from a list. */
+export interface ChoiceColumn {
+  type: "choice";
+  label: string;
+  options: Array<{ value: string; label: string }>;
+}
+
+export type TableColumn = NumberColumn | ChoiceColumn;
+
+/** A table's value: row key ("3") → column → cell. */
+export type TableValue = Record<string, Record<string, number | string>>;
 
 /**
  * Per-row overrides, e.g. settings for band 3. The value maps a row key ("3") to the
@@ -66,7 +83,7 @@ export interface TableParam extends ParamBase {
   type: "table";
   rowLabel: string;
   columns: Record<string, TableColumn>;
-  default: Record<string, Record<string, number>>;
+  default: TableValue;
 }
 
 export type ParamDecl = NumberParam | BooleanParam | EnumParam | TextParam | TableParam;
@@ -83,7 +100,7 @@ export type ParamValues<D extends ParamDecls> = {
         : D[K] extends TextParam
           ? string
           : D[K] extends TableParam
-            ? Record<string, Record<string, number>>
+            ? TableValue
             : never;
 };
 
@@ -98,7 +115,12 @@ export function isVisible(decls: ParamDecls, name: string, values: Record<string
   const d = decls[name];
   if (!d?.visibleWhen || seen.has(name)) return true;
   seen.add(name);
-  return d.visibleWhen.equals.includes(values[d.visibleWhen.param] as never) && isVisible(decls, d.visibleWhen.param, values, seen);
+  const { param, equals, orColumn } = d.visibleWhen;
+  if (equals.includes(values[param] as never)) return isVisible(decls, param, values, seen);
+  if (!orColumn) return false;
+  const table = values[orColumn.param];
+  if (typeof table !== "object" || table === null) return false;
+  return Object.values(table as Record<string, Record<string, unknown> | null>).some((row) => equals.includes(row?.[orColumn.column] as never));
 }
 
 export interface ParamIssue {
@@ -154,14 +176,19 @@ export function resolveParams<D extends ParamDecls>(
           values[k] = d.default;
           break;
         }
-        const table: Record<string, Record<string, number>> = {};
+        const table: TableValue = {};
         for (const [row, cols] of Object.entries(v as Record<string, unknown>)) {
           if (typeof cols !== "object" || cols === null) continue;
-          const out: Record<string, number> = {};
+          const out: Record<string, number | string> = {};
           for (const [col, x] of Object.entries(cols as Record<string, unknown>)) {
             const c = d.columns[col];
             if (!c) {
               issues.push({ param: k, message: `row ${row}: unknown column "${col}"` });
+              continue;
+            }
+            if (c.type === "choice") {
+              if (typeof x === "string" && c.options.some((o) => o.value === x)) out[col] = x;
+              else issues.push({ param: k, message: `row ${row}: ${col} must be one of ${c.options.map((o) => o.value).join(", ")}, got ${JSON.stringify(x)}` });
               continue;
             }
             if (typeof x !== "number" || Number.isNaN(x)) {
