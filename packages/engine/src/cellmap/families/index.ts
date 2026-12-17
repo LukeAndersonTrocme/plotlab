@@ -57,7 +57,7 @@ const TILING_BUILDERS: Record<TilingName, { label: string; build: UnitBuilder }>
  * The tilings that are built, in the gallery's order: the list the step's menu is made from. Labels are the Python
  * gallery titles with `--` written as an en dash `–` (Ammann–Beenker).
  */
-export const TILINGS: ReadonlyArray<{ name: TilingName; label: string }> = Object.entries(TILING_BUILDERS).map(([name, t]) => ({ name: name as TilingName, label: t!.label }));
+export const TILINGS: ReadonlyArray<{ name: TilingName; label: string }> = Object.entries(TILING_BUILDERS).map(([name, t]) => ({ name: name as TilingName, label: t.label }));
 
 /** Every pattern drawn from lines: bosny's five, then ours. Only those in `PATTERNS` are built so far. */
 export type PatternName =

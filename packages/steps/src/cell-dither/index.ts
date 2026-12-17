@@ -55,7 +55,7 @@ export const cellDither = defineStep({
     tiling: {
       type: "enum",
       label: "Tiling",
-      help: "Experimental. Which tiling cuts the picture: the shape and arrangement of the cells, such as the pentagons of Cairo or the offset bricks of herringbone. Penrose rhombs, Penrose kites and darts, Ammann–Beenker and the hat never repeat themselves, so the grain has no regular rows. The last four are puzzle-like: jigsaw pieces, L shapes, plus shapes, and a quadtree of squares split into quarters at random, so big and small squares mix. The jigsaw, L shapes and quadtree change with the seed. Cell size still sets roughly how many cells there are.",
+      help: "Experimental. Which tiling cuts the picture: the shape and arrangement of the cells, such as the pentagons of Cairo or the offset bricks of herringbone. Penrose rhombs, Penrose kites and darts, Ammann–Beenker and the hat never repeat themselves, so the grain has no regular rows. The last four are jigsaw pieces, L-trominoes (L shapes of three squares), plus pentominoes (plus shapes of five squares) and a quadtree: squares split into quarters at random, so big and small squares mix. The jigsaw, L-trominoes and quadtree change with the seed. Cell size still sets roughly how many cells there are.",
       options: TILINGS.map((t) => ({ value: t.name, label: t.label })),
       default: DEFAULT_TILING,
       visibleWhen: { param: "family", equals: ["tiling"] },

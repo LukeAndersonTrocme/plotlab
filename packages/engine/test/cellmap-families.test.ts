@@ -162,15 +162,14 @@ describe("irregular tilings", () => {
     expect(Math.abs(got.mean - want.mean)).toBeLessThanOrEqual(0.05 * want.mean);
   });
 
-  it("jigsaw matches the paper's own builder with the tab head at 0.29", () => {
-    // The fixture's 941 cells come from the paper's tab head at 0.3 deep, where two heads bulging into one piece from
-    // neighbouring sides pinch it at a point, and the frame's cut splits the pinched edge pieces in two. The paper's
-    // mosaics.py with the head at 0.29 makes 892 cells on the fixture frame for each of seeds 1 to 8.
-    for (const seed of [1, 2]) {
-      const got = stats(fixtureFrame, "jigsaw", seed);
-      expect(got.count, `seed ${seed}`).toBe(892);
-      expect(got.areaSum, `seed ${seed}`).toBeCloseTo(1600, 6);
-    }
+  it("jigsaw matches the Python builder with the tab head at 0.29", () => {
+    // At the Python's head depth of 0.3, two tabs bulging into one piece from neighbouring sides meet corner to corner
+    // and pinch it at a point; the port's head is 0.29. These are the Python builder's statistics with the head at 0.29
+    // on the fixture frame, seed 2 (its sampled unit area comes out at 1, the port's by construction).
+    const want = { count: 892, areaSum: 1600, mean: 1.7937219730941707, p10: 0.012750000000000039, p50: 2.2499999999999987, p90: 2.6640000000000006 };
+    const got = stats(fixtureFrame, "jigsaw", 2);
+    expect(got.count).toBe(want.count);
+    for (const k of ["areaSum", "mean", "p10", "p50", "p90"] as const) expect(got[k], k).toBeCloseTo(want[k], 6);
   });
 
   it("quadtree: over seeds 1 to 4, the mean count and cell area match the paper's over seeds 1 to 8", () => {

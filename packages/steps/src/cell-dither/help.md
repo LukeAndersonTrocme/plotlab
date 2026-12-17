@@ -25,10 +25,11 @@ screens…)
   Cairo, the rhombs of the rhombille or the offset bricks of herringbone. Each gives the
   picture a different grain: the same tones, built from different cell shapes. Penrose
   rhombs, Penrose kites and darts, Ammann–Beenker and the hat never repeat themselves, so
-  their grain has no regular rows or columns to catch the eye. The last four are
-  puzzle-like: jigsaw pieces, L shapes of three squares, plus shapes of five, and a
-  quadtree, squares split into quarters at random so big and small squares mix. The
-  jigsaw, L shapes and quadtree are laid out at random, so the seed changes them. The tiling
+  their grain has no regular rows or columns to catch the eye. The last four are jigsaw
+  pieces, L-trominoes (L shapes of three squares), plus pentominoes (plus shapes of five
+  squares) and a quadtree: squares split into quarters at random, so big and small
+  squares mix. The jigsaw, L-trominoes and quadtree are laid out at random, so the seed
+  changes them. The tiling
   family is **experimental**, so which tilings are offered, and how they look, may change.
   Cell size still sets about how many cells there are.
 - **Pattern (patterns only):** which pattern of lines cuts the picture. bosny's own
