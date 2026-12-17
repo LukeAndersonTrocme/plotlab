@@ -11,27 +11,35 @@ import type { UnitBuild, UnitBuilder } from "./fit.ts";
 export type Vec = readonly [number, number];
 const R3 = Math.sqrt(3);
 
-/** Lattice vectors i·v1 + j·v2 no longer than reach. */
-export function lattice(v1: Vec, v2: Vec, reach: number): Vec[] {
+/** The rectangle [−hx, hx] × [−hy, hy] grown by m all round, or undefined when there is no rectangle. */
+export const grow = (half: readonly [number, number] | undefined, m: number): readonly [number, number] | undefined =>
+  half && [half[0] + m, half[1] + m];
+
+/** Lattice vectors i·v1 + j·v2 no longer than reach, and inside the rectangle [−box[0], box[0]] × [−box[1], box[1]] when given. */
+export function lattice(v1: Vec, v2: Vec, reach: number, box?: readonly [number, number]): Vec[] {
   const det = Math.abs(v1[0] * v2[1] - v1[1] * v2[0]);
   const ni = Math.ceil((reach * Math.hypot(...v2)) / det), nj = Math.ceil((reach * Math.hypot(...v1)) / det);
   const out: Vec[] = [];
   for (let i = -ni; i <= ni; i++) {
     for (let j = -nj; j <= nj; j++) {
       const x = i * v1[0] + j * v2[0], y = i * v1[1] + j * v2[1];
-      if (Math.hypot(x, y) <= reach) out.push([x, y]);
+      if (Math.hypot(x, y) <= reach && (!box || (Math.abs(x) <= box[0] && Math.abs(y) <= box[1]))) out.push([x, y]);
     }
   }
   return out;
 }
 
-/** Copies of `tiles` (which fill one lattice cell) at every lattice vector, turned by `turn` radians. */
-export function repeat(tiles: Position[][], v1: Vec, v2: Vec, reach: number, turn = 0): UnitBuild {
+/**
+ * Copies of `tiles` (which fill one lattice cell) at every lattice vector, turned by `turn` radians. With `half`, only
+ * the copies that can meet that rectangle: every point of a copy is within `pad` of its turned lattice vector.
+ */
+export function repeat(tiles: Position[][], v1: Vec, v2: Vec, reach: number, turn = 0, half?: readonly [number, number]): UnitBuild {
   let pad = 0;
   for (const t of tiles) for (const [x, y] of t) pad = Math.max(pad, Math.hypot(x, y));
   const c = Math.cos(turn), s = Math.sin(turn);
   const out: Position[][] = [];
   for (const [dx, dy] of lattice(v1, v2, reach + 2 * pad)) {
+    if (half && (Math.abs(dx * c - dy * s) > half[0] + pad || Math.abs(dx * s + dy * c) > half[1] + pad)) continue;
     for (const t of tiles) out.push(t.map(([x, y]): Position => [(x + dx) * c - (y + dy) * s, (x + dx) * s + (y + dy) * c]));
   }
   return { tiles: out, unitArea: Math.abs(v1[0] * v2[1] - v1[1] * v2[0]) / tiles.length };
@@ -93,14 +101,16 @@ function cornersPerCell(corners: Position[], v1: Vec, v2: Vec): number {
  * 1e-6 are merged (3.12.12 corners sit on two dodecagons), corners one unit apart are joined, and the region finder
  * cuts the edges into faces.
  */
-function faces(config: ArchimedeanName, reach: number): { faces: Position[][]; faceArea: number; cornerArea: number } {
+function faces(config: ArchimedeanName, reach: number, half?: readonly [number, number]): { faces: Position[][]; faceArea: number; cornerArea: number } {
   const { corners, v1, v2 } = vertexSet(config);
   const xs: number[] = [], ys: number[] = [];
   const buckets = new Map<number, number[]>();
   const key = (gx: number, gy: number) => (gx + 1_000_000) * 2_000_003 + (gy + 1_000_000);
   const segments: { points: Position[]; closed: boolean }[] = [];
   const near = 1 + 1e-6, BUCKET = 1.01; // buckets wider than `near`, so joined corners are never two buckets apart
-  for (const [dx, dy] of lattice(v1, v2, reach + 10)) {
+  // The faces the region finder cuts are whole only well inside the corners joined, so the corners run 10 past the
+  // rectangle as they run 10 past the disc.
+  for (const [dx, dy] of lattice(v1, v2, reach + 10, grow(half, 10))) {
     for (const [cx, cy] of corners) {
       const x = cx + dx, y = cy + dy, gx = Math.floor(x / BUCKET), gy = Math.floor(y / BUCKET);
       let repeat = false;
@@ -132,8 +142,8 @@ function faces(config: ArchimedeanName, reach: number): { faces: Position[][]; f
 }
 
 export function archimedean(config: ArchimedeanName): UnitBuilder {
-  return (reach) => {
-    const f = faces(config, reach);
+  return (reach, _seed, half) => {
+    const f = faces(config, reach, half);
     return { tiles: f.faces, unitArea: f.faceArea };
   };
 }
@@ -141,8 +151,8 @@ export function archimedean(config: ArchimedeanName): UnitBuilder {
 /** The Laves dual: one tile per corner, through the centres of the faces around it. */
 export function dual(config: ArchimedeanName): UnitBuilder {
   const degree = config.split("-").length;
-  return (reach) => {
-    const f = faces(config, reach + 4);
+  return (reach, _seed, half) => {
+    const f = faces(config, reach + 4, grow(half, 4));
     const index = new PointIndex(f.faces.length * 4);
     const around: Position[][] = [];
     for (const face of f.faces) {
@@ -169,12 +179,12 @@ export function dual(config: ArchimedeanName): UnitBuilder {
 // ---------------- floors and walls ----------------
 
 /** n × 1 bricks, laid as stairs and turned 45 degrees so the zigzags run upright. */
-export const herringbone: UnitBuilder = (reach) => repeat([rect(0, 0, 3, 1), rect(0, 1, 1, 3)], [1, 1], [6, 0], reach, Math.PI / 4);
+export const herringbone: UnitBuilder = (reach, _seed, half) => repeat([rect(0, 0, 3, 1), rect(0, 1, 1, 3)], [1, 1], [6, 0], reach, Math.PI / 4, half);
 
-export const basketweave: UnitBuilder = (reach) =>
-  repeat([rect(0, 0, 2, 1), rect(0, 1, 2, 1), rect(2, 0, 1, 2), rect(3, 0, 1, 2)], [2, 2], [4, 0], reach);
+export const basketweave: UnitBuilder = (reach, _seed, half) =>
+  repeat([rect(0, 0, 2, 1), rect(0, 1, 2, 1), rect(2, 0, 1, 2), rect(3, 0, 1, 2)], [2, 2], [4, 0], reach, 0, half);
 
-export const twoSquares: UnitBuilder = (reach) => repeat([rect(0, 0, 2, 2), rect(2, 0, 1, 1)], [2, 1], [-1, 2], reach);
+export const twoSquares: UnitBuilder = (reach, _seed, half) => repeat([rect(0, 0, 2, 2), rect(2, 0, 1, 1)], [2, 1], [-1, 2], reach, 0, half);
 
 /**
  * Equal discs (48-gons) in offset rows, each tucked under the row above: a scale is the disc at the origin less the
@@ -192,4 +202,4 @@ const SCALE: Position[] = (() => {
   return ring;
 })();
 
-export const scales: UnitBuilder = (reach) => repeat([SCALE], [2, 0], [1, 1], reach);
+export const scales: UnitBuilder = (reach, _seed, half) => repeat([SCALE], [2, 0], [1, 1], reach, 0, half);

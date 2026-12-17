@@ -20,18 +20,18 @@ const CRUMB = 1e-9;
 // glass repeat on a centred square lattice: a motif at the centre and one at each corner of the picture.
 
 /** Diamonds 50 px apart round each motif, the outer one shared with the four nearest motifs, and axis segments joining the third diamond to the shared one. */
-export const diamonds: UnitBuilder = (reach) =>
-  arrangement([...[50, 100, 150, 200].map(diamond), ...axes(150, 200)], [200, 200], [200, -200], reach, CRUMB);
+export const diamonds: UnitBuilder = (reach, _seed, half) =>
+  arrangement([...[50, 100, 150, 200].map(diamond), ...axes(150, 200)], [200, 200], [200, -200], reach, CRUMB, half);
 
 /** Two diamonds round each motif, the outer one shared. */
-export const diamondsTwo: UnitBuilder = (reach) => arrangement([diamond(50), diamond(100)], [100, 100], [100, -100], reach, CRUMB);
+export const diamondsTwo: UnitBuilder = (reach, _seed, half) => arrangement([diamond(50), diamond(100)], [100, 100], [100, -100], reach, CRUMB, half);
 
 /**
  * Round each motif: a disc (r 47); a ring (r 147) whose overlaps with the four diagonal neighbours' rings are cut off
  * by straight chords; a twelve-pointed star through the ring's axis points; short arcs (r 100) across each axis, ending
  * on the star; and the cross, broken by the arcs' triangles, running out to the midpoints between motifs.
  */
-export const glass: UnitBuilder = (reach) => {
+export const glass: UnitBuilder = (reach, _seed, half) => {
   const r0 = 47, ring = 147, arcR = 100, phi = Math.atan2(37, 93), gap = 200;
   const curves: Curve[] = [circle(0, 0, r0), ...axes(r0, arcR), ...axes(ring, gap)];
   const h = Math.sqrt(ring ** 2 - 2 * (gap / 2) ** 2); // half chord: the chord sits midway between centres 200√2 apart
@@ -53,7 +53,7 @@ export const glass: UnitBuilder = (reach) => {
     curves.push({ points: as.map((a): Position => [arcR * Math.cos(t + a), arcR * Math.sin(t + a)]), closed: false });
   }
   curves.push({ points: star, closed: true });
-  return arrangement(curves, [gap, gap], [gap, -gap], reach, CRUMB);
+  return arrangement(curves, [gap, gap], [gap, -gap], reach, CRUMB, half);
 };
 
 /**
@@ -107,8 +107,8 @@ function crossAt(p: Position, q: Position, a: Position, b: Position): number | n
 }
 
 /** Hexagons with corners left and right, edge to edge, on a 300 × 200 repeat: about 15% taller than regular ones. */
-export const hex: UnitBuilder = (reach) =>
-  repeat([[[100, 0], [50, 100], [-50, 100], [-100, 0], [-50, -100], [50, -100]]], [150, 100], [0, 200], reach);
+export const hex: UnitBuilder = (reach, _seed, half) =>
+  repeat([[[100, 0], [50, 100], [-50, 100], [-100, 0], [-50, -100], [50, -100]]], [150, 100], [0, 200], reach, 0, half);
 
 // ---------------- ours, in bosny's manner ----------------
 
@@ -134,13 +134,15 @@ const turnAt = (bits: Uint8Array, i: number, j: number) => bits[pyMod(i, TRUCHET
  * one of the two ways at random. They end a third of the way along each edge, so they run on into the next tile as
  * ribbons; the tile edges are cell edges, which keeps every cell tile-sized. Five faces a tile: round each of the two
  * corners a sector and a band, and the middle between them. These are the faces the region finder cuts from the grid
- * lines and arcs (every edge is cut at 1/3 and 2/3 only), built a tile at a time.
+ * lines and arcs (every edge is cut at 1/3 and 2/3 only), built a tile at a time: over the square round the disc,
+ * or just the unit squares that meet the rectangle when there is one.
  */
 function truchetWith(corner: typeof arc): UnitBuilder {
-  return (reach, seed): UnitBuild => {
+  return (reach, seed, half): UnitBuild => {
     const n = Math.ceil(reach) + 1, bits = turnTable(seed), tiles: Position[][] = [];
-    for (let i = -n; i < n; i++) {
-      for (let j = -n; j < n; j++) {
+    const ni = half ? Math.min(n, Math.ceil(half[0]) + 1) : n, nj = half ? Math.min(n, Math.ceil(half[1]) + 1) : n;
+    for (let i = -ni; i < ni; i++) {
+      for (let j = -nj; j < nj; j++) {
         // The tile's corners counter-clockwise from (i, j), and which two (opposite) get the arcs.
         const square: Position[] = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]];
         const first = turnAt(bits, i, j) ? 0 : 1;
@@ -169,13 +171,18 @@ const HEX_STREAM = 4;
  * corners, one of the two ways at random: the concentric Truchet on hexagons. Seven faces a hexagon: a sector and a
  * band round each of the three corners, and the middle. Built a hexagon at a time, as the Truchet squares are.
  */
-export const hexTruchet: UnitBuilder = (reach, seed) => {
+export const hexTruchet: UnitBuilder = (reach, seed, half) => {
   const bits = turnTable(seed, HEX_STREAM);
   const n = Math.ceil(reach / 1.5) + 2, tiles: Position[][] = [];
-  for (let i = -n; i <= n; i++) {
-    for (let j = -2 * n; j <= 2 * n; j++) {
+  // A hexagon (circumradius 1) meets the rectangle only if its centre is within 1 of it: 2 keeps the disc's margin.
+  const [bx, by] = half ? [Math.min(reach, half[0]) + 2, Math.min(reach, half[1]) + 2] : [reach + 2, reach + 2];
+  const ni = Math.min(n, Math.ceil(bx / 1.5));
+  for (let i = -ni; i <= ni; i++) {
+    // cy = √3 (j + i/2) within by of 0
+    const j0 = Math.max(-2 * n, Math.floor(-by / R3 - i / 2)), j1 = Math.min(2 * n, Math.ceil(by / R3 - i / 2));
+    for (let j = j0; j <= j1; j++) {
       const cx = 1.5 * i, cy = R3 * (j + i / 2);
-      if (Math.abs(cx) > reach + 2 || Math.abs(cy) > reach + 2) continue;
+      if (Math.abs(cx) > bx || Math.abs(cy) > by) continue;
       const c = Array.from({ length: 6 }, (_, k): Position => [round9(cx + Math.cos((Math.PI / 3) * k)), round9(cy + Math.sin((Math.PI / 3) * k))]);
       const first = turnAt(bits, i, j), middle: Position[] = [];
       for (let k = 0; k < 6; k++) {
@@ -193,7 +200,7 @@ export const hexTruchet: UnitBuilder = (reach, seed) => {
 };
 
 /** Equal circles on a triangular lattice, one radius apart, all drawn: lenses and curved triangles. */
-export const flower: UnitBuilder = (reach) => arrangement([circle(0, 0, 1)], [1, 0], [0.5, R3 / 2], reach, CRUMB);
+export const flower: UnitBuilder = (reach, _seed, half) => arrangement([circle(0, 0, 1)], [1, 0], [0.5, R3 / 2], reach, CRUMB, half);
 
 /** Points a turn of the spiral; cell length along the band, in band widths. */
 export const SPIRAL_STEPS = 720, SPIRAL_CELL = 1.5;
@@ -207,9 +214,10 @@ export function roundHalfEven(x: number): number {
 /**
  * Cells of an Archimedean spiral band, one band width a turn (r = θ / 2π), out to radius `turnCount` + 1: the centre
  * (its first turn, closed along the x axis), then each turn cut across into cells about SPIRAL_CELL long. Every point
- * is the k-th of one sequence, so cells on neighbouring turns share their edge points exactly.
+ * is the k-th of one sequence, so cells on neighbouring turns share their edge points exactly. With `half`, only the
+ * cells that meet that rectangle are kept.
  */
-function spiralCells(turnCount: number): Position[][] {
+function spiralCells(turnCount: number, half?: readonly [number, number]): Position[][] {
   const pt = (k: number): Position => {
     const a = (2 * Math.PI * k) / SPIRAL_STEPS;
     return [(k / SPIRAL_STEPS) * Math.cos(a), (k / SPIRAL_STEPS) * Math.sin(a)];
@@ -221,10 +229,23 @@ function spiralCells(turnCount: number): Position[][] {
     const cuts = Array.from({ length: m + 1 }, (_, i) => n * SPIRAL_STEPS + roundHalfEven((i * SPIRAL_STEPS) / m));
     for (let c = 0; c < m; c++) {
       const a = cuts[c]!, b = cuts[c + 1]!;
-      cells.push([...range(a, b).map(pt), ...range(b, a, -1).map((k) => pt(k + SPIRAL_STEPS))]);
+      const cell = [...range(a, b).map(pt), ...range(b, a, -1).map((k) => pt(k + SPIRAL_STEPS))];
+      if (!half || meets(cell, half)) cells.push(cell);
     }
   }
   return cells;
+}
+
+/** True when the ring's bounding box meets the rectangle [−hx, hx] × [−hy, hy]. */
+function meets(ring: Position[], [hx, hy]: readonly [number, number]): boolean {
+  let lx = Infinity, ly = Infinity, ux = -Infinity, uy = -Infinity;
+  for (const [x, y] of ring) {
+    if (x < lx) lx = x;
+    if (x > ux) ux = x;
+    if (y < ly) ly = y;
+    if (y > uy) uy = y;
+  }
+  return lx <= hx && ux >= -hx && ly <= hy && uy >= -hy;
 }
 
 /** Mean area of the spiral's cells with their centroid within 40 of the centre, in a fixed sample of 52 turns. */
@@ -239,4 +260,4 @@ function spiralUnitArea(): number {
 }
 
 /** One spiral, centred, filling the frame. */
-export const spiral: UnitBuilder = (reach) => ({ tiles: spiralCells(Math.ceil(reach * Math.SQRT2) + 2), unitArea: spiralUnitArea() });
+export const spiral: UnitBuilder = (reach, _seed, half) => ({ tiles: spiralCells(Math.ceil(reach * Math.SQRT2) + 2, half), unitArea: spiralUnitArea() });

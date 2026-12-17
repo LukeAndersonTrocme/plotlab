@@ -83,7 +83,7 @@ export function faces(curves: Curve[], minArea: number): Position[][] {
  * The faces are found once, on a patch round the origin, and copied across the lattice: the same faces as cutting the
  * whole disc, far quicker.
  */
-export function arrangement(curves: Curve[], v1: Vec, v2: Vec, reach: number, minArea: number): UnitBuild {
+export function arrangement(curves: Curve[], v1: Vec, v2: Vec, reach: number, minArea: number, half?: readonly [number, number]): UnitBuild {
   const span = 2 * Math.max(Math.hypot(...v1), Math.hypot(...v2));
   let pad = 0;
   for (const c of curves) for (const [x, y] of c.points) pad = Math.max(pad, Math.hypot(x, y));
@@ -97,7 +97,7 @@ export function arrangement(curves: Curve[], v1: Vec, v2: Vec, reach: number, mi
       lines.push({ points, closed: c.closed });
     }
   }
-  return repeatFaces(faces(lines, minArea), v1, v2, reach);
+  return repeatFaces(faces(lines, minArea), v1, v2, reach, half);
 }
 
 /**
@@ -105,9 +105,9 @@ export function arrangement(curves: Curve[], v1: Vec, v2: Vec, reach: number, mi
  * lattice vector), copied across the lattice to cover the disc of radius `reach`. The unit area is the lattice cell's
  * area over the number of distinct faces per cell: faces with their centroid near the origin, counted once per lattice
  * translation class (the centroid modulo the lattice, to 5 decimals); the one nearest the origin in each class is the
- * one copied.
+ * one copied. With `half`, only the copies that can meet that rectangle (see `repeat`).
  */
-export function repeatFaces(patch: Position[][], v1: Vec, v2: Vec, reach: number): UnitBuild {
+export function repeatFaces(patch: Position[][], v1: Vec, v2: Vec, reach: number, half?: readonly [number, number]): UnitBuild {
   const span = 2 * Math.max(Math.hypot(...v1), Math.hypot(...v2));
   // Inverse of the matrix with columns v1, v2.
   const det = v1[0] * v2[1] - v2[0] * v1[1];
@@ -126,5 +126,5 @@ export function repeatFaces(patch: Position[][], v1: Vec, v2: Vec, reach: number
   if (Math.abs(sum - Math.abs(det)) > 1e-6 * Math.abs(det)) {
     throw new Error(`Pattern faces do not fill one lattice cell: ${reps.length} faces cover ${sum}, the cell is ${Math.abs(det)}.`);
   }
-  return repeat(reps, v1, v2, reach);
+  return repeat(reps, v1, v2, reach, 0, half);
 }
