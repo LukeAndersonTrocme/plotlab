@@ -23,9 +23,12 @@ screens…)
   pattern, moiré or random dots.
 - **Tiling (tilings only):** which tiling cuts the picture, such as the pentagons of
   Cairo, the rhombs of the rhombille or the offset bricks of herringbone. Each gives the
-  picture a different grain: the same tones, built from different cell shapes. The last
-  four (Penrose rhombs, Penrose kites and darts, Ammann–Beenker and the hat) never repeat
-  themselves, so their grain has no regular rows or columns to catch the eye. The tiling
+  picture a different grain: the same tones, built from different cell shapes. Penrose
+  rhombs, Penrose kites and darts, Ammann–Beenker and the hat never repeat themselves, so
+  their grain has no regular rows or columns to catch the eye. The last four are
+  puzzle-like: jigsaw pieces, L shapes of three squares, plus shapes of five, and a
+  quadtree, squares split into quarters at random so big and small squares mix. The
+  jigsaw, L shapes and quadtree are laid out at random, so the seed changes them. The tiling
   family is **experimental**, so which tilings are offered, and how they look, may change.
   Cell size still sets about how many cells there are.
 - **Pattern (patterns only):** which pattern of lines cuts the picture. bosny's own
@@ -63,9 +66,9 @@ screens…)
   on a big picture are refused (the limit is 250 000 cells). Not used for moiré.
 - **Evenness (irregular only):** how far the tiles are smoothed towards equal sizes. 0 is
   wild; higher is more regular.
-- **Seed:** for irregular tiles, random tilings, random dots and the random patterns
-  (the Truchet tiles, overlapping rings, the stacked shapes and ripples), a different seed
-  gives a different arrangement. For
+- **Seed:** for irregular tiles, the random tilings (jigsaw, L-trominoes and quadtree),
+  random dots and the random patterns (the Truchet tiles, overlapping rings, the stacked
+  shapes and ripples), a different seed gives a different arrangement. For
   "Most certain first", it breaks ties. The same seed always gives the same result.
 - **How error is passed on (squares only):** Floyd–Steinberg gives fine organic grain;
   Atkinson passes on only part of the error for cleaner highlights and shadows; "By shape"
