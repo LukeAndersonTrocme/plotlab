@@ -16,11 +16,11 @@
 import { Delaunay } from "d3-delaunay";
 import { interiorPoint, mergeByLabel, mergeSmall, splitHoles } from "../../geometry/merge.ts";
 import { findRegions, type Curve, type Region } from "../../geometry/regions.ts";
-import { createRng } from "../../rng.ts";
+import { createRng, substream } from "../../rng.ts";
 import type { Frame, Position } from "../../types.ts";
 import { polygonArea, polygonCentroid } from "../geometry.ts";
 import { circle, repeatFaces } from "./curves.ts";
-import { discs, substream } from "./dots.ts";
+import { discs } from "./dots.ts";
 import type { UnitBuild, UnitBuilder } from "./fit.ts";
 import { roundHalfEven, SPIRAL_CELL, SPIRAL_STEPS } from "./lines.ts";
 

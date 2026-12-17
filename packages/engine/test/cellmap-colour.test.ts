@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Position } from "../src/index.ts";
 import {
   buildCellMap, CellIndex, cellDitherColour, cellDitherColourOnMap, diffusePriority, geometricKernel, linearRgbFromImage,
-  paintCertainty, paletteQuantise, parsePalette, PATTERNS, squareGrid, srgbToLinear,
+  paintCertainty, paletteQuantise, parsePalette, PATTERNS, TILINGS, squareGrid, srgbToLinear,
   type CellDitherOptions, type CellFamily, type CellMap, type CellOrder,
 } from "../src/index.ts";
 
@@ -68,6 +68,7 @@ describe("cellDitherColour", () => {
       ["moire rings", { family: "moire", moire: { spacingMm: 1 } }],
       ["moire lines + third", { family: "moire", moire: { cross: "lines", spacingMm: 1, spacingBMm: 1.5, c: [50, 20] } }],
       ["dots", { family: "dots", cellMm: 2 }],
+      ...TILINGS.map(({ name }): [string, Partial<CellDitherOptions>] => [`tiling ${name}`, { family: "tiling", tiling: name, cellMm: 2 }]),
     ];
     for (const [label, o] of runs) {
       const { map, target, assignment } = cellDitherColour(rgb, grid, { ...base, ...o }, paints);

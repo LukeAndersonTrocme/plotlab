@@ -55,7 +55,7 @@ export const cellDither = defineStep({
     tiling: {
       type: "enum",
       label: "Tiling",
-      help: "Experimental. Which tiling cuts the picture: the shape and arrangement of the cells, such as the pentagons of Cairo or the offset bricks of herringbone. Cell size still sets roughly how many cells there are.",
+      help: "Experimental. Which tiling cuts the picture: the shape and arrangement of the cells, such as the pentagons of Cairo or the offset bricks of herringbone. Penrose rhombs, Penrose kites and darts, Ammann–Beenker and the hat never repeat themselves, so the grain has no regular rows. The last four are jigsaw pieces, L-trominoes (L shapes of three squares), plus pentominoes (plus shapes of five squares) and a quadtree: squares split into quarters at random, so big and small squares mix. The jigsaw, L-trominoes and quadtree change with the seed. Cell size still sets roughly how many cells there are.",
       options: TILINGS.map((t) => ({ value: t.name, label: t.label })),
       default: DEFAULT_TILING,
       visibleWhen: { param: "family", equals: ["tiling"] },
@@ -100,7 +100,7 @@ export const cellDither = defineStep({
       unit: "",
       visibleWhen: { param: "family", equals: ["voronoi"] },
     },
-    seed: { ...seedParam(), help: "Voronoi, random tilings, random dots and the random patterns: a different seed gives a different arrangement of cells. Most certain first: it breaks ties between equally certain cells. The same seed always gives the same result." },
+    seed: { ...seedParam(), help: "Voronoi, the random tilings (jigsaw, L-trominoes, quadtree), random dots and the random patterns: a different seed gives a different arrangement of cells. Most certain first: it breaks ties between equally certain cells. The same seed always gives the same result." },
     squareKernel: {
       type: "enum",
       label: "How error is passed on",

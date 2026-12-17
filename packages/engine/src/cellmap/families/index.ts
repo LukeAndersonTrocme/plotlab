@@ -3,8 +3,10 @@ import type { Frame } from "../../types.ts";
 import { buildCellMap } from "../build.ts";
 import { MAX_CELLS, spacedThousands, type CellDitherOptions } from "../dither.ts";
 import type { CellMap } from "../types.ts";
+import { ammannBeenker, hat, penroseKites, penroseRhombs } from "./aperiodic.ts";
 import { dotsCells } from "./dots.ts";
 import { fitToFrame, type UnitBuilder } from "./fit.ts";
+import { jigsaw, lTromino, plus, quadtree } from "./irregular.ts";
 import { diamonds, diamondsTwo, flower, glass, hex, hexTruchet, spiral, truchet, zigzag } from "./lines.ts";
 import { archimedean, basketweave, dual, herringbone, scales, twoSquares } from "./periodic.ts";
 import { DEFAULT_MOIRE, moireCells, moireEstimate, type MoireOptions } from "./moire.ts";
@@ -14,7 +16,7 @@ export { DOTS_A0, dotsCells, placeDiscs } from "./dots.ts";
 export { DEFAULT_MOIRE, moireCells, moireEstimate, type MoireOptions } from "./moire.ts";
 export { fitToFrame, type UnitBuild, type UnitBuilder } from "./fit.ts";
 
-/** Every tiling in the gallery, in the gallery's order. Only those in `TILINGS` are built so far. */
+/** Every tiling in the gallery, in the gallery's order. */
 export type TilingName =
   | "3-6-3-6" | "4-8-8" | "3-12-12" | "4-6-12" | "3-4-6-4" | "3-3-3-4-4" | "3-3-4-3-4" | "3-3-3-3-6"
   | "rhombille" | "cairo" | "floret" | "kites"
@@ -24,7 +26,7 @@ export type TilingName =
 
 export const DEFAULT_TILING: TilingName = "3-6-3-6";
 
-const TILING_BUILDERS: Partial<Record<TilingName, { label: string; build: UnitBuilder }>> = {
+const TILING_BUILDERS: Record<TilingName, { label: string; build: UnitBuilder }> = {
   "3-6-3-6": { label: "3.6.3.6", build: archimedean("3-6-3-6") },
   "4-8-8": { label: "4.8.8", build: archimedean("4-8-8") },
   "3-12-12": { label: "3.12.12", build: archimedean("3-12-12") },
@@ -41,13 +43,21 @@ const TILING_BUILDERS: Partial<Record<TilingName, { label: string; build: UnitBu
   basketweave: { label: "Basketweave", build: basketweave },
   "two-squares": { label: "Two squares", build: twoSquares },
   scales: { label: "Fish scales", build: scales },
+  "penrose-rhombs": { label: "Penrose rhombs", build: penroseRhombs },
+  "penrose-kites": { label: "Penrose kites, darts", build: penroseKites },
+  "ammann-beenker": { label: "Ammann–Beenker", build: ammannBeenker },
+  hat: { label: "The hat", build: hat },
+  jigsaw: { label: "Jigsaw", build: jigsaw },
+  "l-tromino": { label: "L-trominoes", build: lTromino },
+  plus: { label: "Plus pentominoes", build: plus },
+  quadtree: { label: "Quadtree", build: quadtree },
 };
 
 /**
  * The tilings that are built, in the gallery's order: the list the step's menu is made from. Labels are the Python
- * gallery titles with `--` written as an en dash `–` (Ammann–Beenker, when it lands).
+ * gallery titles with `--` written as an en dash `–` (Ammann–Beenker).
  */
-export const TILINGS: ReadonlyArray<{ name: TilingName; label: string }> = Object.entries(TILING_BUILDERS).map(([name, t]) => ({ name: name as TilingName, label: t!.label }));
+export const TILINGS: ReadonlyArray<{ name: TilingName; label: string }> = Object.entries(TILING_BUILDERS).map(([name, t]) => ({ name: name as TilingName, label: t.label }));
 
 /** Every pattern drawn from lines: bosny's five, then ours. Only those in `PATTERNS` are built so far. */
 export type PatternName =
