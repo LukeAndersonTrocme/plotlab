@@ -8,11 +8,11 @@ import { PointIndex } from "../../geometry/util.ts";
 import type { Position } from "../../types.ts";
 import type { UnitBuild, UnitBuilder } from "./fit.ts";
 
-type Vec = readonly [number, number];
+export type Vec = readonly [number, number];
 const R3 = Math.sqrt(3);
 
 /** Lattice vectors i·v1 + j·v2 no longer than reach. */
-function lattice(v1: Vec, v2: Vec, reach: number): Vec[] {
+export function lattice(v1: Vec, v2: Vec, reach: number): Vec[] {
   const det = Math.abs(v1[0] * v2[1] - v1[1] * v2[0]);
   const ni = Math.ceil((reach * Math.hypot(...v2)) / det), nj = Math.ceil((reach * Math.hypot(...v1)) / det);
   const out: Vec[] = [];
@@ -26,7 +26,7 @@ function lattice(v1: Vec, v2: Vec, reach: number): Vec[] {
 }
 
 /** Copies of `tiles` (which fill one lattice cell) at every lattice vector, turned by `turn` radians. */
-function repeat(tiles: Position[][], v1: Vec, v2: Vec, reach: number, turn = 0): UnitBuild {
+export function repeat(tiles: Position[][], v1: Vec, v2: Vec, reach: number, turn = 0): UnitBuild {
   let pad = 0;
   for (const t of tiles) for (const [x, y] of t) pad = Math.max(pad, Math.hypot(x, y));
   const c = Math.cos(turn), s = Math.sin(turn);

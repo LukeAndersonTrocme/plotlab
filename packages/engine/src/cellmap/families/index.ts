@@ -1,11 +1,17 @@
 /** The cell families beyond the classic grids: a registry of builders, and `familyCells` to cut a frame with one. */
 import type { Frame } from "../../types.ts";
 import { buildCellMap } from "../build.ts";
-import type { CellDitherOptions } from "../dither.ts";
+import { MAX_CELLS, spacedThousands, type CellDitherOptions } from "../dither.ts";
 import type { CellMap } from "../types.ts";
+import { dotsCells } from "./dots.ts";
 import { fitToFrame, type UnitBuilder } from "./fit.ts";
+import { diamonds, diamondsTwo, flower, glass, hex, hexTruchet, spiral, truchet, zigzag } from "./lines.ts";
 import { archimedean, basketweave, dual, herringbone, scales, twoSquares } from "./periodic.ts";
+import { DEFAULT_MOIRE, moireCells, moireEstimate, type MoireOptions } from "./moire.ts";
+import { mixed, ripples, rings, spirals, squares, triangles, waves } from "./stacked.ts";
 
+export { DOTS_A0, dotsCells, placeDiscs } from "./dots.ts";
+export { DEFAULT_MOIRE, moireCells, moireEstimate, type MoireOptions } from "./moire.ts";
 export { fitToFrame, type UnitBuild, type UnitBuilder } from "./fit.ts";
 
 /** Every tiling in the gallery, in the gallery's order. Only those in `TILINGS` are built so far. */
@@ -43,11 +49,69 @@ const TILING_BUILDERS: Partial<Record<TilingName, { label: string; build: UnitBu
  */
 export const TILINGS: ReadonlyArray<{ name: TilingName; label: string }> = Object.entries(TILING_BUILDERS).map(([name, t]) => ({ name: name as TilingName, label: t!.label }));
 
-/** Cut the frame into cells of one of the families in the registry (`tiling` so far). An unknown tiling gets the default. */
-export function familyCells(frame: Frame, o: Pick<CellDitherOptions, "family" | "cellMm" | "seed" | "tiling">): CellMap {
-  if (o.family !== "tiling") throw new Error(`The ${o.family} cell family is not available yet.`);
-  const t = (o.tiling && TILING_BUILDERS[o.tiling]) || TILING_BUILDERS[DEFAULT_TILING]!;
-  const map = buildCellMap(fitToFrame(t.build, frame, o.cellMm, o.seed), frame, { tolMm: 1e-6 * o.cellMm });
+/** Every pattern drawn from lines: bosny's five, then ours. Only those in `PATTERNS` are built so far. */
+export type PatternName =
+  | "diamonds" | "diamonds-two" | "glass" | "hex" | "rings"
+  | "truchet" | "zigzag" | "hex-truchet" | "flower" | "spiral"
+  | "waves" | "squares" | "triangles" | "spirals" | "mixed" | "ripples";
+
+export const DEFAULT_PATTERN: PatternName = "diamonds";
+
+const PATTERN_BUILDERS: Partial<Record<PatternName, { label: string; by: "bosny" | "plotlab"; build: UnitBuilder }>> = {
+  diamonds: { label: "Nested diamonds", by: "bosny", build: diamonds },
+  "diamonds-two": { label: "Two diamonds", by: "bosny", build: diamondsTwo },
+  glass: { label: "Stained glass", by: "bosny", build: glass },
+  hex: { label: "Hexagons", by: "bosny", build: hex },
+  rings: { label: "Overlapping rings", by: "bosny", build: rings },
+  truchet: { label: "Concentric Truchet", by: "plotlab", build: truchet },
+  zigzag: { label: "Zigzag Truchet", by: "plotlab", build: zigzag },
+  "hex-truchet": { label: "Hexagonal Truchet", by: "plotlab", build: hexTruchet },
+  flower: { label: "Overlapping circles", by: "plotlab", build: flower },
+  spiral: { label: "Spiral", by: "plotlab", build: spiral },
+  waves: { label: "Waves", by: "plotlab", build: waves },
+  squares: { label: "Stacked squares", by: "plotlab", build: squares },
+  triangles: { label: "Stacked triangles", by: "plotlab", build: triangles },
+  spirals: { label: "Stacked spirals", by: "plotlab", build: spirals },
+  mixed: { label: "Stacked mixed shapes", by: "plotlab", build: mixed },
+  ripples: { label: "Ripples", by: "plotlab", build: ripples },
+};
+
+/** The patterns that are built, bosny's first: the list the step's menu is made from. Labels are the paper's titles. */
+export const PATTERNS: ReadonlyArray<{ name: PatternName; label: string; by: "bosny" | "plotlab" }> = Object.entries(PATTERN_BUILDERS).map(([name, p]) => ({ name: name as PatternName, label: p!.label, by: p!.by }));
+
+/** The registry entry for a name, if the registry has one of its own (never an Object prototype key). */
+const pick = <T,>(registry: Partial<Record<string, T>>, name: string | undefined): T | undefined =>
+  name !== undefined && Object.hasOwn(registry, name) ? registry[name] : undefined;
+
+/**
+ * Cut the frame into cells of one of the families in the registry (`tiling` and `pattern` so far), or random dots.
+ * An unknown tiling or pattern gets the default.
+ */
+export function familyCells(frame: Frame, o: Pick<CellDitherOptions, "family" | "cellMm" | "seed" | "tiling" | "pattern">): CellMap {
+  if (o.family === "dots") {
+    const map = buildCellMap(dotsCells(frame, o.cellMm, o.seed), frame, { tolMm: 1e-6 * o.cellMm });
+    map.rowPitchMm = o.cellMm;
+    return map;
+  }
+  let build: UnitBuilder;
+  if (o.family === "tiling") build = (pick(TILING_BUILDERS, o.tiling) ?? TILING_BUILDERS[DEFAULT_TILING]!).build;
+  else if (o.family === "pattern") build = (pick(PATTERN_BUILDERS, o.pattern) ?? PATTERN_BUILDERS[DEFAULT_PATTERN]!).build;
+  else throw new Error(`The ${o.family} cell family is not available yet.`);
+  const map = buildCellMap(fitToFrame(build, frame, o.cellMm, o.seed), frame, { tolMm: 1e-6 * o.cellMm });
   map.rowPitchMm = o.cellMm;
+  return map;
+}
+
+/**
+ * Cut the frame into moiré cells: `o` over `DEFAULT_MOIRE`. The ring spacing sets the cell size, so the cell count is
+ * estimated from the rings, and a spacing that would make more than `MAX_CELLS` is refused before anything is built.
+ */
+export function moireMap(frame: Frame, o: Partial<MoireOptions> = {}): CellMap {
+  const opts: MoireOptions = { ...DEFAULT_MOIRE };
+  for (const [k, v] of Object.entries(o)) if (v !== undefined) (opts as unknown as Record<string, unknown>)[k] = v;
+  const n = moireEstimate(frame, opts);
+  if (n > MAX_CELLS) throw new Error(`Ring spacing ${opts.spacingMm} mm makes about ${spacedThousands(n)} cells on this picture; the most is ${spacedThousands(MAX_CELLS)}. Make the ring spacing bigger.`);
+  const map = buildCellMap(moireCells(frame, opts), frame, { tolMm: 1e-6 * opts.spacingMm });
+  map.rowPitchMm = opts.spacingMm;
   return map;
 }

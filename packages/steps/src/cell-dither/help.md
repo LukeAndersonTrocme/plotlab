@@ -1,8 +1,8 @@
 # Cell dither
 
 **What it does:** dithers the image over cells of any shape instead of square pixels. The
-picture is cut into squares, hexagons, triangles, irregular Voronoi tiles or a named
-tiling; each cell
+picture is cut into squares, hexagons, triangles, irregular Voronoi tiles, a named
+tiling, a line pattern, moiré rings or random dots; each cell
 becomes either full ink or bare paper, and the rounding error is passed on to the cells
 that touch it. Dark areas get many inked cells and light areas few. Without a palette the
 result is one layer: one ink. With a palette it is one layer per paint.
@@ -18,26 +18,59 @@ about the same number of cells and you can compare shapes fairly.
 screens…)
 
 **What the sliders do physically:**
-- **Cell shape:** squares, hexagons, triangles, a named tiling (experimental), or irregular (Voronoi) tiles of uneven
-  size, like stones in a mosaic.
+- **Cell shape:** squares, hexagons, triangles, irregular (Voronoi) tiles of uneven
+  size, like stones in a mosaic, or one of the experimental families: a named tiling, a
+  pattern, moiré or random dots.
 - **Tiling (tilings only):** which tiling cuts the picture, such as the pentagons of
   Cairo, the rhombs of the rhombille or the offset bricks of herringbone. Each gives the
   picture a different grain: the same tones, built from different cell shapes. The tiling
   family is **experimental**, so which tilings are offered, and how they look, may change.
   Cell size still sets about how many cells there are.
+- **Pattern (patterns only):** which pattern of lines cuts the picture. bosny's own
+  patterns come first and are marked "bosny:": nested diamonds, two diamonds, stained
+  glass, hexagons and overlapping rings. Then come ours, drawn in his manner: Truchet
+  tiles, overlapping circles, a spiral, waves, stacked shapes and ripples. Cells in one
+  pattern can differ a lot in size, so a pattern shows its lines as well as the tones.
+  Cell size still sets about how many cells there are. **Experimental.**
+- **Moiré (moiré only):** two sets of rings, each round its own centre, cross and cut the
+  picture into cells. The cells are smallest where the rings cross at right angles and
+  swell where they cross at a shallow angle, so moving the centres moves the fine detail.
+  There is no cell size here: the ring spacing sets it. **Experimental**, like every
+  moiré setting:
+  - **Centre A, Centre B (across and down):** where each set of rings is centred, as a
+    share of the picture's width and height. 0% is the left or top edge, 100% the right or
+    bottom.
+  - **Third centre:** adds a third set of rings, with A's spacing, at **Centre C**. More
+    crossings give smaller cells where all three meet.
+  - **Cross with:** *Rings* crosses A's rings with B's. *Straight lines* crosses them with
+    horizontal lines instead, and Centre B is not used. A third centre still adds its
+    rings.
+  - **Ring spacing:** the distance between neighbouring rings round A (and C), in mm.
+    Smaller spacing gives smaller, more numerous cells. Very fine spacing on a big picture
+    is refused (the same 250 000-cell limit).
+  - **Spacing for B:** the distance between B's rings. With *Straight lines* it sets the
+    spacing between the lines. 0 uses the ring spacing.
+  - **Number of rings:** at most this many rings round each centre, counting out from it.
+    Past the last ring the cells get big. 0 draws enough rings to cover the picture.
+- **Random dots:** equal discs dropped one by one at random, each new centre outside every
+  disc already placed, until no more fit; later discs lie on top of earlier ones. Each
+  piece of a disc you can see is one cell, slivers included, so the cells range from
+  round to thin crescents. bosny's pattern. Cell size still sets about how many cells
+  there are. **Experimental.**
 - **Cell size:** the side of a square of the same area as one cell, in mm. Very small cells
-  on a big picture are refused (the limit is 250 000 cells).
+  on a big picture are refused (the limit is 250 000 cells). Not used for moiré.
 - **Evenness (irregular only):** how far the tiles are smoothed towards equal sizes. 0 is
   wild; higher is more regular.
-- **Seed:** for irregular tiles and random tilings, a different seed gives a different
-  arrangement. For
+- **Seed:** for irregular tiles, random tilings, random dots and the random patterns
+  (the Truchet tiles, overlapping rings, the stacked shapes and ripples), a different seed
+  gives a different arrangement. For
   "Most certain first", it breaks ties. The same seed always gives the same result.
 - **How error is passed on (squares only):** Floyd–Steinberg gives fine organic grain;
   Atkinson passes on only part of the error for cleaner highlights and shadows; "By shape"
   works from the cells' shared edges, like the other shapes.
-- **Error passed on (other shapes, tilings):** how much of each cell's rounding error goes to its
+- **Error passed on (every shape but squares):** how much of each cell's rounding error goes to its
   neighbours. 100% is the most faithful to the tones; less gives more contrast.
-- **Scan direction (hexagons, triangles, irregular, tilings):** the way the dither sweeps across the
+- **Scan direction (every shape but squares):** the way the dither sweeps across the
   picture. It changes the grain, not the tones. Squares always scan along rows, left to
   right, so they have no scan direction.
 - **Visit order:** the order the cells are dithered in. "Rows" sweeps across the picture,
@@ -58,7 +91,8 @@ screens…)
   error, so small cells stop collecting most of the dots in light areas. It helps when cells
   differ a little in size, as irregular tiles do; with very mixed sizes it can make the grain
   coarser. Squares, hexagons and triangles are all the same size except where the picture's
-  edge cuts them, so it mainly matters for irregular tiles (Voronoi, custom cells).
+  edge cuts them, so it mainly matters for irregular tiles (Voronoi, custom cells) and the
+  experimental families, whose cells can differ a lot (patterns, moiré, random dots).
 - **Serpentine scan:** sweeps alternate rows in opposite directions, which breaks up the
   diagonal "worms" a one-way scan leaves. Only for the "Rows" visit order.
 - **Invert:** put ink on the light areas instead (light ink on dark paper). It is not used

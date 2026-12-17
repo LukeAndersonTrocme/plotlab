@@ -27,6 +27,19 @@ describe("params", () => {
     expect(isVisible(decls, "level", { mode: "b" })).toBe(false);
     expect(isVisible(decls, "flip", { mode: "b" })).toBe(true);
   });
+  it("a param whose controlling param is hidden is hidden too", () => {
+    const chained = {
+      ...decls,
+      deep: { type: "number", label: "Deep", help: "", min: 0, max: 1, default: 0, visibleWhen: { param: "level", equals: [5] } },
+      loopA: { type: "boolean", label: "A", help: "", default: true, visibleWhen: { param: "loopB", equals: [true] } },
+      loopB: { type: "boolean", label: "B", help: "", default: true, visibleWhen: { param: "loopA", equals: [true] } },
+    } satisfies ParamDecls;
+    expect(isVisible(chained, "deep", { mode: "a", level: 5 })).toBe(true);
+    expect(isVisible(chained, "deep", { mode: "b", level: 5 })).toBe(false);
+    expect(isVisible(chained, "deep", { mode: "a", level: 4 })).toBe(false);
+    // A cycle does not loop forever.
+    expect(typeof isVisible(chained, "loopA", { loopA: true, loopB: true })).toBe("boolean");
+  });
 });
 
 describe("text and table params", () => {

@@ -112,9 +112,16 @@ function cellsMap(cells: CellsInput, frame: Frame): CellMap {
   return buildCellMap(kept, frame);
 }
 
-/** Step params that only shape the cells `family` cuts, so a `--cells` run ignores them. `seed` still breaks ties in order "priority". */
+/** The moiré settings, which only shape moiré cells. */
+const MOIRE_PARAMS = Object.keys(cellDither.params).filter((k) => k.startsWith("moire"));
+/** Step params that only shape the cells `family` cuts, so a `--cells` run ignores them (and drops them from the JSON). */
+const CELL_SHAPE_PARAMS = ["family", "cellMm", "relax", "tiling", "pattern", ...MOIRE_PARAMS];
+/** Experimental params: a bad value would silently run the default, so it is refused rather than warned about. */
+const REFUSE_BAD = ["weights", "transfer", "zeta", "linear", "tiling", "pattern", ...MOIRE_PARAMS];
+
+/** Step params a `--cells` run ignores: the cell-shaping ones, and `seed` unless it breaks ties in order "priority". */
 function ignoredWithCells(raw: Record<string, unknown>, order: string): string[] {
-  return ["family", "cellMm", "relax", "tiling", "seed"].filter((k) => k in raw && !(k === "seed" && order === "priority"));
+  return [...CELL_SHAPE_PARAMS, "seed"].filter((k) => k in raw && !(k === "seed" && order === "priority"));
 }
 
 /**
@@ -169,7 +176,7 @@ interface CellDitherRun { map: CellMap; assignment: Int32Array; paints: Paint[] 
 function cellDitherRun(img: RawImage, rawParams: Record<string, unknown>, widthMm: number, warn: (m: string) => void, cells?: CellsInput): CellDitherRun & { json: CellDitherJson | CellDitherColourJson } {
   const { values, issues } = resolveParams(cellDither.params, rawParams);
   // A bad value for an experimental param would silently run the default, so refuse it.
-  const bad = issues.find((i) => ["weights", "transfer", "zeta", "linear", "tiling"].includes(i.param));
+  const bad = issues.find((i) => REFUSE_BAD.includes(i.param));
   if (bad) throw new Error(`${bad.param}: ${bad.message}`);
   for (const i of issues) warn(`${i.param}: ${i.message}`);
   const frame: Frame = { xMm: 0, yMm: 0, widthMm, heightMm: (widthMm * img.height) / img.width };
@@ -181,10 +188,8 @@ function cellDitherRun(img: RawImage, rawParams: Record<string, unknown>, widthM
   if (cells) {
     const ignored = ignoredWithCells(rawParams, options.order);
     if (ignored.length) warn(`--cells takes the cells from the file, so ${ignored.join(", ")} ${ignored.length > 1 ? "are" : "is"} ignored`);
+    for (const k of CELL_SHAPE_PARAMS) delete params[k];
     params.family = "custom";
-    delete params.cellMm;
-    delete params.relax;
-    delete params.tiling;
   }
   const paints = parsePalette(values.palette);
   const givenMap = cells ? cellsMap(cells, frame) : undefined;
