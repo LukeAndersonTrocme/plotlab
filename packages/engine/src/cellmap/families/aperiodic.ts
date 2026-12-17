@@ -203,7 +203,31 @@ export function ammannBeenker(reach: number): UnitBuild {
 // ---------------- The hat ----------------
 //
 // The hat (Smith, Myers, Kaplan and Goodman-Strauss 2023), grown by their metatile substitution. Ported from Craig
-// Kaplan's hatviz, https://github.com/isohedral/hatviz (BSD 3-Clause, (c) 2023 Craig S. Kaplan).
+// Kaplan's hatviz, https://github.com/isohedral/hatviz (BSD 3-Clause, (c) 2023 Craig S. Kaplan), whose licence follows.
+//
+// BSD 3-Clause License
+//
+// Copyright (c) 2023, Craig S. Kaplan
+//
+// Redistribution and use in source and binary forms, with or without modification, are permitted provided that the
+// following conditions are met:
+//
+// 1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following
+//    disclaimer.
+//
+// 2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the
+//    following disclaimer in the documentation and/or other materials provided with the distribution.
+//
+// 3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote
+//    products derived from this software without specific prior written permission.
+//
+// THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES,
+// INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+// DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+// SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+// SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+// WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+// OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 /** A placement z ↦ u·z + v, or u·z̄ + v when `m` (mirrored) is set. */
 type Place = readonly [u: C, v: C, m: boolean];
@@ -273,7 +297,7 @@ function hatGrow(meta: Record<string, Meta>): Record<string, Meta> {
   const turn = (z: C, about: C, ang: number): C => add(about, mul(sub(z, about), rect(1, ang)));
   const cross = (p1: C, q1: C, p2: C, q2: C): C => {
     const d1 = sub(q1, p1), d2 = sub(q2, p2);
-    return add(p1, scale(d1, mul(conj(sub(p2, p1)), d2)[1] / mul(conj(d1), d2)[1]));
+    return add(p1, over(scale(d1, mul(conj(sub(p2, p1)), d2)[1]), mul(conj(d1), d2)[1]));
   };
   const b1 = corner(8, 2), b2 = corner(21, 2), p72 = corner(7, 2), p252 = corner(25, 2);
   const llc = cross(b1, turn(b2, b1, (-2 * Math.PI) / 3), corner(6, 2), p72);
@@ -284,8 +308,8 @@ function hatGrow(meta: Record<string, Meta>): Record<string, Meta> {
   const next: Record<string, [C[], number[]]> = {
     H: [h, [0, 9, 16, 27, 26, 6, 1, 8, 10, 15]],
     T: [[t0, turn(h[2]!, t0, -Math.PI / 3), h[2]!], [11]],
-    P: [[p72, add(p72, sub(b1, llc)), b1, llc], [7, 2, 3, 4, 28]],
-    F: [[b2, corner(24, 2), corner(25, 0), p252, add(p252, sub(llc, b1))], [21, 20, 22, 23, 24, 25]],
+    P: [[p72, sub(add(p72, b1), llc), b1, llc], [7, 2, 3, 4, 28]],
+    F: [[b2, corner(24, 2), corner(25, 0), p252, sub(add(p252, llc), b1)], [21, 20, 22, 23, 24, 25]],
   };
   const out: Record<string, Meta> = {};
   for (const [name, [shape, ids]] of Object.entries(next)) {

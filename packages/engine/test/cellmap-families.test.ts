@@ -115,7 +115,7 @@ describe("aperiodic tilings", () => {
       expect(TILINGS.some((t) => t.name === name), name).toBe(true);
       for (const [frame, cellMm] of frames) {
         const dropped = expectCover(makeCellMap(frame, { ...base, cellMm, tiling: name }), frame, 1e-4);
-        if (Math.abs(dropped) > 1e-9 * frame.widthMm * frame.heightMm) console.log(`${name} on ${frame.widthMm} x ${frame.heightMm}: dropped ${dropped} mm²`);
+        expect(Math.abs(dropped), `${name} on ${frame.widthMm} x ${frame.heightMm}: dropped mm²`).toBeLessThanOrEqual(1e-9 * frame.widthMm * frame.heightMm);
       }
     }
   }, 60_000);
