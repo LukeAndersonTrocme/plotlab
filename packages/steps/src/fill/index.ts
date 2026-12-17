@@ -1,8 +1,11 @@
-import { defineStep, type GeoFeature, type TableValue, type Geometry, type Position } from "@plotlab/engine";
+import { defineStep, seedParam, type GeoFeature, type TableValue, type Geometry, type Position } from "@plotlab/engine";
 import { help } from "../help.generated.ts";
 import { dots, hatch } from "./lattice.ts";
 import { shapeBands, shapeCentre, shapeTone } from "./shapes.ts";
+import { discPath } from "./disc.ts";
+import { ditherMarks, stippleMarks, type Shape } from "./raster.ts";
 import { singleDot, solid } from "./textures.ts";
+import type { DitherMethod } from "../dither/index.ts";
 
 export interface FillParams {
   kind: string;
@@ -19,6 +22,11 @@ export interface FillParams {
   outline: boolean;
   alignToShape: boolean;
   largestDot: number;
+  ditherMethod: string;
+  ditherCell: number;
+  stippleSpacing: number;
+  stippleRounds: number;
+  seed: number;
 }
 
 const CYCLE = [0, 90, 45, 135];
@@ -48,7 +56,7 @@ export function bandPattern(level: number, tone: number, count: number, p: FillP
   return { spacing: typeof o?.spacing === "number" ? o.spacing : spacing, angle: typeof o?.angle === "number" ? o.angle : angle };
 }
 
-export type Texture = "lines" | "dots" | "single" | "solid" | "paper";
+export type Texture = "lines" | "dots" | "single" | "solid" | "paper" | "dither" | "stipple";
 
 /** The texture one band uses: its row's Texture in "Per-band settings", or else "Fill with". */
 export function bandTexture(level: number, p: FillParams): Texture {
@@ -56,8 +64,15 @@ export function bandTexture(level: number, p: FillParams): Texture {
   return (typeof t === "string" ? t : p.kind) as Texture;
 }
 
-/** Lines and dots stack in cross-hatch; Solid, Single dot and Paper draw only their own band. */
+/** Lines and dots stack in cross-hatch; the other textures draw only their own band. */
 const stacks = (t: Texture) => t === "lines" || t === "dots";
+
+/** The min corner of a shape's outer ring's bounding box: where a lined-up dither grid starts. */
+function cornerOf(rings: Position[][]): Position {
+  let x0 = Infinity, y0 = Infinity;
+  for (const [x, y] of rings[0] ?? []) (x0 = Math.min(x0, x)), (y0 = Math.min(y0, y));
+  return Number.isFinite(x0) ? [x0, y0] : [0, 0];
+}
 
 const line = (coordinates: Position[], level: number): GeoFeature => ({ type: "Feature", geometry: { type: "LineString", coordinates }, properties: { level } });
 
@@ -67,7 +82,8 @@ export const fill = defineStep({
   // v3: any shapes (Grid cells too), single dot and solid textures, line up with each shape (#117).
   // v4: Solid stops half a pen inside each shape, so its ink no longer spreads past the edge.
   // v5: each band can have its own texture in "Per-band settings" (#119).
-  version: 5,
+  // v6: dither and stipple textures (#120).
+  version: 6,
   title: "Fill",
   summary: "Fill each band with lines or dots: darker bands get denser patterns.",
   input: "geometry",
@@ -86,6 +102,8 @@ export const fill = defineStep({
         { value: "dots", label: "Dots" },
         { value: "single", label: "Single dot (experimental)" },
         { value: "solid", label: "Solid (experimental)" },
+        { value: "dither", label: "Dither (experimental)" },
+        { value: "stipple", label: "Stipple (experimental)" },
       ],
       default: "lines",
     },
@@ -141,6 +159,8 @@ export const fill = defineStep({
             { value: "dots", label: "Dots" },
             { value: "single", label: "Single dot" },
             { value: "solid", label: "Solid" },
+            { value: "dither", label: "Dither" },
+            { value: "stipple", label: "Stipple" },
             { value: "paper", label: "Paper" },
           ],
         },
@@ -165,9 +185,28 @@ export const fill = defineStep({
     alignToShape: {
       type: "boolean",
       label: "Line up with each shape",
-      help: "Off: one grid across the whole page, so neighbouring shapes line up. On: each shape's lines or dots are centred in it (good for squares).",
+      help: "Off: one grid across the whole page, so neighbouring shapes line up. On: each shape gets its own: lines and dots centred in it, a dither grid starting at its corner, its own stipple scatter (good for squares).",
       default: false,
     },
+    ditherMethod: {
+      type: "enum",
+      label: "Dither method",
+      help: "Ordered gives a regular pattern, the same in every shape of one darkness. Floyd–Steinberg and Atkinson pass each dot's error on to its neighbours; random and blue noise scatter the dots, with a seed.",
+      options: [
+        { value: "bayer4", label: "Ordered 4 × 4" },
+        { value: "bayer8", label: "Ordered 8 × 8" },
+        { value: "floyd-steinberg", label: "Floyd–Steinberg" },
+        { value: "atkinson", label: "Atkinson" },
+        { value: "random", label: "Random" },
+        { value: "blue-noise", label: "Blue noise" },
+      ],
+      default: "bayer4",
+      visibleWhen: { param: "kind", equals: ["dither"], orColumn: { param: "overrides", column: "texture" } },
+    },
+    ditherCell: { type: "number", label: "Dither cell", help: "Width of one dither dot on the paper.", min: 0.3, max: 5, step: 0.05, default: 1, unit: "mm", scale: "log", visibleWhen: { param: "kind", equals: ["dither"], orColumn: { param: "overrides", column: "texture" } } },
+    stippleSpacing: { type: "number", label: "Stipple spacing", help: "Distance between dots in the darkest shapes.", min: 0.3, max: 10, step: 0.05, default: 1, unit: "mm", scale: "log", visibleWhen: { param: "kind", equals: ["stipple"], orColumn: { param: "overrides", column: "texture" } } },
+    stippleRounds: { type: "number", label: "Even out", help: "Rounds of relaxation that spread the stipple dots evenly. 0 keeps the first even scatter (grainier).", min: 0, max: 20, step: 1, default: 5, unit: "", visibleWhen: { param: "kind", equals: ["stipple"], orColumn: { param: "overrides", column: "texture" } } },
+    seed: { ...seedParam(), visibleWhen: { param: "kind", equals: ["dither", "stipple"], orColumn: { param: "overrides", column: "texture" } } },
   },
   help: help.fill ?? "",
   migrate(params, fromVersion) {
@@ -194,6 +233,7 @@ export const fill = defineStep({
         notes.push("Fill can now use a different texture per band. Solid now follows a band's own angle, so the band angles this recipe had hidden were removed to keep its look.");
       } else notes.push("Fill can now use a different texture per band; nothing changes for this recipe.");
     }
+    if (fromVersion < 6) notes.push("Fill can now dither or stipple inside shapes; nothing changes for this recipe.");
     return { params, note: notes.join(" ") };
   },
   run(geo, p, ctx): Geometry {
@@ -213,6 +253,25 @@ export const fill = defineStep({
         for (const f of polys) if (!levelTone.has(levelOf(f))) levelTone.set(levelOf(f), toneOf(f));
         // Band 1 stays paper when asked, unless its own row picks a texture.
         const skipped = (j: number) => params.skipLightest && j <= 1 && typeof params.overrides[String(j)]?.texture !== "string";
+        // Dither and stipple are computed over all their shapes at once (or one shape at a
+        // time when lined up), then each shape draws its own marks.
+        const marks = new Map<GeoFeature, Position[][]>();
+        for (const tex of ["dither", "stipple"] as const) {
+          const fs = polys.filter((f) => !skipped(levelOf(f)) && bandTexture(levelOf(f), params) === tex);
+          if (fs.length === 0) continue;
+          const shapes: Shape[] = fs.map((f) => ({ rings: f.geometry.type === "Polygon" ? f.geometry.coordinates : [], tone: toneOf(f) }));
+          const compute = (group: Shape[], seed: number, origin: Position): Position[][][] => {
+            if (tex === "stipple") return stippleMarks(group, { spacing: params.stippleSpacing, iterations: params.stippleRounds, seed, warn: ctx.warn }).map((ps) => ps.map((c) => [c, c]));
+            const bayer = /^bayer(\d+)$/.exec(params.ditherMethod);
+            const method = (bayer ? "bayer" : params.ditherMethod) as DitherMethod;
+            const r = params.ditherCell / 2;
+            return ditherMarks(group, { method, matrix: bayer ? Number(bayer[1]) : 4, cellMm: params.ditherCell, seed, origin }).map((ps) => ps.map((c) => discPath(c, r, penMm, "rings")));
+          };
+          const groups = params.alignToShape
+            ? shapes.map((s, i) => compute([s], (params.seed + 7919 * i) >>> 0, cornerOf(s.rings))[0]!)
+            : compute(shapes, params.seed, [0, 0]);
+          fs.forEach((f, i) => marks.set(f, groups[i]!));
+        }
         const out: GeoFeature[] = [];
         for (const f of l.features.features) {
           if (f.geometry.type !== "Polygon") {
@@ -224,6 +283,10 @@ export const fill = defineStep({
           if (skipped(level)) continue;
           const tex = bandTexture(level, params);
           if (tex === "paper") continue;
+          if (tex === "dither" || tex === "stipple") {
+            for (const path of marks.get(f) ?? []) out.push(line(path, level));
+            continue;
+          }
           const rings = f.geometry.coordinates;
           const origin: Position = params.alignToShape ? shapeCentre(rings) : [0, 0];
           if (tex === "single" || tex === "solid") {
