@@ -206,11 +206,10 @@ describe("a texture per band (#119)", () => {
     const shapes = [band(2, 0), band(3, 12)];
     expect(await run(shapes, { overrides: { "9": { texture: "solid" } } })).toEqual(await run(shapes, { overrides: {} }));
   });
-  it("is version 5; v4 recipes migrate unchanged", () => {
-    expect(fill.version).toBe(5);
+  it("v4 recipes migrate unchanged", () => {
     const m = fill.migrate!(P, 4);
     expect(m.params).toEqual(P);
-    expect(m.note).toBe("Fill can now use a different texture per band; nothing changes for this recipe.");
+    expect(m.note).toMatch(/^Fill can now use a different texture per band; nothing changes for this recipe\./);
   });
   it("a v4 Solid recipe's hidden per-band angle is dropped, so it draws as before", async () => {
     const v4 = { ...P, kind: "solid", overrides: { "3": { angle: 0 }, "2": { angle: 10, spacing: 2 } } };
@@ -233,5 +232,91 @@ describe("a texture per band (#119)", () => {
     expect("visibleWhen" in fill.params.overrides).toBe(false);
     expect(isVisible(fill.params, "dotSize", { ...P, kind: "lines", overrides: { "2": { texture: "dots" } } })).toBe(true);
     expect(isVisible(fill.params, "dotSize", { ...P, kind: "lines" })).toBe(false);
+  });
+});
+
+describe("dither and stipple textures (#120)", () => {
+  const square = (x: number, size: number, tone: number): GeoFeature => ({ type: "Feature", geometry: { type: "Polygon", coordinates: [rect(x, 0, size, size)] }, properties: { tone } });
+  const inSquare = (p: Position, x: number, size: number) => p[0] >= x && p[0] <= x + size && p[1] >= 0 && p[1] <= size;
+  const at = (out: GeoFeature[], level: number) => out.filter((f) => f.properties.level === level);
+  const coords = (f: GeoFeature) => (f.geometry as { coordinates: Position[] }).coordinates;
+  it("is version 6; v5 recipes migrate unchanged with the dither note", () => {
+    expect(fill.version).toBe(6);
+    const m = fill.migrate!(P, 5);
+    expect(m.params).toEqual(P);
+    expect(m.note).toBe("Fill can now dither or stipple inside shapes; nothing changes for this recipe.");
+  });
+  it("fill with dither: a flat 50% square inks half its cells as discs", async () => {
+    const out = await run([square(0, 8, 0.5)], { kind: "dither", ditherMethod: "bayer4", ditherCell: 1 });
+    expect(out.length).toBe(32);
+    for (const f of out) {
+      expect(f.geometry.type).toBe("LineString");
+      expect(inSquare(coords(f)[0]!, 0, 8)).toBe(true);
+    }
+  });
+  it("fill with stipple puts taps inside the shape", async () => {
+    const out = await run([square(0, 10, 0.6)], { kind: "stipple" });
+    expect(out.length).toBeGreaterThan(10);
+    for (const f of out) {
+      const [a, b] = coords(f);
+      expect(a).toEqual(b);
+      expect(inSquare(a!, 0, 10)).toBe(true);
+    }
+  });
+  it("a dither band among lines (per-band row)", async () => {
+    const shapes = [band(2, 0), band(3, 12)];
+    const mixed = await run(shapes, { overrides: { "3": { texture: "dither" } } });
+    expect(at(mixed, 3)).toEqual(at(await run(shapes, { kind: "dither" }), 3));
+    expect(at(mixed, 2)).toEqual(at(await run(shapes), 2));
+  });
+  it("band 1 with a dither row is drawn even when skipLightest is on", async () => {
+    const out = await run([band(1, 0), band(2, 12)], { skipLightest: true, overrides: { "1": { texture: "dither" } } });
+    expect(at(out, 1).length).toBeGreaterThan(0);
+  });
+  it("cumulative: a dither band adds nothing to darker line bands", async () => {
+    const b = (level: number) => band(level, 12 * level, 4);
+    const dither2 = await run([b(2), b(3)], { cumulative: true, overrides: { "2": { texture: "dither" } } });
+    const paper2 = await run([b(2), b(3)], { cumulative: true, overrides: { "2": { texture: "paper" } } });
+    expect(at(dither2, 3)).toEqual(at(paper2, 3));
+  });
+  it("lined up: two identical squares get different stipple scatters", async () => {
+    const out = await run([square(0, 10, 0.6), square(20, 10, 0.6)], { kind: "stipple", alignToShape: true });
+    const rel = (x: number) => out.map((f) => coords(f)[0]!).filter((p) => inSquare(p, x, 10)).map((p) => `${(p[0] - x).toFixed(3)},${p[1].toFixed(3)}`).sort();
+    expect(rel(0).length).toBeGreaterThan(0);
+    expect(rel(0)).not.toEqual(rel(20));
+  });
+  it("a layer with no polygons passes through unchanged with kind dither", async () => {
+    const lineOnly: GeoFeature = { type: "Feature", geometry: { type: "LineString", coordinates: [[0, 0], [5, 5]] }, properties: {} };
+    expect(await run([lineOnly], { kind: "dither" })).toEqual([lineOnly]);
+  });
+  it("a tiny stipple spacing over a big shape warns and stops at the dot cap", async () => {
+    const warnings: string[] = [];
+    await applyStep(fill, geo([square(0, 200, 1)]), { params: { ...P, kind: "stipple", stippleSpacing: 0.3, stippleRounds: 0 } }, { ...ctx, warn: (m) => warnings.push(m) });
+    expect(warnings.some((w) => w.includes("Stopped at") && w.includes("Stipple spacing"))).toBe(true);
+  });
+  it("lined up: the dot cap holds for the whole layer, with one warning", async () => {
+    const many: GeoFeature[] = Array.from({ length: 100 }, (_, i) => ({ type: "Feature", geometry: { type: "Polygon", coordinates: [rect((i % 10) * 20, Math.floor(i / 10) * 20, 20, 20)] }, properties: { tone: 1 } }));
+    const warnings: string[] = [];
+    const out = (await applyStep(fill, geo(many), { params: { ...P, kind: "stipple", stippleSpacing: 0.3, stippleRounds: 0, alignToShape: true } }, { ...ctx, warn: (m) => warnings.push(m) })) as Geometry;
+    expect(out.layers[0]!.features.features.length).toBeLessThanOrEqual(63000);
+    expect(warnings.filter((w) => w.includes("Stopped at")).length).toBe(1);
+  }, 30000);
+  it("Dither method shows only when a band uses dither", () => {
+    expect(isVisible(fill.params, "ditherMethod", { ...P, kind: "lines", overrides: {} })).toBe(false);
+    expect(isVisible(fill.params, "ditherMethod", { ...P, kind: "lines", overrides: { "2": { texture: "dither" } } })).toBe(true);
+  });
+  const warnRun = async (features: GeoFeature[], params: Partial<typeof P>) => {
+    const warnings: string[] = [];
+    await applyStep(fill, geo(features), { params: { ...P, ...params } }, { ...ctx, warn: (m) => warnings.push(m) });
+    return warnings;
+  };
+  it("warns when squares are too small for the dither cell", async () => {
+    const tiny = Array.from({ length: 10 }, (_, i) => square(i * 2, 1, 0.5));
+    const w = await warnRun(tiny, { kind: "dither", ditherCell: 2 });
+    expect(w.length).toBe(1);
+    expect(w[0]).toMatch(/^10 of 10 shapes are too small for a 2 mm dither cell/);
+  });
+  it("no warning for big squares", async () => {
+    expect(await warnRun([square(0, 10, 0.5), square(12, 10, 0.5)], { kind: "dither", ditherCell: 1 })).toEqual([]);
   });
 });

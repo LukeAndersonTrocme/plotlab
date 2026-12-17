@@ -36,11 +36,20 @@ screens, Ben Day dots, the old R prototype's banded hatches…).
   inked band *Dots* and the rest *Lines*. *Paper* leaves a band blank (its outline still draws
   if you ask for outlines). A band with its own texture is drawn even when *Leave the lightest
   band as paper* is on. In cross-hatch, only Lines and Dots bands stack into darker bands, each
-  in its own texture; Solid and Single dot bands stay in their own band. A band's spacing and
-  angle apply to whichever texture it uses, including Solid's zigzag.
+  in its own texture; the other textures stay in their own band. A band's spacing and angle
+  apply to Lines, Dots and Solid (its zigzag); Dither and Stipple use their own settings.
 - **Cross-hatch (cumulative):** darker bands also get the lighter bands' lines, so the
   hatching builds up in layers.
 - **Leave the lightest band as paper / Draw band outlines.** Grid cells have no bands of their
   own, so Fill splits them into five even steps of darkness for these settings.
 - **Line up with each shape:** off, one grid runs across the whole page. On, each shape's
-  lines or dots are centred in it, which looks tidier in squares.
+  lines or dots are centred in it, which looks tidier in squares; a dither grid starts at
+  each shape's corner, and each shape gets its own stipple scatter.
+- **Dither and Stipple** (experimental): the Dither and Stipple steps' patterns, made from each
+  shape's darkness instead of the picture, so a shape of one darkness gets an even texture.
+  With *Line up with each shape* off they are worked out once over the whole page and cut to
+  each shape, so the pattern runs on across shape edges. **Dither method** and **Dither cell**
+  (the width of one dot) set the dither; *Ordered* gives the same tidy pattern in every shape of
+  one darkness. **Stipple spacing** (between dots in the darkest shapes) and **Even out** set the
+  stipple. When shapes are narrower than about one and a half cells, Fill warns: they only get a
+  dot or two, so use a smaller cell or spacing, or bigger shapes.
