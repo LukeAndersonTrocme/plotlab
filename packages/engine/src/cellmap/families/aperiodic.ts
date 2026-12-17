@@ -140,7 +140,7 @@ function pairUp(halves: Half[]): Position[][] {
 }
 
 /** Penrose's kites and darts, by repeated splitting of half tiles (tip, wing, tail) from a sun of five kites. */
-export function penroseKites(reach: number): UnitBuild {
+export function penroseKites(reach: number, _seed?: number, half?: readonly [number, number]): UnitBuild {
   let size = 1, steps = 0;
   while (size * 0.8 < reach + 3) { // the sun covers a disc of radius at least 0.8 × its long side
     size *= PHI;
@@ -162,7 +162,9 @@ export function penroseKites(reach: number): UnitBuild {
         next.push({ kind: "kite", a, b: p, c }, { kind: "dart", a: b, b: c, c: p });
       }
     }
-    halves = next.filter((h) => Math.min(abs(h.a), abs(h.b), abs(h.c)) < reach + 3 + 2 * size);
+    const m = reach + 3 + 2 * size, bx = half ? half[0] + 3 + 2 * size : m, by = half ? half[1] + 3 + 2 * size : m;
+    const near = (z: C) => abs(z) < m && Math.abs(z[0]) < bx && Math.abs(z[1]) < by;
+    halves = next.filter((h) => near(h.a) || near(h.b) || near(h.c));
     size /= PHI;
   }
   // Whole tiles at long side 1: a kite is sin 36°, a dart sin 36° / φ; there are φ kites to each dart.
@@ -173,7 +175,7 @@ export function penroseKites(reach: number): UnitBuild {
 // ---------------- Ammann–Beenker ----------------
 
 /** Squares and 45° rhombs: the dual of four families of parallel lines (de Bruijn's method). */
-export function ammannBeenker(reach: number): UnitBuild {
+export function ammannBeenker(reach: number, _seed?: number, half?: readonly [number, number]): UnitBuild {
   const e = [0, 1, 2, 3].map((k) => rect(1, (Math.PI * k) / 4));
   const g = [0.137, 0.291, 0.419, 0.353]; // line offsets; any generic values give an Ammann–Beenker tiling
   const n = Math.ceil(reach / 2) + 4; // the tiling spreads line positions by a factor of 2
@@ -191,7 +193,7 @@ export function ammannBeenker(reach: number): UnitBuild {
           k[s] = j;
           let v: C = [0, 0];
           for (let t = 0; t < 4; t++) v = add(v, scale(e[t]!, k[t]!));
-          if (abs(v) < reach + 4) tiles.push(xy([v, add(v, er), add(add(v, er), es), add(v, es)]));
+          if (abs(v) < reach + 4 && (!half || (Math.abs(v[0]) < half[0] + 4 && Math.abs(v[1]) < half[1] + 4))) tiles.push(xy([v, add(v, er), add(add(v, er), es), add(v, es)]));
         }
       }
     }

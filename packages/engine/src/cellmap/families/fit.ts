@@ -8,8 +8,9 @@ export interface UnitBuild { tiles: Position[][]; unitArea: number }
 
 /**
  * Builds a pattern covering at least the disc of radius `reach` (unit lengths) around the origin. `half`, when given,
- * is the frame's half width and half height in unit lengths: a builder that cuts the plane up as a whole (the stacked
- * patterns) may cover just that rectangle round the origin instead of the whole disc.
+ * is the frame's half width and half height in unit lengths: the builder may then leave out any tile that lies wholly
+ * outside that rectangle round the origin, so a long thin frame is not built over the whole disc round it (#177).
+ * Every tile that meets the rectangle is still built, and built exactly as it is in the whole disc.
  */
 export type UnitBuilder = (reach: number, seed: number, half?: readonly [number, number]) => UnitBuild;
 

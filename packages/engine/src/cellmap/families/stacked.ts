@@ -637,10 +637,10 @@ let waveFaces: Position[][] | null = null;
  * Waves: the faces of one lattice cell, cut from a patch of the stack, copied across the lattice (the same cells as
  * cutting the whole frame, far quicker). The unit area is sampled as for the random stacks, as the paper does.
  */
-export const waves: UnitBuilder = (reach) => ({
+export const waves: UnitBuilder = (reach, _seed, half) => ({
   get tiles() {
     waveFaces ??= waveCells(4 * WAVE_V1[0], 4 * WAVE_V1[0], 0, 0);
-    return repeatFaces(waveFaces, WAVE_V1, WAVE_V2, reach).tiles;
+    return repeatFaces(waveFaces, WAVE_V1, WAVE_V2, reach, half).tiles;
   },
   unitArea: unitOf("waves", 0, waveCells),
 });
