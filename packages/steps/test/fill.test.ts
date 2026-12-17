@@ -298,4 +298,18 @@ describe("dither and stipple textures (#120)", () => {
     expect(isVisible(fill.params, "ditherMethod", { ...P, kind: "lines", overrides: {} })).toBe(false);
     expect(isVisible(fill.params, "ditherMethod", { ...P, kind: "lines", overrides: { "2": { texture: "dither" } } })).toBe(true);
   });
+  const warnRun = async (features: GeoFeature[], params: Partial<typeof P>) => {
+    const warnings: string[] = [];
+    await applyStep(fill, geo(features), { params: { ...P, ...params } }, { ...ctx, warn: (m) => warnings.push(m) });
+    return warnings;
+  };
+  it("warns when squares are too small for the dither cell", async () => {
+    const tiny = Array.from({ length: 10 }, (_, i) => square(i * 2, 1, 0.5));
+    const w = await warnRun(tiny, { kind: "dither", ditherCell: 2 });
+    expect(w.length).toBe(1);
+    expect(w[0]).toMatch(/^10 of 10 shapes are too small for a 2 mm dither cell/);
+  });
+  it("no warning for big squares", async () => {
+    expect(await warnRun([square(0, 10, 0.5), square(12, 10, 0.5)], { kind: "dither", ditherCell: 1 })).toEqual([]);
+  });
 });

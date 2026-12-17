@@ -4,7 +4,7 @@ import { dots, hatch } from "./lattice.ts";
 import { shapeBands, shapeCentre, shapeTone } from "./shapes.ts";
 import { discPath } from "./disc.ts";
 import { ditherMarks, stippleMarks, type Shape } from "./raster.ts";
-import { singleDot, solid } from "./textures.ts";
+import { insidePoint, singleDot, solid } from "./textures.ts";
 import type { DitherMethod } from "../dither/index.ts";
 
 export interface FillParams {
@@ -271,6 +271,13 @@ export const fill = defineStep({
             ? shapes.map((s, i) => compute([s], (params.seed + 7919 * i) >>> 0, cornerOf(s.rings))[0]!)
             : compute(shapes, params.seed, [0, 0]);
           fs.forEach((f, i) => marks.set(f, groups[i]!));
+          // Shapes narrower than one and a half texture cells get at most a dot or two.
+          const cell = tex === "dither" ? params.ditherCell : params.stippleSpacing;
+          const small = shapes.filter((s) => 2 * insidePoint(s.rings).room < 1.5 * cell).length;
+          if (small > 0) {
+            const [name, label] = tex === "dither" ? ["dither cell", "Dither cell"] : ["stipple spacing", "Stipple spacing"];
+            ctx.warn?.(`${small} of ${shapes.length} shapes are too small for a ${cell} mm ${name} and get at most a dot or two. Try a smaller ${label}, or bigger shapes.`);
+          }
         }
         const out: GeoFeature[] = [];
         for (const f of l.features.features) {
