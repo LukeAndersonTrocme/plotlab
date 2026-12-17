@@ -66,9 +66,10 @@ repeat each other.
 
 ### Dither texture
 
-- Settings (shown when any band uses dither): **Method** (Floyd–Steinberg, Atkinson, Ordered (Bayer),
-  Random, Blue noise; default Bayer, since flat shapes make error diffusion look like noise), **Pattern
-  size** (Bayer only), **Dither cell** (mm, default 1, log slider 0.3–5), and **Seed** (random and blue
+- Settings (shown when any band uses dither): **Dither method** (Ordered 4 × 4, Ordered 8 × 8,
+  Floyd–Steinberg, Atkinson, Random, Blue noise; default Ordered 4 × 4, since flat shapes make error
+  diffusion look like noise. The pattern size is folded into the method because `visibleWhen` can't
+  combine two conditions, and 2 × 2 is dropped: Claude's call, from the plan), **Dither cell** (mm, default 1, log slider 0.3–5), and **Seed** (random and blue
   noise). Serpentine is always on.
 - Each inked cell is a filled disc (`discPath`, `rings` mode, solid ink) of diameter = Dither cell, drawn with `discPath` at the layer's pen
   width. A cell no wider than the pen is a pen tap.
