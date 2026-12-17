@@ -15,6 +15,9 @@ export function createRng(seed: number): () => number {
   };
 }
 
+/** The seed of stream `stream` of a step seed, as lines.ts makes the hexagonal Truchet's. */
+export const substream = (seed: number, stream: number) => (Math.imul(seed, 0x9e3779b1) + stream) >>> 0;
+
 export const SEED_MAX = 999999;
 
 /** The standard seed parameter. The UI shows it with a reroll button. */

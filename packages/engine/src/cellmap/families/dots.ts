@@ -5,7 +5,7 @@
  */
 import { mergeByLabel, splitHoles } from "../../geometry/merge.ts";
 import { findRegions, type Curve } from "../../geometry/regions.ts";
-import { createRng } from "../../rng.ts";
+import { createRng, substream } from "../../rng.ts";
 import type { Frame, Position } from "../../types.ts";
 
 const DOTS_D0 = 1.0; // calibration disc diameter (mm) ...
@@ -100,9 +100,6 @@ export function discs(frame: Frame, d: number, seed: number): Position[] {
   }
   return c;
 }
-
-/** The seed of stream `stream` of a step seed, as lines.ts makes the hexagonal Truchet's. */
-export const substream = (seed: number, stream: number) => (Math.imul(seed, 0x9e3779b1) + stream) >>> 0;
 
 const STEP = (2 * Math.PI) / CIRCLE_POINTS, COS_HALF = Math.cos(Math.PI / CIRCLE_POINTS);
 /** Outline points of a disc of radius 1/2 round the origin, the first at angle 0. */

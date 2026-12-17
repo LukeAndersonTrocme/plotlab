@@ -65,7 +65,7 @@ describe("periodic tilings", () => {
 
   it("the largest cell size on a 10 x 10 mm frame gives at least one cell", () => {
     const frame: Frame = { xMm: 0, yMm: 0, widthMm: 10, heightMm: 10 };
-    for (const name of PERIODIC) {
+    for (const { name } of TILINGS) {
       const map = makeCellMap(frame, { ...base, cellMm: 20, tiling: name });
       expect(map.polygons.length, name).toBeGreaterThanOrEqual(1);
       expectCover(map, frame, 1e-6);
@@ -172,6 +172,7 @@ describe("irregular tilings", () => {
     for (const k of ["areaSum", "mean", "p10", "p50", "p90"] as const) expect(got[k], k).toBeCloseTo(want[k], 6);
   });
 
+  // The unit-area patch test below is what holds the quadtree's scale.
   it("quadtree: over seeds 1 to 4, the mean count and cell area match the paper's over seeds 1 to 8", () => {
     // One draw's count swings by about 14% (a depth-3 tree's leaf count has standard deviation 12.6 on a mean of 11.5),
     // so one seed cannot be held to 5%. The paper's mean and standard deviation over seeds 1 to 8 of

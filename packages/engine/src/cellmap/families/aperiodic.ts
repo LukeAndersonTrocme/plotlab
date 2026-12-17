@@ -201,44 +201,47 @@ export function ammannBeenker(reach: number): UnitBuild {
 }
 
 // ---------------- The hat ----------------
-//
-// The hat (Smith, Myers, Kaplan and Goodman-Strauss 2023), grown by their metatile substitution. Ported from Craig
-// Kaplan's hatviz, https://github.com/isohedral/hatviz (BSD 3-Clause, (c) 2023 Craig S. Kaplan), whose licence follows.
-//
-// BSD 3-Clause License
-//
-// Copyright (c) 2023, Craig S. Kaplan
-//
-// Redistribution and use in source and binary forms, with or without modification, are permitted provided that the
-// following conditions are met:
-//
-// 1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following
-//    disclaimer.
-//
-// 2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the
-//    following disclaimer in the documentation and/or other materials provided with the distribution.
-//
-// 3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote
-//    products derived from this software without specific prior written permission.
-//
-// THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES,
-// INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-// DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
-// SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
-// SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
-// WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-// OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+/*!
+The hat (Smith, Myers, Kaplan and Goodman-Strauss 2023), grown by their metatile substitution. Ported from Craig
+Kaplan's hatviz, https://github.com/isohedral/hatviz (BSD 3-Clause, (c) 2023 Craig S. Kaplan), whose licence follows.
+
+BSD 3-Clause License
+
+Copyright (c) 2023, Craig S. Kaplan
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the
+following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following
+   disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the
+   following disclaimer in the documentation and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote
+   products derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES,
+INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+*/
 
 /** A placement z ↦ u·z + v, or u·z̄ + v when `m` (mirrored) is set. */
 type Place = readonly [u: C, v: C, m: boolean];
 /** A metatile: its outline, and its children, each placed, either a smaller metatile or (null) a hat. */
+type MetaName = "H" | "T" | "P" | "F";
 type Meta = { shape: C[]; kids: [Place, Meta | null][] };
 
 const H = Math.sqrt(3) / 2;
 const HAT: C[] = ([[0, 0], [-1, -1], [0, -2], [2, -2], [2, -1], [4, -2], [5, -1], [4, 0], [3, 0], [2, 2], [0, 3], [0, 2], [-1, 2]] as const)
   .map(([x, y]): C => [x + 0.5 * y, H * y]);
 /** How the 29 children of the next level are fitted to those already placed: (n, i, kind, j) or (n, i, n2, i2, kind, j). */
-const HAT_RULES: (readonly [number, number, string, number] | readonly [number, number, number, number, string, number])[] = [
+const HAT_RULES: (readonly [number, number, MetaName, number] | readonly [number, number, number, number, MetaName, number])[] = [
   [0, 0, "P", 2], [1, 0, "H", 2], [2, 0, "P", 2], [3, 0, "H", 2], [4, 4, "P", 2], [0, 4, "F", 3], [2, 4, "F", 3],
   [4, 1, 3, 2, "F", 0], [8, 3, "H", 0], [9, 2, "P", 0], [10, 2, "H", 0], [11, 4, "P", 2], [12, 0, "H", 2],
   [13, 0, "F", 3], [14, 2, "F", 1], [15, 3, "H", 4], [8, 2, "F", 1], [17, 3, "H", 0], [18, 2, "P", 0],
@@ -255,7 +258,7 @@ const match = (p1: C, q1: C, p2: C, q2: C): Place => {
   return [u, sub(p2, mul(u, p1)), false];
 };
 
-function hatLevel0(): Record<string, Meta> {
+function hatLevel0(): Record<MetaName, Meta> {
   const h: C[] = [[0, 0], [4, 0], [4.5, H], [2.5, 5 * H], [1.5, 5 * H], [-0.5, H]];
   const pair: Place[] = [[[0.5, 0], [1.5, H], false], [scale(rect(1, -Math.PI / 3), 0.5), [0, 2 * H], false]];
   return {
@@ -274,14 +277,14 @@ function hatLevel0(): Record<string, Meta> {
 }
 
 /** The next level of metatiles H, T, P and F, each centred on its outline's mean corner. */
-function hatGrow(meta: Record<string, Meta>): Record<string, Meta> {
-  const kids: [Place, Meta][] = [[[[1, 0], [0, 0], false], meta.H!]];
+function hatGrow(meta: Record<MetaName, Meta>): Record<MetaName, Meta> {
+  const kids: [Place, Meta][] = [[[[1, 0], [0, 0], false], meta.H]];
   const corner = (n: number, i: number): C => {
     const [t, { shape }] = kids[n]!;
     return put(t, shape[i % shape.length]!);
   };
   for (const rule of HAT_RULES) {
-    let p: C, q: C, name: string, j: number;
+    let p: C, q: C, name: MetaName, j: number;
     if (rule.length === 4) {
       const [n, i] = rule;
       [name, j] = [rule[2], rule[3]];
@@ -291,8 +294,8 @@ function hatGrow(meta: Record<string, Meta>): Record<string, Meta> {
       [name, j] = [rule[4], rule[5]];
       [p, q] = [corner(n2, i2), corner(n, i)];
     }
-    const shape = meta[name]!.shape;
-    kids.push([match(shape[j]!, shape[(j + 1) % shape.length]!, p, q), meta[name]!]);
+    const shape = meta[name].shape;
+    kids.push([match(shape[j]!, shape[(j + 1) % shape.length]!, p, q), meta[name]]);
   }
   const turn = (z: C, about: C, ang: number): C => add(about, mul(sub(z, about), rect(1, ang)));
   const cross = (p1: C, q1: C, p2: C, q2: C): C => {
@@ -305,14 +308,14 @@ function hatGrow(meta: Record<string, Meta>): Record<string, Meta> {
   const w2 = mul(w, rect(1, -Math.PI / 3));
   const h = [llc, b1, add(b1, w), corner(14, 2), sub(corner(14, 2), w2), corner(6, 2)];
   const t0 = sub(add(h[1]!, h[4]!), h[5]!);
-  const next: Record<string, [C[], number[]]> = {
+  const next: Record<MetaName, [C[], number[]]> = {
     H: [h, [0, 9, 16, 27, 26, 6, 1, 8, 10, 15]],
     T: [[t0, turn(h[2]!, t0, -Math.PI / 3), h[2]!], [11]],
     P: [[p72, sub(add(p72, b1), llc), b1, llc], [7, 2, 3, 4, 28]],
     F: [[b2, corner(24, 2), corner(25, 0), p252, sub(add(p252, llc), b1)], [21, 20, 22, 23, 24, 25]],
   };
-  const out: Record<string, Meta> = {};
-  for (const [name, [shape, ids]] of Object.entries(next)) {
+  const out = {} as Record<MetaName, Meta>;
+  for (const [name, [shape, ids]] of (Object.entries(next) as [MetaName, [C[], number[]]][])) {
     let c: C = [0, 0];
     for (const z of shape) c = add(c, z);
     c = over(c, shape.length);
@@ -330,7 +333,7 @@ function hatGrow(meta: Record<string, Meta>): Record<string, Meta> {
 /** The hat, grown from metatiles until an H metatile covers the reach, then unpacked down to the hats near the middle. */
 export function hat(reach: number): UnitBuild {
   let meta = hatLevel0(), level = 0;
-  while (Math.min(...meta.H!.shape.map(abs)) * 0.6 < reach + 8) {
+  while (Math.min(...meta.H.shape.map(abs)) * 0.6 < reach + 8) {
     meta = hatGrow(meta);
     level++;
   }
@@ -343,6 +346,6 @@ export function hat(reach: number): UnitBuild {
       else walk(kid, s);
     }
   };
-  walk(meta.H!, [[1, 0], [0, 0], false]);
+  walk(meta.H, [[1, 0], [0, 0], false]);
   return { tiles, unitArea: ringArea(HAT) / 4 }; // hats are drawn at half size
 }

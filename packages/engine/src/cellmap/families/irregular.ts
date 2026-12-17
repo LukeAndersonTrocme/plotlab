@@ -3,9 +3,8 @@
  * frame's own rectangle (or the reach disc's square when no frame is given) with one tile to spare all round, and
  * returns tiles in unit space around the origin and the mean area of one whole tile, which is 1 for all four.
  */
-import { createRng } from "../../rng.ts";
+import { createRng, substream } from "../../rng.ts";
 import type { Position } from "../../types.ts";
-import { substream } from "./dots.ts";
 import type { UnitBuilder } from "./fit.ts";
 
 /** Random streams of the step seed, one per tiling, apart from the other families' (4, 16 to 39, 40). */
