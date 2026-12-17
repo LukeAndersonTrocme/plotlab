@@ -3,6 +3,7 @@ import type { Frame } from "../../types.ts";
 import { buildCellMap } from "../build.ts";
 import { MAX_CELLS, spacedThousands, type CellDitherOptions } from "../dither.ts";
 import type { CellMap } from "../types.ts";
+import { ammannBeenker, hat, penroseKites, penroseRhombs } from "./aperiodic.ts";
 import { dotsCells } from "./dots.ts";
 import { fitToFrame, type UnitBuilder } from "./fit.ts";
 import { diamonds, diamondsTwo, flower, glass, hex, hexTruchet, spiral, truchet, zigzag } from "./lines.ts";
@@ -41,11 +42,15 @@ const TILING_BUILDERS: Partial<Record<TilingName, { label: string; build: UnitBu
   basketweave: { label: "Basketweave", build: basketweave },
   "two-squares": { label: "Two squares", build: twoSquares },
   scales: { label: "Fish scales", build: scales },
+  "penrose-rhombs": { label: "Penrose rhombs", build: penroseRhombs },
+  "penrose-kites": { label: "Penrose kites, darts", build: penroseKites },
+  "ammann-beenker": { label: "Ammann–Beenker", build: ammannBeenker },
+  hat: { label: "The hat", build: hat },
 };
 
 /**
  * The tilings that are built, in the gallery's order: the list the step's menu is made from. Labels are the Python
- * gallery titles with `--` written as an en dash `–` (Ammann–Beenker, when it lands).
+ * gallery titles with `--` written as an en dash `–` (Ammann–Beenker).
  */
 export const TILINGS: ReadonlyArray<{ name: TilingName; label: string }> = Object.entries(TILING_BUILDERS).map(([name, t]) => ({ name: name as TilingName, label: t!.label }));
 

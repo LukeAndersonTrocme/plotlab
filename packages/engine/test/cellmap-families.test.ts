@@ -1,9 +1,10 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import type { CellDitherOptions, Frame, PatternName, TilingName } from "../src/index.ts";
+import type { CellDitherOptions, Frame, PatternName, Position, TilingName } from "../src/index.ts";
 import { makeCellMap, MAX_CELLS, PATTERNS, placeDiscs, spacedThousands, TILINGS } from "../src/index.ts";
 import { polygonArea, polygonCentroid } from "../src/cellmap/geometry.ts";
 import { ripplesFrom, stack, target } from "../src/cellmap/families/stacked.ts";
+import { penroseRhombs } from "../src/cellmap/families/aperiodic.ts";
 import { expectCover } from "./helpers/cover.ts";
 
 interface Stats { count: number; areaSum: number; mean: number; p10: number; p50: number; p90: number; random: boolean }
@@ -26,9 +27,11 @@ const PERIODIC: TilingName[] = [
   "rhombille", "cairo", "floret", "kites", "herringbone", "basketweave", "two-squares", "scales",
 ];
 
+const APERIODIC: TilingName[] = ["penrose-rhombs", "penrose-kites", "ammann-beenker", "hat"];
+
 describe("periodic tilings", () => {
   it("lists the built tilings, in the paper's order, with its titles", () => {
-    expect(TILINGS.map((t) => t.name)).toEqual(PERIODIC);
+    expect(TILINGS.map((t) => t.name)).toEqual([...PERIODIC, ...APERIODIC]);
     expect(TILINGS.find((t) => t.name === "3-3-4-3-4")!.label).toBe("3.3.4.3.4");
     expect(TILINGS.find((t) => t.name === "scales")!.label).toBe("Fish scales");
   });
@@ -84,6 +87,49 @@ describe("periodic tilings", () => {
     const got = makeCellMap(frame, { ...base, tiling: "no-such-tiling" as TilingName });
     expect(got.polygons).toEqual(want.polygons);
     expect(makeCellMap(frame, base).polygons).toEqual(want.polygons);
+  });
+});
+
+describe("aperiodic tilings", () => {
+  it("are listed after the periodic ones, with the paper's titles", () => {
+    expect(TILINGS.slice(-4).map((t) => t.label)).toEqual(["Penrose rhombs", "Penrose kites, darts", "Ammann–Beenker", "The hat"]);
+  });
+
+  it("each aperiodic tiling matches the paper fixture exactly", () => {
+    const frame: Frame = { xMm: 0, yMm: 0, ...fixture.frame };
+    const rows: string[] = [];
+    for (const name of APERIODIC) {
+      const want = fixture.families[name]!;
+      const areas = [...makeCellMap(frame, { ...base, cellMm: fixture.cellMm, tiling: name }).areas].sort((a, b) => a - b);
+      const sum = areas.reduce((s, a) => s + a, 0);
+      const got = { count: areas.length, areaSum: sum, mean: sum / areas.length, p10: percentile(areas, 10), p50: percentile(areas, 50), p90: percentile(areas, 90) };
+      const off = (["areaSum", "mean", "p10", "p50", "p90"] as const).filter((k) => Math.abs(got[k] - want[k]) > 1e-6);
+      if (got.count !== want.count || off.length) rows.push(`${name}: count ${got.count}/${want.count}, ${off.map((k) => `${k} ${got[k]}/${want[k]}`).join(", ")}`);
+    }
+    expect(rows).toEqual([]);
+  });
+
+  it("each aperiodic tiling covers A4 portrait and a 300 x 40 strip", () => {
+    const frames: [Frame, number][] = [[{ xMm: 0, yMm: 0, widthMm: 210, heightMm: 297 }, 3], [{ xMm: 5, yMm: -3, widthMm: 300, heightMm: 40 }, 1.5]];
+    for (const name of APERIODIC) {
+      expect(TILINGS.some((t) => t.name === name), name).toBe(true);
+      for (const [frame, cellMm] of frames) {
+        const dropped = expectCover(makeCellMap(frame, { ...base, cellMm, tiling: name }), frame, 1e-4);
+        if (Math.abs(dropped) > 1e-9 * frame.widthMm * frame.heightMm) console.log(`${name} on ${frame.widthMm} x ${frame.heightMm}: dropped ${dropped} mm²`);
+      }
+    }
+  }, 60_000);
+
+  it("Penrose rhombs grown for a big frame keep the small patch's tiles in the middle", () => {
+    const key = (t: Position[]) => t.map(([x, y]) => `${x.toFixed(6)},${y.toFixed(6)}`).sort().join(" ");
+    // Reach 65 is within the 9-step sun; reach 200 needs two more steps on a bigger sun.
+    const small = penroseRhombs(65).tiles, big = penroseRhombs(200).tiles;
+    expect(big.length).toBeGreaterThan(5 * small.length);
+    const middle = (tiles: Position[][]) => new Set(tiles.filter((t) => t.every(([x, y]) => Math.hypot(x, y) < 60)).map(key));
+    const inSmall = middle(small), inBig = middle(big);
+    expect(inSmall.size).toBeGreaterThan(5000);
+    expect([...inBig].filter((k) => !inSmall.has(k))).toEqual([]);
+    expect(inBig.size).toBe(inSmall.size);
   });
 });
 

@@ -23,7 +23,9 @@ screens…)
   pattern, moiré or random dots.
 - **Tiling (tilings only):** which tiling cuts the picture, such as the pentagons of
   Cairo, the rhombs of the rhombille or the offset bricks of herringbone. Each gives the
-  picture a different grain: the same tones, built from different cell shapes. The tiling
+  picture a different grain: the same tones, built from different cell shapes. The last
+  four (Penrose rhombs, Penrose kites and darts, Ammann–Beenker and the hat) never repeat
+  themselves, so their grain has no regular rows or columns to catch the eye. The tiling
   family is **experimental**, so which tilings are offered, and how they look, may change.
   Cell size still sets about how many cells there are.
 - **Pattern (patterns only):** which pattern of lines cuts the picture. bosny's own
