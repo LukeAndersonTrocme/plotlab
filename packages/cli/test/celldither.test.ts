@@ -36,13 +36,14 @@ describe("cellDitherJson", () => {
   });
   it("says whether the nearest-cells fallback was on, and mirrors shareByArea in the kernel constants", () => {
     expect(cellDitherJson(grey(20, 10, 0.5), { family: "hex", cellMm: 2 }).fallback).toBe(true);
+    expect(cellDitherJson(grey(20, 10, 0.5), { family: "square", cellMm: 2, squareKernel: "floyd-steinberg", weights: "shape" }).fallback).toBe(false);
     expect(cellDitherJson(grey(20, 10, 0.5), { family: "square", cellMm: 2, squareKernel: "floyd-steinberg" }).fallback).toBe(false);
-    expect(cellDitherJson(grey(20, 10, 0.5), { family: "square", cellMm: 2, squareKernel: "atkinson" }).fallback).toBe(false);
+    expect(cellDitherJson(grey(20, 10, 0.5), { family: "square", cellMm: 2, squareKernel: "atkinson", weights: "shape" }).fallback).toBe(false);
     expect(cellDitherJson(grey(20, 10, 0.5), { family: "square", cellMm: 2, squareKernel: "geometric" }).fallback).toBe(true);
     expect(cellDitherJson(grey(20, 10, 0.5), { family: "square", cellMm: 2, order: "hilbert" }).fallback).toBe(true);
     expect(cellDitherJson(grey(20, 10, 0.5), { family: "voronoi", cellMm: 2, shareByArea: true }).kernelConstants.areaWeighted).toBe(true);
     expect(cellDitherJson(grey(20, 10, 0.5), { family: "voronoi", cellMm: 2 }).kernelConstants.areaWeighted).toBe(false);
-    expect(cellDitherJson(grey(20, 10, 0.5), { family: "hex", cellMm: 2 }).version).toBe(6);
+    expect(cellDitherJson(grey(20, 10, 0.5), { family: "hex", cellMm: 2 }).version).toBe(7);
   });
   it("--width-mm scales the frame", () => {
     const j = cellDitherJson(grey(20, 10, 0.5), { family: "hex", cellMm: 2 }, 100);
@@ -69,7 +70,7 @@ describe("cellDitherJson ablation params", () => {
     expect(j.counts["0"] + j.counts["1"]).toBe(j.cells.length);
   });
   it("reports the diffusion settings, zeta as a fraction", () => {
-    expect(cellDitherJson(grey(20, 10, 0.5), { family: "hex", cellMm: 2 }).diffusion).toEqual({ weights: "shape", transfer: "mass", zeta: 0 });
+    expect(cellDitherJson(grey(20, 10, 0.5), { family: "hex", cellMm: 2 }).diffusion).toEqual({ weights: "edge", transfer: "mass", zeta: 0 });
     expect(cellDitherJson(grey(20, 10, 0.5), { family: "hex", cellMm: 2, weights: "ak", transfer: "tone", zeta: 25 }).diffusion).toEqual({ weights: "ak", transfer: "tone", zeta: 0.25 });
   });
   it("linear tone changes the target of a colour image", () => {

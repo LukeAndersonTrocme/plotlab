@@ -181,7 +181,7 @@ describe("mass is conserved under every weights × zeta", () => {
 describe("cellDitherMono accepts the new options", () => {
   const weights: CellWeights[] = ["shape", "edge", "ak", "none"];
   const fs = () => cellDitherMono(new Array(400).fill(0.4), grid, { ...base, family: "square", kernel: "floyd-steinberg" }).assignment;
-  for (const w of weights.filter((x) => x === "edge" || x === "ak")) {
+  for (const w of weights.filter((x) => x === "ak")) {
     it(`weights ${w} on squares with an offset kernel uses cells, not the offset kernel`, () => {
       const { assignment } = cellDitherMono(new Array(400).fill(0.4), grid, { ...base, family: "square", kernel: "floyd-steinberg", weights: w });
       expect(Array.from(assignment)).not.toEqual(Array.from(fs()));
@@ -191,9 +191,13 @@ describe("cellDitherMono accepts the new options", () => {
     const ink = Array.from(ramp()), { assignment, target } = cellDitherMono(ink, grid, { ...base, family: "square", kernel: "floyd-steinberg", weights: "none" });
     for (let i = 0; i < 400; i++) expect(assignment[i]).toBe(target[i]! >= 0.5 ? 1 : 0);
   });
-  it("squares + floyd-steinberg differ from the offset kernel once weights is not shape", () => {
+  it("squares + floyd-steinberg differ from the offset kernel once weights is ak", () => {
     const ink = new Array(400).fill(0.4), o = { ...base, family: "square" as const, kernel: "floyd-steinberg" as const };
-    const a = cellDitherMono(ink, grid, o).assignment, b = cellDitherMono(ink, grid, { ...o, weights: "edge" }).assignment;
+    const a = cellDitherMono(ink, grid, o).assignment, b = cellDitherMono(ink, grid, { ...o, weights: "ak" }).assignment;
     expect(Array.from(b)).not.toEqual(Array.from(a));
+  });
+  it("weights edge (the default since cell-dither v7) keeps squares + floyd-steinberg on the classic kernel", () => {
+    const { assignment } = cellDitherMono(new Array(400).fill(0.4), grid, { ...base, family: "square", kernel: "floyd-steinberg", weights: "edge" });
+    expect(Array.from(assignment)).toEqual(Array.from(fs()));
   });
 });

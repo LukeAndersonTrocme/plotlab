@@ -113,8 +113,10 @@ screens…)
   before. A palette of just `#ffffff, #000000` is close to the empty palette but not the
   same: it matches colours rather than lightness, so the tones come out slightly different.
 - **Error shares (experimental):** how each cell's error is split among its neighbours.
-  "By shape" is the default. "By shared edge" weights by the length of edge two cells share
-  (Alliez et al. 2003); cells touching only at a corner get nothing. "Distance falloff"
+  "By shared edge" is the default because it was the most even choice across pictures. It weights by
+  the length of edge two cells share (Alliez et al. 2003); cells touching only at a corner get nothing.
+  "By shape" is the earlier default. On squares with Floyd–Steinberg or Atkinson,
+  both keep that classic kernel. "Distance falloff"
   weights by distance between cell centres (Alexa and Kyprianidis 2015). "None" passes no
   error on at all: every cell is rounded on its own, which is a plain threshold and shows
   what the error passing buys you.

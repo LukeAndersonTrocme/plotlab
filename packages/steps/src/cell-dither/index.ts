@@ -15,9 +15,21 @@ const onlyThird: VisibleWhen = { param: "moireThird", equals: [true] };
 const centreParam = (label: string, help: string, def: number, visibleWhen = onlyMoire) => ({ type: "number" as const, label, help, min: 0, max: 100, step: 1, default: def, unit: "%" as const, visibleWhen });
 const ORDERS = ["scan", "hilbert", "priority", "warnsdorff"];
 
+const V7_NOTE = "From v7, new recipes share error by shared edge; this recipe keeps \"By shape\".";
+/** What changed before v7, by the version a recipe was saved at; v6 had nothing to say. */
+function earlierNote(from: number): string {
+  // v2 sent error with nowhere to go to the nearest cells, so only a v2 recipe keeps its picture.
+  if (from >= 6) return "";
+  if (from >= 5) return "Adds the experimental Pattern, Moiré and Random dots families and their settings; output is unchanged.";
+  if (from >= 4) return "Adds the experimental Tiling, Pattern, Moiré and Random dots families and their settings; output is unchanged.";
+  if (from < 2) return "Adds 'Palette', empty by default. Settings and output may differ: since v2, error a cell cannot pass to its neighbours goes to the nearest cells.";
+  if (from < 3) return "Adds 'Palette', empty by default, and experimental weights, transfer, zeta and linear tone; output is unchanged.";
+  return "Adds experimental weights, transfer, zeta and linear tone; output is unchanged.";
+}
+
 export const cellDither = defineStep({
   id: "cell-dither",
-  version: 6,
+  version: 7,
   title: "Cell dither",
   summary: "Dither the image over cells of any shape (squares, hexagons, triangles, irregular Voronoi tiles or, experimentally, named tilings, patterns, moiré and random dots): each cell becomes full ink or bare paper, or, with a palette, one of your paints.",
   experimental: true,
@@ -160,14 +172,14 @@ export const cellDither = defineStep({
     weights: {
       type: "enum",
       label: "Error shares",
-      help: "Experimental. How each cell's error is split among its neighbours. 'By shape' is the default. 'By shared edge' weights by the length of edge two cells share (Alliez et al. 2003). 'Distance falloff' weights by distance (Alexa & Kyprianidis 2015). 'None' passes no error on, so every cell is simply rounded on its own.",
+      help: "Experimental. How each cell's error is split among its neighbours. 'By shared edge' is the default because it was the most even choice across pictures, weighting by the length of edge two cells share (Alliez et al. 2003). 'By shape' is the earlier default. On squares with Floyd–Steinberg or Atkinson, both keep that classic kernel. 'Distance falloff' weights by distance (Alexa & Kyprianidis 2015). 'None' passes no error on, so every cell is simply rounded on its own.",
       options: [
         { value: "shape", label: "By shape" },
         { value: "edge", label: "By shared edge" },
         { value: "ak", label: "Distance falloff" },
         { value: "none", label: "None (round each cell alone)" },
       ],
-      default: "shape",
+      default: "edge",
     },
     transfer: {
       type: "enum",
@@ -183,18 +195,10 @@ export const cellDither = defineStep({
     linear: { type: "boolean", label: "Linear tone", help: "Experimental. Measure the picture's brightness in linear light rather than as stored, which makes midtones lighter. Off keeps the usual behaviour. Not used when there is a palette, which already reads the picture's colours in linear light.", default: false, visibleWhen: { param: "palette", equals: [""] } },
     suggestColours: { type: "number", label: "Colours to suggest", help: "How many paints the suggest action picks from the picture.", min: 2, max: 16, step: 1, default: 6, unit: "" },
   },
-  migrate: (params, from) => ({
-    params,
-    // v2 sent error with nowhere to go to the nearest cells, so only a v2 recipe keeps its picture.
-    note: from >= 5
-      ? "Adds the experimental Pattern, Moiré and Random dots families and their settings; output is unchanged."
-      : from >= 4
-      ? "Adds the experimental Tiling, Pattern, Moiré and Random dots families and their settings; output is unchanged."
-      : from < 2
-      ? "Adds 'Palette', empty by default. Settings and output may differ: since v2, error a cell cannot pass to its neighbours goes to the nearest cells."
-      : from < 3
-        ? "Adds 'Palette', empty by default, and experimental weights, transfer, zeta and linear tone; output is unchanged."
-        : "Adds experimental weights, transfer, zeta and linear tone; output is unchanged.",
+  migrate: (params, from, scope) => ({
+    // v7 made "edge" the default; an older step recipe that never chose keeps "shape". Layer params are partial overrides that inherit from the step, so they get nothing forced.
+    params: scope === "layer" || params.weights !== undefined ? params : { ...params, weights: "shape" },
+    note: [earlierNote(from), V7_NOTE].filter(Boolean).join(" "),
   }),
   help: help["cell-dither"] ?? "",
   run(img, p): Layers {
