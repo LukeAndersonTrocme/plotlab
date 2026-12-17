@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 2,
+  "input": "image",
+  "target": {
+    "kind": "plotter"
+  },
+  "paper": {
+    "widthMm": 105,
+    "heightMm": 148
+  },
+  "layout": {
+    "fit": "fit",
+    "marginMm": 10,
+    "position": [
+      0.5,
+      0.5
+    ]
+  },
+  "inks": [
+    {
+      "id": "black",
+      "name": "Black",
+      "color": "#111111",
+      "mix": "multiply",
+      "widthMm": 0.3
+    }
+  ],
+  "machine": "generic",
+  "steps": [
+    {
+      "step": "tone",
+      "version": 1,
+      "params": {}
+    },
+    {
+      "step": "levels",
+      "version": 1,
+      "params": {
+        "count": 6,
+        "smoothing": 0.8
+      }
+    },
+    {
+      "step": "bands",
+      "version": 1,
+      "params": {
+        "simplify": 0.2
+      }
+    },
+    {
+      "step": "fill",
+      "version": 6,
+      "params": {
+        "mapping": "cycle",
+        "cumulative": true,
+        "minSpacing": 0.7,
+        "maxSpacing": 2.4,
+        "overrides": {
+          "4": {
+            "texture": "stipple"
+          }
+        }
+      }
+    },
+    {
+      "step": "order",
+      "version": 4,
+      "params": {}
+    }
+  ],
+  "fixture": "mona-lisa-600.jpg"
+}

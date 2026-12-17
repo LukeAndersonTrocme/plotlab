@@ -109,6 +109,18 @@ const chains: Array<Omit<Preset, "steps"> & { steps: Array<Omit<RecipeStep, "id"
     ],
   },
   {
+    id: "dithered-mosaic",
+    title: "Dithered mosaic",
+    summary: "Mosaic squares filled with an ordered dither lined up with each square: darker squares get more dots (experimental).",
+    steps: [
+      s(tone),
+      s(levels, { count: 5, smoothing: 0.5 }),
+      s(cells, { mode: "outline", cellMm: 4, threshold: 0 }),
+      s(fill, { kind: "dither", ditherMethod: "bayer4", ditherCell: 1, alignToShape: true, skipLightest: false }),
+      s(order),
+    ],
+  },
+  {
     id: "cmyk-print",
     title: "CMYK print",
     summary: "Four inks, cyan, magenta, yellow and black, each hatched in four bands at its own print angle. Linked: one set of settings for all four.",
