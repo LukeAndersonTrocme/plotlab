@@ -60,8 +60,11 @@ const EPS = 1e-9;
 
 /**
  * A grid of `cellMm` cells over the shapes' combined bounding box, its corner snapped down to
- * `origin + k · cellMm` so runs with the same origin line up. Each shape paints only the cells
- * in its own bounding box, so many small shapes stay cheap.
+ * `origin + k · cellMm` so runs with the same origin line up. Each shape is filled by scanline:
+ * every edge drops its crossing into the rows whose centre line it spans, and each row fills
+ * between pairs of crossings (even-odd, so holes stay empty). The cost is the number of
+ * crossings plus the cells filled, so a page-sized band with thousands of vertices stays fast.
+ * Later shapes paint over earlier ones.
  */
 export function toneGrid(shapes: Shape[], cellMm: number, origin: Position): ToneGrid {
   const boxes = shapes.map((s) => bbox(s.rings));
@@ -72,18 +75,35 @@ export function toneGrid(shapes: Shape[], cellMm: number, origin: Position): Ton
   const y0 = origin[1] + Math.floor((by0 - origin[1]) / cellMm + EPS) * cellMm;
   const w = Math.max(1, Math.ceil((bx1 - x0) / cellMm - EPS)), h = Math.max(1, Math.ceil((by1 - y0) / cellMm - EPS));
   const tone = new Float64Array(w * h), owner = new Int32Array(w * h).fill(-1);
+  // The first row whose centre line lies at or above y (centres at y0 + (j + 0.5) · cell).
+  const rowAt = (y: number) => Math.ceil((y - y0) / cellMm - 0.5);
+  const colAt = (x: number) => Math.ceil((x - x0) / cellMm - 0.5);
   shapes.forEach((s, i) => {
-    const [a, b, c, d] = boxes[i]!;
-    const i0 = Math.max(0, Math.floor((a - x0) / cellMm)), i1 = Math.min(w - 1, Math.floor((c - x0) / cellMm));
-    const j0 = Math.max(0, Math.floor((b - y0) / cellMm)), j1 = Math.min(h - 1, Math.floor((d - y0) / cellMm));
-    for (let j = j0; j <= j1; j++) {
-      for (let k = i0; k <= i1; k++) {
-        if (inside([x0 + (k + 0.5) * cellMm, y0 + (j + 0.5) * cellMm], s.rings)) {
-          tone[j * w + k] = s.tone;
-          owner[j * w + k] = i;
+    const j0 = Math.max(0, rowAt(boxes[i]![1])), j1 = Math.min(h - 1, rowAt(boxes[i]![3]));
+    if (j1 < j0) return;
+    const rows: number[][] = Array.from({ length: j1 - j0 + 1 }, () => []);
+    for (const ring of s.rings) {
+      for (let e = 0; e < ring.length; e++) {
+        const [ax, ay] = ring[e]!, [bx, by] = ring[(e + 1) % ring.length]!;
+        if (ay === by) continue;
+        // Half-open in y, so a vertex shared by two edges counts once.
+        const lo = Math.min(ay, by), hi = Math.max(ay, by);
+        for (let j = Math.max(j0, rowAt(lo)); j <= Math.min(j1, rowAt(hi) - 1); j++) {
+          const yc = y0 + (j + 0.5) * cellMm;
+          rows[j - j0]!.push(ax + ((yc - ay) * (bx - ax)) / (by - ay));
         }
       }
     }
+    rows.forEach((xs, r) => {
+      xs.sort((p, q) => p - q);
+      const row = (j0 + r) * w;
+      for (let m = 0; m + 1 < xs.length; m += 2) {
+        for (let k = Math.max(0, colAt(xs[m]!)); k <= Math.min(w - 1, colAt(xs[m + 1]!) - 1); k++) {
+          tone[row + k] = s.tone;
+          owner[row + k] = i;
+        }
+      }
+    });
   });
   return { tone, owner, w, h, x0, y0 };
 }
@@ -111,6 +131,23 @@ export function ditherMarks(shapes: Shape[], o: DitherOptions): Position[][] {
   return out;
 }
 
+/** Most cells in a stipple tone grid: the Stipple step's density-grid cap. */
+const MAX_GRID_CELLS = 1_500_000;
+
+/** Area of a shape: its outer ring less its holes (shoelace). */
+export function shapeArea(rings: Position[][]): number {
+  let total = 0;
+  rings.forEach((r, n) => {
+    let a = 0;
+    for (let e = 0; e < r.length; e++) {
+      const [x1, y1] = r[e]!, [x2, y2] = r[(e + 1) % r.length]!;
+      a += x1 * y2 - x2 * y1;
+    }
+    total += (n === 0 ? 1 : -1) * Math.abs(a / 2);
+  });
+  return Math.max(0, total);
+}
+
 export interface StippleMarkOptions {
   spacing: number;
   iterations: number;
@@ -124,7 +161,13 @@ export interface StippleMarkOptions {
  */
 export function stippleMarks(shapes: Shape[], o: StippleMarkOptions): Position[][] {
   const out: Position[][] = shapes.map(() => []);
-  const cell = Math.max(0.05, o.spacing) / 3;
+  // A third of the spacing, but no more cells than the Stipple step's own density grid allows.
+  const area = shapes.reduce((m, s) => {
+    const [a, b, c, d] = bbox(s.rings);
+    return { x0: Math.min(m.x0, a), y0: Math.min(m.y0, b), x1: Math.max(m.x1, c), y1: Math.max(m.y1, d) };
+  }, { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity });
+  const boxArea = Number.isFinite(area.x0) ? (area.x1 - area.x0) * (area.y1 - area.y0) : 0;
+  const cell = Math.max(Math.max(0.05, o.spacing) / 3, Math.sqrt(boxArea / MAX_GRID_CELLS));
   const g = toneGrid(shapes, cell, [0, 0]);
   if (g.w === 0) return out;
   const frame = { xMm: g.x0, yMm: g.y0, widthMm: g.w * cell, heightMm: g.h * cell };

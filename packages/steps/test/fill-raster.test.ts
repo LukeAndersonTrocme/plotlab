@@ -60,3 +60,17 @@ describe("stippleMarks", () => {
     for (const [x] of dark!) expect(x).toBeGreaterThanOrEqual(10);
   });
 });
+
+describe("toneGrid speed", () => {
+  it("a page-sized band with many vertices fills a fine grid quickly (scanline, not a test per cell)", () => {
+    const n = 4000;
+    const blob: Position[] = Array.from({ length: n }, (_, i) => {
+      const a = (2 * Math.PI * i) / n, r = 90 + 5 * Math.sin(37 * a);
+      return [105 + r * Math.cos(a), 148 + r * Math.sin(a)];
+    });
+    const t = performance.now();
+    const g = toneGrid([{ rings: [blob], tone: 0.5 }], 1 / 3, [0, 0]);
+    expect(performance.now() - t).toBeLessThan(250);
+    expect(g.tone[Math.floor(g.h / 2) * g.w + Math.floor(g.w / 2)]).toBe(0.5);
+  });
+});

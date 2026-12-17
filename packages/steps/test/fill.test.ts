@@ -292,8 +292,15 @@ describe("dither and stipple textures (#120)", () => {
   it("a tiny stipple spacing over a big shape warns and stops at the dot cap", async () => {
     const warnings: string[] = [];
     await applyStep(fill, geo([square(0, 200, 1)]), { params: { ...P, kind: "stipple", stippleSpacing: 0.3, stippleRounds: 0 } }, { ...ctx, warn: (m) => warnings.push(m) });
-    expect(warnings.some((w) => w.includes("Stopped at"))).toBe(true);
+    expect(warnings.some((w) => w.includes("Stopped at") && w.includes("Stipple spacing"))).toBe(true);
   });
+  it("lined up: the dot cap holds for the whole layer, with one warning", async () => {
+    const many: GeoFeature[] = Array.from({ length: 100 }, (_, i) => ({ type: "Feature", geometry: { type: "Polygon", coordinates: [rect((i % 10) * 20, Math.floor(i / 10) * 20, 20, 20)] }, properties: { tone: 1 } }));
+    const warnings: string[] = [];
+    const out = (await applyStep(fill, geo(many), { params: { ...P, kind: "stipple", stippleSpacing: 0.3, stippleRounds: 0, alignToShape: true } }, { ...ctx, warn: (m) => warnings.push(m) })) as Geometry;
+    expect(out.layers[0]!.features.features.length).toBeLessThanOrEqual(63000);
+    expect(warnings.filter((w) => w.includes("Stopped at")).length).toBe(1);
+  }, 30000);
   it("Dither method shows only when a band uses dither", () => {
     expect(isVisible(fill.params, "ditherMethod", { ...P, kind: "lines", overrides: {} })).toBe(false);
     expect(isVisible(fill.params, "ditherMethod", { ...P, kind: "lines", overrides: { "2": { texture: "dither" } } })).toBe(true);

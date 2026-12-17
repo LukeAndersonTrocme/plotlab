@@ -3,7 +3,8 @@ import { help } from "../help.generated.ts";
 import { dots, hatch } from "./lattice.ts";
 import { shapeBands, shapeCentre, shapeTone } from "./shapes.ts";
 import { discPath } from "./disc.ts";
-import { ditherMarks, stippleMarks, type Shape } from "./raster.ts";
+import { ditherMarks, shapeArea, stippleMarks, type Shape } from "./raster.ts";
+import { MAX_DOTS } from "../stipple/index.ts";
 import { insidePoint, singleDot, solid } from "./textures.ts";
 import type { DitherMethod } from "../dither/index.ts";
 
@@ -260,8 +261,19 @@ export const fill = defineStep({
           const fs = polys.filter((f) => !skipped(levelOf(f)) && bandTexture(levelOf(f), params) === tex);
           if (fs.length === 0) continue;
           const shapes: Shape[] = fs.map((f) => ({ rings: f.geometry.type === "Polygon" ? f.geometry.coordinates : [], tone: toneOf(f) }));
+          // One dot budget for the whole layer, page-wide or lined up: past it, every shape's
+          // dots spread wider by the same factor, with one warning.
+          let spacing = params.stippleSpacing;
+          if (tex === "stipple") {
+            const wanted = shapes.reduce((n, s) => n + (s.tone * shapeArea(s.rings)) / (spacing * spacing), 0);
+            if (wanted > MAX_DOTS) {
+              spacing *= Math.sqrt(wanted / MAX_DOTS);
+              const k = (n: number) => Math.round(n).toLocaleString("en-US");
+              ctx.warn?.(`Stopped at about ${k(MAX_DOTS)} dots (this would need about ${k(wanted)}), so the dots are spread wider than asked. A larger Stipple spacing gives fewer dots.`);
+            }
+          }
           const compute = (group: Shape[], seed: number, origin: Position): Position[][][] => {
-            if (tex === "stipple") return stippleMarks(group, { spacing: params.stippleSpacing, iterations: params.stippleRounds, seed, warn: ctx.warn }).map((ps) => ps.map((c) => [c, c]));
+            if (tex === "stipple") return stippleMarks(group, { spacing, iterations: params.stippleRounds, seed }).map((ps) => ps.map((c) => [c, c]));
             const bayer = /^bayer(\d+)$/.exec(params.ditherMethod);
             const method = (bayer ? "bayer" : params.ditherMethod) as DitherMethod;
             const r = params.ditherCell / 2;
