@@ -76,7 +76,10 @@ export function makeCellMap(frame: Frame, o: CellDitherOptions): CellMap {
  * Atkinson) keep their classic edge losses.
  */
 export function usesGeometricKernel(o: Pick<CellMapDitherOptions, "family" | "kernel" | "order" | "weights">): boolean {
-  return (o.weights ?? "shape") !== "shape" || o.order !== "scan" || o.family !== "square" || o.kernel === "geometric";
+  // "edge" (the default since cell-dither v7) and "shape" leave squares with Floyd–Steinberg or Atkinson in row order on
+  // their classic kernel, so choosing those kernels still means them; only "ak" and "none" replace it.
+  const w = o.weights ?? "shape";
+  return (w !== "shape" && w !== "edge") || o.order !== "scan" || o.family !== "square" || o.kernel === "geometric";
 }
 
 /**

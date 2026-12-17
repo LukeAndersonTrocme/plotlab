@@ -172,7 +172,7 @@ export const cellDither = defineStep({
     weights: {
       type: "enum",
       label: "Error shares",
-      help: "Experimental. How each cell's error is split among its neighbours. 'By shared edge' is the default because it was the most even choice across pictures, weighting by the length of edge two cells share (Alliez et al. 2003). 'By shape' is the earlier default. 'Distance falloff' weights by distance (Alexa & Kyprianidis 2015). 'None' passes no error on, so every cell is simply rounded on its own.",
+      help: "Experimental. How each cell's error is split among its neighbours. 'By shared edge' is the default because it was the most even choice across pictures, weighting by the length of edge two cells share (Alliez et al. 2003). 'By shape' is the earlier default. On squares with Floyd–Steinberg or Atkinson, both keep that classic kernel. 'Distance falloff' weights by distance (Alexa & Kyprianidis 2015). 'None' passes no error on, so every cell is simply rounded on its own.",
       options: [
         { value: "shape", label: "By shape" },
         { value: "edge", label: "By shared edge" },
