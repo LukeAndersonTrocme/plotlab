@@ -10,8 +10,8 @@ const helper = fileURLToPath(new URL("./helpers/build-family.ts", import.meta.ur
  * #177: a 300 x 40 mm strip at 0.22 mm cells (just under MAX_CELLS) built in a Node with a 2 GB heap. Before the
  * families built over the frame's rectangle, these built over the disc round it and needed 3.5 to 6.5 GB. One family
  * per builder kind by default (hand-built tiles, a repeated arrangement, an Archimedean dual); SLOW=1 runs every family
- * that builds over the rectangle. The stacked patterns, ripples and random dots are not here: they already build over
- * the rectangle, and their peak is the region finder's (#183).
+ * #177 bounded to the rectangle. Not here: the stacked patterns, ripples and random dots, which already built over the
+ * rectangle and peak in the region finder, and Penrose rhombs and the hat, still built over the disc (all #183).
  */
 const ALL: [string, string][] = [
   ...["3-6-3-6", "4-8-8", "3-12-12", "4-6-12", "3-4-6-4", "3-3-3-4-4", "3-3-4-3-4", "3-3-3-3-6", "rhombille", "cairo", "floret", "kites",
