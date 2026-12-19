@@ -219,3 +219,14 @@ export function nextHold(tl: Timeline, fromS: number, toS: number): number | nul
   for (const e of tl.events) if (e.kind === "change" && e.startS > fromS && e.startS <= toS) return e.startS;
   return null;
 }
+
+// ---------------------------------------------------------------- identity
+
+const plotIds = new WeakMap<Plot, number>();
+let nextPlotId = 1;
+/** Which plot on which machine Live is following: a new run or a machine change gives a new key. */
+export function liveKey(plot: Plot, machineId: string): string {
+  let id = plotIds.get(plot);
+  if (id === undefined) plotIds.set(plot, (id = nextPlotId++));
+  return `${id}:${machineId}`;
+}

@@ -13,6 +13,9 @@ This is a first version. These are the limits we know about.
   doesn't talk to a machine. The *GCC Expert II 24* profile and its HPGL files, and the
   *NextDraw 1117* profile's speeds, are untested guesses until they have been timed on the
   machine.
+- **Follow the plot is an estimate.** It replays the time estimate, so it's only as good
+  as the machine profile's speeds, and it drifts while those are guesses. **It's here**
+  puts it back on track. It can't see the machine: you start and pause it by hand.
 - **Experimental presets are slow.** *Turing pattern*, *Turing print*, *Stipple portrait* and
   *One-line stipple (TSP)* can take a while on big images. A bar shows their progress, and
   **Cancel** stops them. After a cancel, the next run redoes the fast steps too, so it can

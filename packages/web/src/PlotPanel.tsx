@@ -4,6 +4,7 @@ import { builtinMachines, exportDevice, type PlotEstimate } from "@plotlab/machi
 import { advance, frameLabel, movePass, orderedPasses, outputFormats, sendState, startPlay, timeRows, type PassBox } from "./plotmode.ts";
 import type { StepInfo } from "./protocol.ts";
 import { fmtTime } from "./setup.ts";
+import type { Live } from "./useLive.ts";
 import { Thumb } from "./Strip.tsx";
 
 /**
@@ -64,6 +65,8 @@ export function PlotPanel(props: {
   estimate: PlotEstimate | null;
   busy: boolean;
   playback: Playback;
+  /** The live plot view (#188), for the Plotter target. */
+  live?: Live;
   /** False while a plotter target has no lines to plot yet. */
   canExport: boolean;
   exporting: ExportFormat | null;
@@ -142,24 +145,36 @@ export function PlotPanel(props: {
       {props.shown && lines && (
         <section className="panel-sec">
           <h3>Watch it plot</h3>
-          <div className="play-row">
-            <button className="primary play" onClick={pb.playing ? pb.pause : pb.play}>
-              {pb.playing ? "Pause" : "Play"}
+          {plotter && props.live && (
+            <button className="toggle-btn live-toggle" aria-pressed={props.live.on} onClick={props.live.toggle} title="Follow the plot in real time while the machine draws it">
+              Follow the plot
             </button>
-            <input
-              type="range"
-              className="scrub"
-              min={0}
-              max={1000}
-              step={1}
-              value={Math.round(pb.t * 1000)}
-              aria-label="Plot progress"
-              onChange={(ev) => pb.scrub(Number(ev.target.value) / 1000)}
-            />
-          </div>
-          <p className="hint play-where" aria-live="off">
-            {frameLabel(props.shown, pb.t, plot ?? props.shown)}
-          </p>
+          )}
+          {plotter && props.live?.on ? (
+            <LiveControls live={props.live} plot={plot} />
+          ) : (
+            <>
+            <div className="play-row">
+              <button className="primary play" onClick={pb.playing ? pb.pause : pb.play}>
+                {pb.playing ? "Pause" : "Play"}
+              </button>
+              <input
+                type="range"
+                className="scrub"
+                min={0}
+                max={1000}
+                step={1}
+                value={Math.round(pb.t * 1000)}
+                aria-label="Plot progress"
+                onChange={(ev) => pb.scrub(Number(ev.target.value) / 1000)}
+              />
+            </div>
+            <p className="hint play-where" aria-live="off">
+              {frameLabel(props.shown, pb.t, plot ?? props.shown)}
+            </p>
+            </>
+          )}
+          {props.live?.note && <p className="hint">{props.live.note}</p>}
         </section>
       )}
 
@@ -239,5 +254,61 @@ export function PassStrip(props: {
         })}
       </div>
     </section>
+  );
+}
+
+/** Live mode's controls (#188): Start with the machine, then Pause, It's here, Stop; and pen-change holds. */
+function LiveControls(props: { live: Live; plot: Plot | null }) {
+  const lv = props.live;
+  const left = Math.max(0, lv.totalS - lv.elapsedS);
+  const nextPen = lv.changeTo ? props.plot?.layers.find((l) => l.id === lv.changeTo)?.name ?? lv.changeTo : null;
+  return (
+    <div className="live">
+      {!lv.started ? (
+        <>
+          <div className="live-row">
+            <button className="primary live-start" onClick={lv.start}>
+              Start
+            </button>
+          </div>
+          <p className="hint">Press Start the moment the plotter starts. This follows plotlab's time estimate, so it can drift: tap It's here, then the line the pen is on, to catch up.</p>
+        </>
+      ) : (
+        <>
+          <progress className="live-bar" max={Math.max(lv.totalS, 1e-9)} value={lv.elapsedS} aria-label="Live plot progress" />
+          <p className="hint live-time" aria-live="off">
+            {lv.done ? `Done · ${fmtTime(lv.totalS)}` : `${fmtTime(lv.elapsedS)} of ${fmtTime(lv.totalS)} · ${fmtTime(left)} left`}
+          </p>
+          {nextPen && (
+            <p className="live-hold">
+              Swap to {nextPen}, then press Pen swapped.
+            </p>
+          )}
+          <div className="live-row">
+            {nextPen ? (
+              <button className="primary" onClick={lv.penSwapped}>
+                Pen swapped
+              </button>
+            ) : (
+              !lv.done && (
+                <button className="primary live-pause" onClick={lv.running ? lv.pause : lv.resume}>
+                  {lv.running ? "Pause" : "Resume"}
+                </button>
+              )
+            )}
+            {!lv.done && (
+              <button className="live-here" aria-pressed={lv.arming} onClick={lv.armHere} title="Then tap the line the pen is on now">
+                It's here
+              </button>
+            )}
+            <button onClick={lv.done ? lv.stop : lv.start} title={lv.done ? "Leave Live" : "Start the clock again from the beginning"}>
+              {lv.done ? "Close" : "Restart"}
+            </button>
+            <button onClick={lv.stop}>Stop</button>
+          </div>
+          {lv.arming && <p className="hint">Tap the line the pen is drawing now.</p>}
+        </>
+      )}
+    </div>
   );
 }

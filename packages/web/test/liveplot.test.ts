@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Ink, Plot } from "@plotlab/engine";
 import { estimatePlot, getMachine } from "@plotlab/machines";
-import { buildTimeline, clockElapsed, clockPause, clockResume, clockSeek, clockStart, frameAt, nextHold, strokeNear, type LiveEvent } from "../src/liveplot.ts";
+import { buildTimeline, clockElapsed, clockPause, clockResume, clockSeek, clockStart, frameAt, liveKey, nextHold, strokeNear, type LiveEvent } from "../src/liveplot.ts";
 
 const ink = (id: string, color: string): Ink => ({ id, name: id, color, mix: "multiply", widthMm: 0.5 });
 /** Two passes: light (two 10 mm strokes) then dark (one 20 mm stroke and a dot). */
@@ -97,5 +97,13 @@ describe("live plot clock (#188)", () => {
     const c = ev("change");
     expect(nextHold(tl, 0, tl.totalS)).toBe(c.startS);
     expect(nextHold(tl, c.startS, tl.totalS)).toBeNull();
+  });
+});
+
+describe("liveKey (#188)", () => {
+  it("liveKey changes when plot or machine changes", () => {
+    expect(liveKey(plot, "generic")).toBe(liveKey(plot, "generic"));
+    expect(liveKey({ ...plot }, "generic")).not.toBe(liveKey(plot, "generic"));
+    expect(liveKey(plot, "nextdraw-1117")).not.toBe(liveKey(plot, "generic"));
   });
 });

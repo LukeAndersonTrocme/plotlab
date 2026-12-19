@@ -132,6 +132,8 @@ export function StageView(props: {
   head?: { at: Position; color: string; down?: boolean } | null;
   /** The whole plot in light grey under the lines, for the live plot view (#188). */
   ghost?: Plot | null;
+  /** While set, a click on the page reports where, in paper mm (the live view's It's here). */
+  onPick?: (at: Position) => void;
   /** The canvas zoom (#107); the whole page without one. */
   zoom?: Zoom;
 }) {
@@ -140,7 +142,21 @@ export function StageView(props: {
   const nothing = !props.rasters.length && !plot;
   const zoom = props.zoom ?? FIT;
   return (
-    <svg className="preview" viewBox={viewBoxOf({ x: -5, y: -5, w: w + 10, h: h + 10 }, zoom)} preserveAspectRatio="xMidYMid meet">
+    <svg
+      className={props.onPick ? "preview picking" : "preview"}
+      viewBox={viewBoxOf({ x: -5, y: -5, w: w + 10, h: h + 10 }, zoom)}
+      preserveAspectRatio="xMidYMid meet"
+      onClick={
+        props.onPick &&
+        ((ev) => {
+          const svg = ev.currentTarget;
+          const m = svg.getScreenCTM();
+          if (!m) return;
+          const pt = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(m.inverse());
+          props.onPick!([pt.x, pt.y]);
+        })
+      }
+    >
       <rect x={0} y={0} width={w} height={h} className="paper" />
       {props.ghost && (
         <g className="ghost" aria-hidden="true">
