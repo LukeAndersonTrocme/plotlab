@@ -23,4 +23,10 @@ describe("machine profiles", () => {
     expect(m).toMatchObject({ protocol: "hpgl", untested: true, hpgl: { unitsPerMm: 40 } });
     expect(m.name).toMatch(/untested/);
   });
+
+  it("the NextDraw 1117 takes SVG on a 430 × 297 mm bed from the top-left Home corner", () => {
+    const m = getMachine("nextdraw-1117");
+    expect(m).toMatchObject({ protocol: "svg", origin: "top-left", bed: { widthMm: 430, heightMm: 297 }, untested: true });
+    expect(exportDevice(m)).toEqual({});
+  });
 });

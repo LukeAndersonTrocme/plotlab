@@ -161,6 +161,8 @@ details.more > summary { cursor: pointer; color: var(--accent); font-size: 13px;
 .project summary { font-weight: 600; cursor: pointer; }
 .project .param-row { margin: 6px 0; flex-wrap: wrap; }
 .hint { color: var(--muted); font-size: 12px; margin: 4px 0; }
+.hint.warn { color: var(--warn); }
+.paper-size .num { width: 5.5em; }
 .target-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
 .target-grid button.on, .anchor button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .anchor { display: grid; grid-template-columns: repeat(3, 16px); gap: 2px; }

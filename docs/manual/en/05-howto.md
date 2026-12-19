@@ -121,7 +121,9 @@ Click **Page** in the top bar, or click the setup chip.
 
 **Paper**
 
-- **Paper size**: A5, A4, A3 or Letter. **Portrait** or **Landscape**.
+- **Paper size**: A5, A4, A3, Letter or Shikishi (242 × 273 mm, the large Japanese board
+  size). **Portrait** or **Landscape**. For any other paper, type its **width × height** in
+  millimetres under the list and press Enter; the list then says *Custom*.
 - **Margin**, in millimetres.
 - **Placement**: **Fit (whole image)** shows all of it; **Fill (crop to margins)** fills the
   space and crops what's left over.
@@ -147,7 +149,9 @@ Click **Page** in the top bar, or click the setup chip.
   **Print prep** (§3.7). Each one changes what Plot mode offers.
 - For a plotter, pick the machine. The *GCC Expert II 24* (a vinyl cutter holding a pen)
   is a first guess that hasn't been tried on the machine yet; it adds **Download HPGL
-  (.plt)** in Plot mode.
+  (.plt)** in Plot mode. The *Bantam Tools NextDraw 1117* takes the SVG download through
+  Bantam's Inkscape extension; its speeds are guesses until timed. If the paper is bigger
+  than the plotter can reach, Page says so.
 - For a plotter, you can enter a **Time budget** in minutes. The time estimate warns you
   when the plot goes over it.
 - Print prep adds options for plates, halftone screens, film negatives, mirroring and

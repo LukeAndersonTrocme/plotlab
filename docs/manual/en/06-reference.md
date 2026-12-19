@@ -20,7 +20,7 @@ density**, to add steps to).
 
 | Setting | What it does |
 |---|---|
-| **Paper size** | A5, A4, A3 or Letter |
+| **Paper size** | A5, A4, A3, Letter or Shikishi, or any width × height in mm (Custom) |
 | **Portrait / Landscape** | The paper's orientation. The size in millimetres shows below |
 | **Margin** | Blank border around the image, in millimetres |
 | **Placement** | **Fit (whole image)**: all of the image fits inside the margins. **Fill (crop to margins)**: the image fills the space inside the margins and the overflow is cropped |

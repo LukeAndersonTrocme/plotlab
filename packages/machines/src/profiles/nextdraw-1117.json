@@ -1,0 +1,21 @@
+{
+  "id": "nextdraw-1117",
+  "name": "Bantam Tools NextDraw 1117 (untested speeds)",
+  "bed": { "widthMm": 430, "heightMm": 297 },
+  "origin": "top-left",
+  "pen": { "upS": 0.2, "downS": 0.2, "changeS": 60 },
+  "motion": { "drawMmS": 60, "travelMmS": 200, "accelMmS2": 1500, "cornerSpeedFactor": 0.3 },
+  "protocol": "svg",
+  "untested": true,
+  "sources": {
+    "bed.widthMm": "bantamtools.com NextDraw 1117 specifications: usable pen travel 430 × 297 mm (16.93 × 11.69 in).",
+    "bed.heightMm": "bantamtools.com NextDraw 1117 specifications: usable pen travel 430 × 297 mm.",
+    "origin": "NextDraw user guide §3.5: Home is the back-left corner; the paper's top-left corner goes under the pen tip.",
+    "pen": "Guess, until timed. Pen change is by hand, one plot per layer.",
+    "motion.drawMmS": "Guess for Technical drawing at 50 % pen-down speed. Spec maximum XY speed is 380 mm/s (15 in/s).",
+    "motion.travelMmS": "Guess for 75 % pen-up speed; spec maximum 380 mm/s.",
+    "motion.accelMmS2": "Guess (acceleration set to Standard).",
+    "motion.cornerSpeedFactor": "Guess.",
+    "protocol": "SVG plotted through Bantam Tools' NextDraw Inkscape extension (v1.7.5), which reads plotlab's mm page size and numbered layers."
+  }
+}
