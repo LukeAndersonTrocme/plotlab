@@ -67,6 +67,8 @@ export function PlotPanel(props: {
   playback: Playback;
   /** The live plot view (#188), for the Plotter target. */
   live?: Live;
+  /** One pen is shown on its own (the pass strip): Follow the plot is off until All pens. */
+  soloed?: boolean;
   /** False while a plotter target has no lines to plot yet. */
   canExport: boolean;
   exporting: ExportFormat | null;
@@ -146,7 +148,13 @@ export function PlotPanel(props: {
         <section className="panel-sec">
           <h3>Watch it plot</h3>
           {plotter && props.live && (
-            <button className="toggle-btn live-toggle" aria-pressed={props.live.on} onClick={props.live.toggle} title="Follow the plot in real time while the machine draws it">
+            <button
+              className="toggle-btn live-toggle"
+              aria-pressed={props.live.on}
+              disabled={props.soloed}
+              onClick={props.live.toggle}
+              title={props.soloed ? "Follow the plot follows every pen: click All pens first" : "Follow the plot in real time while the machine draws it"}
+            >
               Follow the plot
             </button>
           )}

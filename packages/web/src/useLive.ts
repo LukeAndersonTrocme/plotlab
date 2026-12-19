@@ -16,8 +16,9 @@ export function useLive(plot: Plot | null, machine: MachineProfile, active: bool
   const [hold, setHold] = useState<number | null>(null);
   const [arming, setArming] = useState(false);
   const [note, setNote] = useState<string | null>(null);
-  const tl = plot ? timelineFor(plot, machine) : null;
-  const key = plot ? liveKey(plot, machine.id) : null;
+  // Only while on: building the timeline costs ~50 ms for 100k strokes.
+  const tl = on && plot ? timelineFor(plot, machine) : null;
+  const key = on && plot ? liveKey(plot, machine.id) : null;
 
   const reset = () => {
     setOn(false);
@@ -29,8 +30,9 @@ export function useLive(plot: Plot | null, machine: MachineProfile, active: bool
   // A new run, pass order or machine: the clock no longer matches the plot.
   const keyRef = useRef(key);
   useEffect(() => {
-    if (keyRef.current === key) return;
+    const was = keyRef.current;
     keyRef.current = key;
+    if (was === key || was === null || key === null) return;
     if (on) {
       reset();
       setNote("The plot changed, so Follow the plot stopped. Press it again to start over.");
@@ -52,6 +54,7 @@ export function useLive(plot: Plot | null, machine: MachineProfile, active: bool
   useEffect(() => {
     if (!running || !tl) return;
     let last = clockElapsed(clockRef.current!, performance.now());
+    let drawn = -Infinity;
     let raf = requestAnimationFrame(function tick(now) {
       const c = clockRef.current;
       if (!c) return;
@@ -67,7 +70,12 @@ export function useLive(plot: Plot | null, machine: MachineProfile, active: bool
         return;
       }
       last = s;
-      setNow(now);
+      // ~10 redraws a second: enough at plotter speed, and light on a laptop that may be
+      // driving the plotter too.
+      if (now - drawn >= 100) {
+        drawn = now;
+        setNow(now);
+      }
       raf = requestAnimationFrame(tick);
     });
     return () => cancelAnimationFrame(raf);
@@ -132,7 +140,7 @@ export function useLive(plot: Plot | null, machine: MachineProfile, active: bool
     hereAt: (p: Position, radiusMm: number) => {
       setArming(false);
       if (!plot || !tl || !clock) return;
-      const s = strokeNear(plot, tl, p, radiusMm);
+      const s = strokeNear(plot, tl, p, radiusMm, clockElapsed(clock, now()));
       if (s === null) return;
       setClock(clockSeek(clock, s, now()));
       setHold(null);

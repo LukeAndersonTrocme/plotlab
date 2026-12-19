@@ -103,7 +103,36 @@ describe("live plot clock (#188)", () => {
 describe("liveKey (#188)", () => {
   it("liveKey changes when plot or machine changes", () => {
     expect(liveKey(plot, "generic")).toBe(liveKey(plot, "generic"));
-    expect(liveKey({ ...plot }, "generic")).not.toBe(liveKey(plot, "generic"));
+    expect(liveKey({ ...plot, layers: [plot.layers[0]!] }, "generic")).not.toBe(liveKey(plot, "generic"));
     expect(liveKey(plot, "nextdraw-1117")).not.toBe(liveKey(plot, "generic"));
+  });
+});
+
+describe("live plot review fixes (#188)", () => {
+  const one: Plot = { ...plot, layers: [{ ...plot.layers[1]!, id: "solo", paths: [[[0, 0], [100, 0]]] }] };
+  const t1 = buildTimeline(one, m);
+
+  it("the last stroke of a pass draws progressively", () => {
+    const d = t1.events.find((e) => e.kind === "draw")!;
+    const f = frameAt(one, t1, d.startS + d.durS / 2);
+    const drawn = f.plot.layers[0]!.paths[0]!;
+    expect(drawn.at(-1)![0]).toBeCloseTo(50, 6);
+    expect(f.head!.at[0]).toBeCloseTo(50, 6);
+  });
+
+  it("liveKey is the same for a re-run with the same lines", () => {
+    const copy: Plot = JSON.parse(JSON.stringify(plot));
+    expect(liveKey(copy, "generic")).toBe(liveKey(plot, "generic"));
+    const moved: Plot = JSON.parse(JSON.stringify(plot));
+    moved.layers[0]!.paths[0]![1]![0] = 11;
+    expect(liveKey(moved, "generic")).not.toBe(liveKey(plot, "generic"));
+  });
+
+  it("strokeNear prefers the stroke closest in time among nearby ones", () => {
+    const twice: Plot = { ...plot, layers: [plot.layers[0]!, { ...plot.layers[1]!, paths: [[[0, 0], [10, 0]]] }] };
+    const tt = buildTimeline(twice, m);
+    const first = tt.penS[0]![0]!, second = tt.penS[1]![0]!;
+    expect(strokeNear(twice, tt, [5, 0.1], 2, first + 1)).toBe(first);
+    expect(strokeNear(twice, tt, [5, 0.1], 2, second + 1)).toBe(second);
   });
 });

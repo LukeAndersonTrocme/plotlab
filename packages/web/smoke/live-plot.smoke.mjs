@@ -47,6 +47,11 @@ try {
   await page.waitForTimeout(1000);
   check((await drawn()) === c, "Pause freezes the drawing");
   check((await page.textContent(".live-time"))?.includes("left") === true, `time left shows (${await page.textContent(".live-time")})`);
+  // Showing one pen: Follow the plot follows every pen, so it's off until All pens.
+  await page.click("button.live-toggle");
+  await page.click(".pass-strip .box[data-pass] >> nth=0");
+  check(await page.locator("button.live-toggle").isDisabled(), "Follow the plot is off while one pen is shown");
+  await page.click("button.all-pens");
   await page.click('nav.modes button:has-text("Design")');
   await page.waitForTimeout(300);
   check((await page.locator("svg.preview .ghost").count()) === 0, "leaving Plot mode stops following");

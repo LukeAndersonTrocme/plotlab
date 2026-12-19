@@ -141,7 +141,8 @@ export function frameAt(plot: Plot, tl: Timeline, s: number): LiveFrame {
       const seg = e.cumS[k + 1]! - e.cumS[k]!;
       paths.push([...e.pts.slice(0, k + 1), lerp(e.pts[k]!, e.pts[k + 1]!, seg > 0 ? (u - e.cumS[k]!) / seg : 1)]);
     }
-    return paths.length === l.paths.length ? l : { ...l, paths };
+    // The layer itself only when every stroke is finished (a partly drawn last stroke isn't).
+    return n === l.paths.length ? l : { ...l, paths };
   });
   let head: LiveFrame["head"] = null;
   let changeTo: string | null = null;
@@ -174,17 +175,21 @@ function toPath(p: Position, path: Position[]): number {
 }
 
 /**
- * "It's here": the second the nearest stroke to `at` starts (its pen event), or null when no
- * stroke is within `radiusMm`.
+ * "It's here": the start second (its pen event) of the stroke the pen is on, from a tap at
+ * `at`. Among the strokes within `radiusMm`, the one starting closest in time to `nearS`
+ * (where the clock is now) wins, so overlapping passes and dense hatching don't send the
+ * clock far away; without `nearS`, the nearest one. Null when no stroke is that close.
  */
-export function strokeNear(plot: Plot, tl: Timeline, at: Position, radiusMm: number): number | null {
-  let best = radiusMm, found: number | null = null;
+export function strokeNear(plot: Plot, tl: Timeline, at: Position, radiusMm: number, nearS?: number): number | null {
+  let bestScore = Infinity, found: number | null = null;
   plot.layers.forEach((l, li) =>
     l.paths.forEach((p, pi) => {
       const start = tl.penS[li]?.[pi];
       if (p.length === 0 || start == null) return;
       const d = toPath(at, p);
-      if (d <= best) (best = d), (found = start);
+      if (d > radiusMm) return;
+      const score = nearS === undefined ? d : Math.abs(start - nearS);
+      if (score < bestScore) (bestScore = score), (found = start);
     }),
   );
   return found;
@@ -222,11 +227,30 @@ export function nextHold(tl: Timeline, fromS: number, toS: number): number | nul
 
 // ---------------------------------------------------------------- identity
 
-const plotIds = new WeakMap<Plot, number>();
-let nextPlotId = 1;
-/** Which plot on which machine Live is following: a new run or a machine change gives a new key. */
+const contentKeys = new WeakMap<Plot, string>();
+/**
+ * Which plot on which machine Live is following. From the lines themselves, not the plot
+ * object: a re-run that gives the same lines (Preview as exported, entering Plot mode) keeps
+ * the same key, while a new pass order, new lines or another machine gives a new one.
+ */
 export function liveKey(plot: Plot, machineId: string): string {
-  let id = plotIds.get(plot);
-  if (id === undefined) plotIds.set(plot, (id = nextPlotId++));
-  return `${id}:${machineId}`;
+  let k = contentKeys.get(plot);
+  if (k === undefined) {
+    // FNV-1a over the pass ids, stroke lengths and coordinates (to 1/1000 mm).
+    let h = 0x811c9dc5;
+    const mix = (x: number) => {
+      h ^= x | 0;
+      h = Math.imul(h, 0x01000193);
+    };
+    for (const l of plot.layers) {
+      for (let i = 0; i < l.id.length; i++) mix(l.id.charCodeAt(i));
+      mix(l.paths.length);
+      for (const p of l.paths) {
+        mix(p.length);
+        for (const q of p) mix(Math.round(q[0] * 1000)), mix(Math.round(q[1] * 1000));
+      }
+    }
+    contentKeys.set(plot, (k = `${plot.layers.length}:${(h >>> 0).toString(36)}`));
+  }
+  return `${k}:${machineId}`;
 }

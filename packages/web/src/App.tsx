@@ -1094,6 +1094,7 @@ function Editor(props: { hidden: boolean }) {
               busy={run.busy}
               playback={playback}
               live={follow}
+              soloed={solo !== null}
               onSend={() => void sendToPlotter()}
               onPassOrder={(order) => apply({ ...recipe, passOrder: order }, false)}
               canExport={recipe.target.kind !== "plotter" || plot !== null}

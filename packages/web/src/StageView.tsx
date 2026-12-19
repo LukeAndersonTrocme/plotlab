@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, memo, useContext, useEffect, useState } from "react";
 import { sweptQuads, type ChiselTip, type Paper, type Plot, type Position } from "@plotlab/engine";
 import type { RasterView } from "./protocol.ts";
 import { drawOrder, type DrawOptions } from "./inkview.ts";
@@ -119,6 +119,17 @@ export function StageLayers(props: { rasters: RasterView[]; plot: Plot | null; s
  * The paper in mm: optional dimmed source underneath, then rasters (image or layers,
  * composited with each ink's mix mode), then lines at their real ink width.
  */
+/** The live view's grey copy of the whole plot (#188), drawn once per plot, not every frame. */
+const Ghost = memo(function Ghost(props: { plot: Plot }) {
+  return (
+    <g className="ghost" aria-hidden="true">
+      {props.plot.layers.map((l) => (
+        <path key={l.id} d={l.paths.map(pathD).join("")} fill="none" strokeWidth={l.ink.widthMm} strokeLinecap="round" strokeLinejoin="round" />
+      ))}
+    </g>
+  );
+});
+
 export function StageView(props: {
   paper: Paper;
   rasters: RasterView[];
@@ -158,13 +169,7 @@ export function StageView(props: {
       }
     >
       <rect x={0} y={0} width={w} height={h} className="paper" />
-      {props.ghost && (
-        <g className="ghost" aria-hidden="true">
-          {props.ghost.layers.map((l) => (
-            <path key={l.id} d={l.paths.map(pathD).join("")} fill="none" strokeWidth={l.ink.widthMm} strokeLinecap="round" strokeLinejoin="round" />
-          ))}
-        </g>
-      )}
+      {props.ghost && <Ghost plot={props.ghost} />}
       <StageLayers rasters={props.rasters} plot={plot} showTravel={props.showTravel} underlay={props.underlay} hidden={props.hidden} inks={props.inks} />
       {props.head && (
         <circle
