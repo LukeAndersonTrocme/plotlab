@@ -128,8 +128,10 @@ export function StageView(props: {
   hidden: ReadonlySet<string>;
   inks?: InkDraw;
   empty?: string;
-  /** Where the pen is in the plot-order animation, in its ink's colour. */
-  head?: { at: Position; color: string } | null;
+  /** Where the pen is in the plot-order animation, in its ink's colour; hollow while it's up. */
+  head?: { at: Position; color: string; down?: boolean } | null;
+  /** The whole plot in light grey under the lines, for the live plot view (#188). */
+  ghost?: Plot | null;
   /** The canvas zoom (#107); the whole page without one. */
   zoom?: Zoom;
 }) {
@@ -140,8 +142,26 @@ export function StageView(props: {
   return (
     <svg className="preview" viewBox={viewBoxOf({ x: -5, y: -5, w: w + 10, h: h + 10 }, zoom)} preserveAspectRatio="xMidYMid meet">
       <rect x={0} y={0} width={w} height={h} className="paper" />
+      {props.ghost && (
+        <g className="ghost" aria-hidden="true">
+          {props.ghost.layers.map((l) => (
+            <path key={l.id} d={l.paths.map(pathD).join("")} fill="none" strokeWidth={l.ink.widthMm} strokeLinecap="round" strokeLinejoin="round" />
+          ))}
+        </g>
+      )}
       <StageLayers rasters={props.rasters} plot={plot} showTravel={props.showTravel} underlay={props.underlay} hidden={props.hidden} inks={props.inks} />
-      {props.head && <circle className="pen-head" cx={props.head.at[0]} cy={props.head.at[1]} r={Math.max(1.5, Math.min(w, h) / 120) / zoom.scale} fill={props.head.color} />}
+      {props.head && (
+        <circle
+          className="pen-head"
+          data-up={props.head.down === false || undefined}
+          cx={props.head.at[0]}
+          cy={props.head.at[1]}
+          r={Math.max(1.5, Math.min(w, h) / 120) / zoom.scale}
+          fill={props.head.color}
+          // Pen up (live view): a ring in the ink's colour. Inline, so it beats .pen-head's white edge.
+          style={props.head.down === false ? { fill: "none", stroke: props.head.color, strokeWidth: Math.max(0.3, Math.min(w, h) / 600) / zoom.scale } : undefined}
+        />
+      )}
       {nothing && props.empty && (
         <text x={w / 2} y={h / 2} textAnchor="middle" className="empty-text">
           {props.empty}
