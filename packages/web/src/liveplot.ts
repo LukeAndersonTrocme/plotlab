@@ -189,3 +189,33 @@ export function strokeNear(plot: Plot, tl: Timeline, at: Position, radiusMm: num
   );
   return found;
 }
+
+// ---------------------------------------------------------------- clock
+
+/**
+ * The live clock: seconds since the machine started, read from the wall clock (not added up
+ * frame by frame), so a background tab or a busy laptop doesn't fall behind. Elapsed is
+ * `(now - startMs) / 1000 + offsetS`; while paused it stays at `pausedAtS`.
+ */
+export interface LiveClock {
+  startMs: number;
+  offsetS: number;
+  pausedAtS: number | null;
+}
+
+export const clockStart = (nowMs: number, fromS = 0): LiveClock => ({ startMs: nowMs, offsetS: fromS, pausedAtS: null });
+
+export const clockElapsed = (c: LiveClock, nowMs: number): number => c.pausedAtS ?? (nowMs - c.startMs) / 1000 + c.offsetS;
+
+export const clockPause = (c: LiveClock, nowMs: number): LiveClock => (c.pausedAtS !== null ? c : { ...c, pausedAtS: clockElapsed(c, nowMs) });
+
+export const clockResume = (c: LiveClock, nowMs: number): LiveClock => (c.pausedAtS === null ? c : clockStart(nowMs, c.pausedAtS));
+
+/** Jump to `s` seconds, staying paused if it was. */
+export const clockSeek = (c: LiveClock, s: number, nowMs: number): LiveClock => (c.pausedAtS !== null ? { ...c, pausedAtS: s } : clockStart(nowMs, s));
+
+/** The start of the first pen change after `fromS`, up to and including `toS`; null if none. */
+export function nextHold(tl: Timeline, fromS: number, toS: number): number | null {
+  for (const e of tl.events) if (e.kind === "change" && e.startS > fromS && e.startS <= toS) return e.startS;
+  return null;
+}

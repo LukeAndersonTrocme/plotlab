@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Ink, Plot } from "@plotlab/engine";
 import { estimatePlot, getMachine } from "@plotlab/machines";
-import { buildTimeline, frameAt, strokeNear, type LiveEvent } from "../src/liveplot.ts";
+import { buildTimeline, clockElapsed, clockPause, clockResume, clockSeek, clockStart, frameAt, nextHold, strokeNear, type LiveEvent } from "../src/liveplot.ts";
 
 const ink = (id: string, color: string): Ink => ({ id, name: id, color, mix: "multiply", widthMm: 0.5 });
 /** Two passes: light (two 10 mm strokes) then dark (one 20 mm stroke and a dot). */
@@ -69,5 +69,33 @@ describe("live plot timeline (#188)", () => {
 
   it("strokeNear returns null beyond the radius", () => {
     expect(strokeNear(plot, tl, [90, 90], 2)).toBeNull();
+  });
+});
+
+describe("live plot clock (#188)", () => {
+  it("elapsed follows wall time across a gap", () => {
+    expect(clockElapsed(clockStart(1000), 61000)).toBe(60);
+  });
+
+  it("pause freezes, resume continues", () => {
+    let c = clockStart(0);
+    c = clockPause(c, 10_000);
+    expect(clockElapsed(c, 40_000)).toBe(10);
+    c = clockResume(c, 40_000);
+    expect(clockElapsed(c, 45_000)).toBe(15);
+  });
+
+  it("seek sets elapsed and keeps pause", () => {
+    const c = clockSeek(clockPause(clockStart(0), 5000), 42, 9000);
+    expect(clockElapsed(c, 20_000)).toBe(42);
+    expect(c.pausedAtS).not.toBeNull();
+    const r = clockSeek(clockStart(0), 42, 9000);
+    expect(clockElapsed(r, 10_000)).toBe(43);
+  });
+
+  it("nextHold finds the pen change", () => {
+    const c = ev("change");
+    expect(nextHold(tl, 0, tl.totalS)).toBe(c.startS);
+    expect(nextHold(tl, c.startS, tl.totalS)).toBeNull();
   });
 });
