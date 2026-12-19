@@ -10,8 +10,9 @@ This is a first version. These are the limits we know about.
   placeholder speeds, so treat the times as rough. It slows the pen for corners and for
   small curves (a 1 mm circle draws much slower than a straight line), using a guessed
   acceleration. **Send to plotter** saves a file; it
-  doesn't talk to a machine. The *GCC Expert II 24* profile and its HPGL files are
-  untested guesses until they have been tried on the machine.
+  doesn't talk to a machine. The *GCC Expert II 24* profile and its HPGL files, and the
+  *NextDraw 1117* profile's speeds, are untested guesses until they have been timed on the
+  machine.
 - **Experimental presets are slow.** *Turing pattern*, *Turing print*, *Stipple portrait* and
   *One-line stipple (TSP)* can take a while on big images. A bar shows their progress, and
   **Cancel** stops them. After a cancel, the next run redoes the fast steps too, so it can

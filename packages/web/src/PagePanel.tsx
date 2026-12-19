@@ -3,7 +3,7 @@ import { MARK_INSET_MM, retarget, screenAngle, type Ink, type LayerInfo, type Re
 import { builtinMachines } from "@plotlab/machines";
 import { PAPERS } from "./defaults.ts";
 import { ChiselHelper, NEW_TIP, withTip } from "./ChiselTip.tsx";
-import { paperName as namedPaper, TARGETS } from "./setup.ts";
+import { fitsBed, maxMarginMm, paperName as namedPaper, parsePaperMm, PAPER_MM, TARGETS, withPaperSize } from "./setup.ts";
 
 
 type PrintTarget = Extract<Target, { kind: "print" }>;
@@ -57,6 +57,36 @@ function parseBudget(text: string): number | undefined {
   return Number.isFinite(n) && n > 0 ? n : undefined;
 }
 
+/**
+ * One side of the paper in mm. Keeps its own draft so typing "27" on the way to "273" doesn't
+ * resize the page; the size is committed on Enter or when the field loses focus, and anything
+ * out of range snaps back. Only typing makes a draft, so a size changed elsewhere (the size
+ * list, Portrait/Landscape, undo) is never overwritten by a stale one.
+ */
+function PaperSideField(props: { label: string; valueMm: number; onCommit: (mm: number) => void }) {
+  // Null while not typing, so the field shows the paper's size and follows outside changes.
+  const [draft, setDraft] = useState<string | null>(null);
+  const commit = () => {
+    if (draft === null) return;
+    const n = parsePaperMm(draft);
+    if (n !== undefined && n !== props.valueMm) props.onCommit(n);
+    setDraft(null);
+  };
+  return (
+    <input
+      className="num"
+      type="text"
+      inputMode="decimal"
+      aria-label={props.label}
+      title={`${PAPER_MM.min}–${PAPER_MM.max} mm. Press Enter or click away to apply.`}
+      value={draft ?? String(props.valueMm)}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => e.key === "Enter" && commit()}
+    />
+  );
+}
+
 const ANCHORS: Array<[number, number]> = [0, 0.5, 1].flatMap((y) => [0, 0.5, 1].map((x): [number, number] => [x, y]));
 
 let inkCounter = 0;
@@ -87,6 +117,7 @@ export function PagePanel(props: {
   const landscape = r.paper.widthMm > r.paper.heightMm;
   const orient = (wantLandscape: boolean) =>
     wantLandscape !== landscape && set({ paper: { widthMm: r.paper.heightMm, heightMm: r.paper.widthMm } });
+  const machine = builtinMachines[r.machine];
   const plotter = r.target.kind === "plotter";
 
   return (
@@ -99,7 +130,7 @@ export function PagePanel(props: {
             value={paperName}
             onChange={(e) => {
               const p = PAPERS[e.target.value]!;
-              set({ paper: landscape ? { widthMm: p.heightMm, heightMm: p.widthMm } : p });
+              onChange(withPaperSize(r, landscape ? { widthMm: p.heightMm, heightMm: p.widthMm } : p));
             }}
           >
             {!paperName && <option value="">Custom</option>}
@@ -116,9 +147,13 @@ export function PagePanel(props: {
             </button>
           </span>
         </div>
-        <p className="hint">
-          {r.paper.widthMm} × {r.paper.heightMm} mm
-        </p>
+        <div className="param-row paper-size">
+          <PaperSideField label="Paper width in mm" valueMm={r.paper.widthMm} onCommit={(w) => onChange(withPaperSize(r, { widthMm: w, heightMm: r.paper.heightMm }))} />
+          <span className="unit">×</span>
+          <PaperSideField label="Paper height in mm" valueMm={r.paper.heightMm} onCommit={(h) => onChange(withPaperSize(r, { widthMm: r.paper.widthMm, heightMm: h }))} />
+          <span className="unit">mm</span>
+        </div>
+        <p className="hint">Width × height. Type any size for paper that isn't in the list.</p>
         <div className="param">
           <label>Margin</label>
           <div className="param-row">
@@ -126,7 +161,7 @@ export function PagePanel(props: {
               type="range"
               aria-label="Margin"
               min={0}
-              max={Math.floor(Math.min(r.paper.widthMm, r.paper.heightMm) / 2) - 1}
+              max={maxMarginMm(r.paper)}
               step={1}
               value={r.layout.marginMm}
               onChange={(e) => set({ layout: { ...r.layout, marginMm: Number(e.target.value) } }, true)}
@@ -346,6 +381,11 @@ export function PagePanel(props: {
                 ))}
               </select>
             </div>
+            {machine && !fitsBed(r.paper, machine.bed) && (
+              <p className="hint warn">
+                This paper is bigger than the plotter can reach ({machine.bed.widthMm} × {machine.bed.heightMm} mm): only part of it can be drawn.
+              </p>
+            )}
           </div>
         )}
         {"dpi" in r.target && (

@@ -6,6 +6,8 @@ export const PAPERS: Record<string, Paper> = {
   A4: { widthMm: 210, heightMm: 297 },
   A3: { widthMm: 297, heightMm: 420 },
   Letter: { widthMm: 215.9, heightMm: 279.4 },
+  /** Large shikishi (大色紙), the square-ish Japanese board and ink-painting pad size. */
+  Shikishi: { widthMm: 242, heightMm: 273 },
 };
 
 export function defaultRecipe(): Recipe {

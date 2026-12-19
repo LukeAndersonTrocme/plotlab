@@ -17,6 +17,31 @@ export function paperName(p: Paper): string | null {
   return Object.entries(PAPERS).find(([, q]) => Math.min(q.widthMm, q.heightMm) === a && Math.max(q.widthMm, q.heightMm) === b)?.[0] ?? null;
 }
 
+/** Smallest and largest paper a typed size may be, in mm. */
+export const PAPER_MM = { min: 20, max: 2000 } as const;
+
+/** A typed paper side in mm, or undefined if it isn't a number in range. */
+export function parsePaperMm(text: string): number | undefined {
+  if (text.trim() === "") return undefined;
+  const n = Number(text);
+  return Number.isFinite(n) && n >= PAPER_MM.min && n <= PAPER_MM.max ? n : undefined;
+}
+
+/** The margin slider's top: just under half the paper's short side. */
+export const maxMarginMm = (p: Paper) => Math.floor(Math.min(p.widthMm, p.heightMm) / 2) - 1;
+
+/** The recipe on new paper, its margin pulled in if the paper got too small for it. */
+export function withPaperSize(r: Recipe, paper: Paper): Recipe {
+  const marginMm = Math.min(r.layout.marginMm, maxMarginMm(paper));
+  return { ...r, paper, layout: marginMm === r.layout.marginMm ? r.layout : { ...r.layout, marginMm } };
+}
+
+/** Whether the paper fits a plotter's bed, either way round (plotter software can rotate it). */
+export function fitsBed(p: Paper, bed: { widthMm: number; heightMm: number }): boolean {
+  const fit = (w: number, h: number) => w <= bed.widthMm && h <= bed.heightMm;
+  return fit(p.widthMm, p.heightMm) || fit(p.heightMm, p.widthMm);
+}
+
 export const fmtTime = (s: number) => {
   if (s < 60) return `${Math.round(s)} s`;
   const m = Math.round(s / 60);
