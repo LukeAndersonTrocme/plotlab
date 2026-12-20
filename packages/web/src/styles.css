@@ -599,6 +599,13 @@ aside.side.pin-over { outline: 2px dashed var(--accent); outline-offset: -6px; }
 /* Read by screen readers, not shown (announcements such as a keyboard move). */
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .gallery-dialog:focus { outline: none; }
+.shortcuts-dialog { width: min(480px, 100%); }
+.shortcuts-dialog:focus { outline: none; }
+.shortcuts-dialog h2 { margin: 0 0 10px; font-size: 18px; }
+.shortcuts-dialog table { border-collapse: collapse; width: 100%; }
+.shortcuts-dialog td { padding: 5px 0; vertical-align: baseline; }
+.shortcuts-dialog td:first-child { white-space: nowrap; padding-right: 18px; }
+.shortcuts-foot { display: flex; justify-content: flex-end; margin-top: 14px; }
 /* Busy buttons are their own progress bar (slice 0): filled from the left, a click cancels. */
 @property --p { syntax: "<number>"; inherits: false; initial-value: 0; }
 .progress-button.busy { background: linear-gradient(to right, var(--accent-soft) calc(var(--p) * 100%), transparent 0), var(--panel); color: var(--ink); border-color: var(--accent); transition: --p 0.2s; }

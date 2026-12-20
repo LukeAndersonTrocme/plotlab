@@ -142,6 +142,28 @@ try {
   check(await chooser, "⌘O in the title field opens the file picker");
   await page.keyboard.press("Escape");
 
+  // "?" opens the shortcuts dialog, but types in the title field.
+  const dlg = '[role=dialog][aria-label="Keyboard shortcuts"]';
+  await page.evaluate(() => document.activeElement?.blur?.());
+  await page.keyboard.press("?");
+  await page.waitForSelector(dlg, { timeout: 5_000 }).catch(() => {});
+  check(!!(await page.$(dlg)), "? opens the shortcuts dialog");
+  const rows = await page.$$eval(`${dlg} tr`, (els) => els.map((e) => e.querySelector("kbd")?.textContent));
+  check(rows.length === 8 && ["⌘O", "Ctrl+O"].includes(rows[0]), `the dialog has 8 rows, first ${rows[0]} (${rows.length})`);
+  check(await page.evaluate((s) => !!document.activeElement?.closest(s), dlg), "the focus moves into the dialog");
+  await page.keyboard.press("Escape");
+  check(!(await page.$(dlg)), "Escape closes the dialog");
+  await page.click("header.top .work-title");
+  await page.waitForSelector("header.top .work-title-edit");
+  await page.keyboard.press("?");
+  check(!(await page.$(dlg)), "? in the title field opens no dialog");
+  check((await page.inputValue("header.top .work-title-edit")).endsWith("?"), "? types into the title field");
+  await page.keyboard.press("Escape");
+  await choose("Keyboard shortcuts");
+  check(!!(await page.$(dlg)), "the menu item opens the dialog");
+  await page.click(`${dlg} button:has-text("Done")`);
+  check(!(await page.$(dlg)), "Done closes the dialog");
+
   // Start over.
   await choose("Start over");
   await page.waitForFunction(() => [...document.querySelectorAll(".notice")].some((n) => n.textContent.includes("Reset to the default recipe")), null, { timeout: 10_000 }).catch(() => {});

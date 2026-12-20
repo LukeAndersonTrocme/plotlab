@@ -43,6 +43,7 @@ import { attachThumbnail, checkpointLabel, createCheckpoint, restoreSafely } fro
 import { GalleryCache, galleryItems, pickPreset, type GalleryItem } from "./gallery.ts";
 import { labelOnlyChange, markEdited, renamed } from "./title.ts";
 import { WorkTitle } from "./WorkTitle.tsx";
+import { ShortcutsDialog } from "./ShortcutsDialog.tsx";
 import { focusOf, modKey, shortcut } from "./keys.ts";
 import { MainMenu } from "./MainMenu.tsx";
 import { recentProjects } from "./menu.ts";
@@ -506,16 +507,15 @@ function Editor(props: { hidden: boolean }) {
   const bundleInput = useRef<HTMLInputElement>(null);
 
   // ⌘S saves a checkpoint, S shows the checkpoints, ⌘O opens a file, ⌘Z / ⇧⌘Z go Back / Forward (keys.ts).
-  // While the preset gallery is open only ⌘S works (Escape closes it).
-  const keys = useRef({ back, forward, open: openPicker, save: () => void saveCheckpoint(), checkpoints: () => setSidebar((o) => !o), modal: false, hidden: props.hidden });
-  keys.current = { back, forward, open: openPicker, save: () => void saveCheckpoint(), checkpoints: () => setSidebar((o) => !o), modal: gallery !== null, hidden: props.hidden };
+  // While the preset gallery or shortcuts dialog is open only ⌘S works (Escape closes it).
+  const [shortcuts, setShortcuts] = useState(false);
+  const keys = useRef({ back, forward, open: openPicker, save: () => void saveCheckpoint(), checkpoints: () => setSidebar((o) => !o), help: () => setShortcuts(true), modal: false, hidden: props.hidden });
+  keys.current = { back, forward, open: openPicker, save: () => void saveCheckpoint(), checkpoints: () => setSidebar((o) => !o), help: () => setShortcuts(true), modal: gallery !== null || shortcuts, hidden: props.hidden };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (keys.current.hidden) return;
       const s = shortcut({ key: e.key, metaKey: e.metaKey, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, altKey: e.altKey, repeat: e.repeat, ...focusOf(e.target) });
       if (!s || (keys.current.modal && s !== "save" && s !== "ignore")) return;
-      // "?" opens the shortcuts dialog once there is one (later in slice 1); until then it types as usual.
-      if (s === "help") return;
       e.preventDefault();
       if (s !== "ignore") keys.current[s]();
     };
@@ -864,7 +864,7 @@ function Editor(props: { hidden: boolean }) {
           onExport={goToExport}
           onPresets={openGallery}
           onStartOver={startOver}
-          onShortcuts={() => {}}
+          onShortcuts={() => setShortcuts(true)}
           ready={ready}
           mod={modKey(navigator.platform)}
         />
@@ -1280,6 +1280,7 @@ function Editor(props: { hidden: boolean }) {
         </div>
       )}
       {gallery && <PresetGallery items={gallery} thumbs={galleryThumbs} stale={galleryStale} onPick={(id) => void choosePreset(id)} onClose={closeGallery} />}
+      {shortcuts && <ShortcutsDialog mod={modKey(navigator.platform)} onClose={() => setShortcuts(false)} />}
       {help && <HelpPanel markdown={help.help} links={wikiLinks[help.id]} onClose={() => setHelp(null)} />}
     </div>
   );
