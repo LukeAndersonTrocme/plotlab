@@ -706,6 +706,8 @@ function Editor(props: { hidden: boolean }) {
   // Compare stages (Design): the canvas shows the strips, each from the same run as everything else.
   const compare = view.mode === "design" ? view.compare : null;
   const failCue = failedRunCue({ error: run.error, hasPicture: !!plot || run.rasterLayers.length > 0 });
+  // The canvas dims once a (full-resolution) run has lasted 250 ms, so a quick one doesn't flicker; a failed run has its own dim.
+  const staleCanvas = useAfter(run.busy && !run.refining && !failCue?.dim, 250);
   const compareTargets = compareTargetsOf(view, recipe) ?? [];
   const shownViews = compare ? shownBands(compare).flatMap((b) => bandView(run.compared, compare, compareTargets, b) ?? []) : [{ rasters: viewRasters, plot: viewPlot }];
   const viewLayers = [
@@ -908,7 +910,7 @@ function Editor(props: { hidden: boolean }) {
           </div>
           <div
             ref={zoomer.frame}
-            className={`canvas-frame${failCue?.dim ? " failed" : ""}${view.zoom.scale > 1 ? " zoomed" : ""}${zoomer.space ? " space-pan" : ""}${zoomer.panning ? " panning" : ""}`}
+            className={`canvas-frame${failCue?.dim ? " failed" : ""}${staleCanvas ? " stale" : ""}${view.zoom.scale > 1 ? " zoomed" : ""}${zoomer.space ? " space-pan" : ""}${zoomer.panning ? " panning" : ""}`}
             {...zoomer.handlers}
           >
           <InkTips.Provider value={inkTips}>

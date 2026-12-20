@@ -128,6 +128,9 @@ details.more > summary { cursor: pointer; color: var(--accent); font-size: 13px;
 .refining { color: var(--accent); }
 .canvas-frame { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .canvas-frame.failed .preview, .canvas-frame.failed .compare-canvas { opacity: 0.35; filter: grayscale(0.6); }
+/* Recomputing (slice 0): the old picture dims, then fades back in with the new one. Grayscale stays for failed. */
+.canvas-frame .preview, .canvas-frame .compare-canvas { transition: opacity 0.2s; }
+.canvas-frame.stale .preview, .canvas-frame.stale .compare-canvas { opacity: 0.6; }
 /* Canvas zoom (#107): a drag pans while zoomed in (where it doesn't move a divider, the lens or a box). */
 .canvas-frame.zoomed { -webkit-user-select: none; user-select: none; }
 .canvas-frame.zoomed .preview:not(.lens):not(.boxes), .canvas-frame.space-pan .preview { cursor: grab; }
