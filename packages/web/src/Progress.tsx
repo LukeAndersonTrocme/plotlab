@@ -53,7 +53,7 @@ export function ProgressButton(props: {
   const { busy } = props;
   return (
     <button
-      className={`${props.className ?? ""}${busy ? ` progress-button busy${props.fraction === null ? " indeterminate" : ""}` : ""}`.trim() || undefined}
+      className={`pb ${props.className ?? ""}${busy ? ` progress-button busy${props.fraction === null ? " indeterminate" : ""}` : ""}`.trim() || undefined}
       style={busy ? ({ "--p": props.fraction ?? 0 } as CSSProperties) : undefined}
       data-format={props.dataFormat}
       aria-busy={busy ? "true" : undefined}
@@ -61,7 +61,10 @@ export function ProgressButton(props: {
       title={busy ? "Click to cancel" : props.title}
       onClick={busy ? props.onCancel : props.onClick}
     >
-      {busy ? `${props.busyLabel} ${percent(props.fraction)}`.trim() : props.label}
+      {/* Hidden sizers hold the width at the widest text, so the button never resizes as it fills. */}
+      <span className="pb-sizer" aria-hidden="true">{props.label}</span>
+      <span className="pb-sizer" aria-hidden="true">{props.busyLabel} 100%</span>
+      <span className="pb-text">{busy ? `${props.busyLabel} ${percent(props.fraction)}`.trim() : props.label}</span>
     </button>
   );
 }

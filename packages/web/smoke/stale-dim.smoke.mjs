@@ -32,6 +32,8 @@ async function slowRun(page, label) {
   const size = page.locator("aside.side .param", { hasText: "Feature size" }).locator("input.num");
   await size.fill("1.5");
   await size.press("Enter");
+  // Keep a handle on the Run button and its idle width, to check it stays the same node and width once busy.
+  await page.locator("aside.side button:has-text('Run reaction–diffusion')").evaluate((el) => { window.__runBtn = el; window.__runW = el.offsetWidth; });
   await page.click("aside.side button:has-text('Run reaction–diffusion')");
   let frame = false;
   try {
@@ -110,10 +112,10 @@ try {
   const op2 = await page.evaluate(() => getComputedStyle(document.querySelector(".canvas-frame .preview, .canvas-frame .compare-canvas")).opacity);
   check(Number(op2) < 1, `the canvas is dimmed (opacity ${op} → ${op2})`);
   // The Run button is the progress bar for an on-demand step; clicking it cancels.
-  const runBtn = page.locator("aside.side .run-row button, aside.side button.progress-button").first();
-  await runBtn.evaluate((el) => { window.__runBtn = el; });
+  const runBtn = page.locator("aside.side .run-row button").first();
   check(await runBtn.evaluate((el) => el.classList.contains("busy") && el.getAttribute("aria-busy") === "true"), "the Run button is .busy while the step runs");
-  check(await runBtn.evaluate((el) => el === window.__runBtn), "it is the same element");
+  check(await runBtn.evaluate((el) => el === window.__runBtn), "it is the same element as before Run was pressed");
+  check(await runBtn.evaluate((el) => el.offsetWidth === window.__runW), `the Run button keeps its width while busy (${await runBtn.evaluate((el) => `${window.__runW} → ${el.offsetWidth}`)})`);
   await runBtn.click();
   await page.waitForFunction(() => !document.querySelector("aside.side button.progress-button.busy") && document.querySelector(".notice")?.textContent?.includes("Cancelled"), null, { timeout: 15000 });
   check(true, "clicking the busy Run button cancels: busy ends, Cancelled notice shows");

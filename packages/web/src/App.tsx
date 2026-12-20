@@ -697,7 +697,7 @@ function Editor(props: { hidden: boolean }) {
       download(f.name, f.data, f.mime);
       setNotice([`Saved ${f.name} for the plotter. plotlab can't drive a plotter directly yet: send this file with your plotter's own software.`, ...f.notes].join("\n"));
     } catch (e) {
-      setNotice(`Couldn't make the plotter file: ${errText(e)}`);
+      setNotice(e instanceof Error && e.message === "Export cancelled." ? e.message : `Couldn't make the plotter file: ${errText(e)}`);
     } finally {
       setExporting(null);
       setSending(false);
