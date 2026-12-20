@@ -475,7 +475,7 @@ try {
         { step: "order", params: {} },
       ],
     };
-    await page.setInputFiles("aside.side input[type=file]", { name: "two-ink.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(recipe)) });
+    await page.setInputFiles("input.open-file", { name: "two-ink.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(recipe)) });
     await page.click(".modes button:has-text('Plot')");
     await page.waitForFunction(() => document.querySelectorAll(".pass-strip .box").length === 2, null, { timeout: 60_000 });
     await page.waitForSelector(".plot-time .bigtime", { timeout: 60_000 });
@@ -1154,7 +1154,7 @@ try {
       inks: [{ id: "k", color: "#000" }],
       steps: [{ step: "cmyk" }, { step: "levels", params: { count: 3 } }, { step: "bands" }, { step: "fill" }, { step: "order" }],
     };
-    await page.setInputFiles("aside.side input[type=file]", { name: "linked-cmyk.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(recipe)) });
+    await page.setInputFiles("input.open-file", { name: "linked-cmyk.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(recipe)) });
     await page.waitForSelector('.strip .box[data-key="bands"]', { timeout: 30_000 });
     await page.click('.strip .box[data-key="bands"] .pick');
     const cyan = page.locator('aside.side .card.step.focus .scope-row:has(.scope-label:has-text("Applies to")) label.chip:has-text("Cyan") input');

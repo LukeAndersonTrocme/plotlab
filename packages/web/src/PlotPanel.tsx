@@ -193,7 +193,7 @@ export function PlotPanel(props: {
         </section>
       )}
 
-      <section className="panel-sec">
+      <section className="panel-sec" id="plot-output">
         <h3>Output</h3>
         <div className="actions">
           <ProgressButton
