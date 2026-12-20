@@ -93,9 +93,10 @@ export type FromWorker =
   /**
    * Strip thumbnails after a run, by box key ("source" or step id). Sent after the result and
    * cut short when a newer request is waiting (the canvas comes first), so `items` may cover
-   * only some of `keys`; keys not listed are no longer in the strip.
+   * only some of `keys`; keys not listed are no longer in the strip. keys null: none could be
+   * drawn (the strip stays as it was); sent so the app stops waiting for this run's pictures.
    */
-  | { type: "thumbs"; id: number; side: number; keys: string[]; items: Array<{ key: string; png: Blob }> }
+  | { type: "thumbs"; id: number; side: number; keys: string[] | null; items: Array<{ key: string; png: Blob }> }
   /**
    * One pass's picture for Plot mode's strip (that pen's lines only), drawn in the background
    * after a run. `keys`: the run's passes (layer ids); pictures of other passes are gone.
