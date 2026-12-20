@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { budgetOnlyChange, describeEntry, enterAt, exportFormats, loadRecipe, sourceLabel, sourceStage, type AnyStep, type ExportFormat, type Recipe, type Source, type StageKind } from "@plotlab/engine";
-import { budgetCheck, builtinMachines, exportDevice } from "@plotlab/machines";
+import { budgetCheck, builtinMachines, exportDevice, getMachine } from "@plotlab/machines";
 import { createRegistry, presets } from "@plotlab/steps";
 import { defaultRecipe } from "./defaults.ts";
 import { HelpPanel } from "./Help.tsx";
 import { wikiLinks } from "./wikiLinks.generated.ts";
 import { PagePanel } from "./PagePanel.tsx";
 import { PassStrip, PlotPanel, usePlayback } from "./PlotPanel.tsx";
+import { useLive } from "./useLive.ts";
 import { fitSolo, framePlot, passBoxes, soloPlot } from "./plotmode.ts";
 import { fmtTime, setupSummary } from "./setup.ts";
 import { ModeSwitch, SetupChip } from "./Shell.tsx";
@@ -112,6 +113,13 @@ function Editor(props: { hidden: boolean }) {
   const viewRef = useRef(view);
   viewRef.current = view;
   const playback = usePlayback(view.mode === "plot");
+  /** The live plot view (#188): Plot mode, Plotter target. */
+  const liveActive = view.mode === "plot" && recipe.target.kind === "plotter";
+  const follow = useLive(liveActive ? run.plot : null, builtinMachines[recipe.machine] ?? getMachine("generic"), liveActive);
+  // Showing one pen (the pass strip) stops Live, which follows every pen.
+  useEffect(() => {
+    if (view.mode === "plot" && view.solo !== null && follow.on) follow.stop();
+  }, [view.mode === "plot" ? view.solo : null]); // eslint-disable-line react-hooks/exhaustive-deps
   /** The worker has its first source: runs can go out. */
   const started = useRef(false);
   /** Strip thumbnails only while the strip shows steps (Design mode)… */
@@ -680,16 +688,21 @@ function Editor(props: { hidden: boolean }) {
   // Plot mode: one pen on its own, and the plot-order animation (only the view, never an edit).
   const solo = view.mode === "plot" ? fitSolo(view.solo, plot) : null;
   const shown = view.mode === "plot" && plot ? soloPlot(plot, solo) : null;
-  const frame = shown ? framePlot(shown, playback.t) : null;
+  // Live follows the whole plot, every pen; showing one pen stops it (below).
+  const liveOn = follow.on && solo === null && !!plot;
+  const frame = liveOn ? follow.frame : shown ? framePlot(shown, playback.t) : null;
   /** Plot mode is showing part of the plot: only lines, never the leftover layers or the export proof. */
-  const partPlot = !!shown && (solo !== null || playback.t < 1);
+  const partPlot = !!shown && (liveOn || solo !== null || playback.t < 1);
   // What the view shows: an inspected stage, the page as it will export, or the end result
   // (lines + layers that stopped early).
   const inspected = inspect !== null && run.inspected ? run.inspected : null;
   const proof = !inspected && asExported && !partPlot ? run.proof : null;
   const viewRasters = inspected ? inspected.rasters : proof ? [proof] : partPlot ? [] : run.rasterLayers;
   const viewPlot = inspected ? inspected.plot : proof ? null : (frame?.plot ?? plot);
-  const head = frame?.head ? { at: frame.head.at, color: shown!.layers.find((l) => l.id === frame.head!.layerId)!.ink.color } : null;
+  const headPlot = liveOn ? plot : shown;
+  const head = frame?.head
+    ? { at: frame.head.at, color: headPlot?.layers.find((l) => l.id === frame.head!.layerId)?.ink.color ?? "#1a1a1a", down: "down" in frame.head ? (frame.head.down as boolean) : undefined }
+    : null;
   // Compare stages (Design): the canvas shows the strips, each from the same run as everything else.
   const compare = view.mode === "design" ? view.compare : null;
   const failCue = failedRunCue({ error: run.error, hasPicture: !!plot || run.rasterLayers.length > 0 });
@@ -945,6 +958,12 @@ function Editor(props: { hidden: boolean }) {
             inks={inks ? { focus: inks.focus, otherInks: inks.otherInks, opaque: inks.opaque, order: inks.order } : undefined}
             empty={run.busy ? "Working…" : "Nothing to show at this stage"}
             head={head}
+            ghost={liveOn && !inspected ? plot : null}
+            onPick={
+              liveOn && follow.arming
+                ? (p) => follow.hereAt(p, Math.max(2, 3 * Math.max(...plot!.layers.map((l) => l.ink.widthMm))))
+                : undefined
+            }
             zoom={view.zoom}
           />
           )}
@@ -1074,6 +1093,8 @@ function Editor(props: { hidden: boolean }) {
               estimate={run.estimate}
               busy={run.busy}
               playback={playback}
+              live={follow}
+              soloed={solo !== null}
               onSend={() => void sendToPlotter()}
               onPassOrder={(order) => apply({ ...recipe, passOrder: order }, false)}
               canExport={recipe.target.kind !== "plotter" || plot !== null}

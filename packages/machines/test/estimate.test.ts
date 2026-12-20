@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estimateLayer, getMachine, moveTime, segmentTime, strokeTime } from "../src/index.ts";
+import { estimateLayer, getMachine, moveTime, segmentTime, strokeSegmentTimes, strokeTime } from "../src/index.ts";
 
 describe("moveTime", () => {
   it("trapezoid: long move ≈ d/v plus acceleration overhead", () => {
@@ -91,5 +91,20 @@ describe("estimatePlot", () => {
     expect(e.passes).toHaveLength(2);
     expect(e.penChanges).toBe(1);
     expect(e.totalS).toBeCloseTo(e.passes[0]!.timeS + e.passes[1]!.timeS + m.pen.changeS);
+  });
+});
+
+describe("strokeSegmentTimes (#188)", () => {
+  const vMax = 60, a = 1500, k = 0.3;
+  const circle = (r: number, n: number): [number, number][] =>
+    Array.from({ length: n + 1 }, (_, i) => [r * Math.cos((2 * Math.PI * i) / n), r * Math.sin((2 * Math.PI * i) / n)]);
+  it("sums to strokeTime", () => {
+    const L: [number, number][] = [[0, 0], [10, 0], [10, 0], [10, 10]];
+    for (const p of [L, circle(1, 64)]) {
+      const { pts, times } = strokeSegmentTimes(p, vMax, a, k);
+      expect(times.length).toBe(pts.length - 1);
+      expect(times.reduce((s, t) => s + t, 0)).toBeCloseTo(strokeTime(p, vMax, a, k), 12);
+    }
+    expect(strokeSegmentTimes(L, vMax, a, k).pts.length).toBe(3);
   });
 });

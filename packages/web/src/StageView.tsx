@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, memo, useContext, useEffect, useState } from "react";
 import { sweptQuads, type ChiselTip, type Paper, type Plot, type Position } from "@plotlab/engine";
 import type { RasterView } from "./protocol.ts";
 import { drawOrder, type DrawOptions } from "./inkview.ts";
@@ -119,6 +119,17 @@ export function StageLayers(props: { rasters: RasterView[]; plot: Plot | null; s
  * The paper in mm: optional dimmed source underneath, then rasters (image or layers,
  * composited with each ink's mix mode), then lines at their real ink width.
  */
+/** The live view's grey copy of the whole plot (#188), drawn once per plot, not every frame. */
+const Ghost = memo(function Ghost(props: { plot: Plot }) {
+  return (
+    <g className="ghost" aria-hidden="true">
+      {props.plot.layers.map((l) => (
+        <path key={l.id} d={l.paths.map(pathD).join("")} fill="none" strokeWidth={l.ink.widthMm} strokeLinecap="round" strokeLinejoin="round" />
+      ))}
+    </g>
+  );
+});
+
 export function StageView(props: {
   paper: Paper;
   rasters: RasterView[];
@@ -128,8 +139,12 @@ export function StageView(props: {
   hidden: ReadonlySet<string>;
   inks?: InkDraw;
   empty?: string;
-  /** Where the pen is in the plot-order animation, in its ink's colour. */
-  head?: { at: Position; color: string } | null;
+  /** Where the pen is in the plot-order animation, in its ink's colour; hollow while it's up. */
+  head?: { at: Position; color: string; down?: boolean } | null;
+  /** The whole plot in light grey under the lines, for the live plot view (#188). */
+  ghost?: Plot | null;
+  /** While set, a click on the page reports where, in paper mm (the live view's It's here). */
+  onPick?: (at: Position) => void;
   /** The canvas zoom (#107); the whole page without one. */
   zoom?: Zoom;
 }) {
@@ -138,10 +153,36 @@ export function StageView(props: {
   const nothing = !props.rasters.length && !plot;
   const zoom = props.zoom ?? FIT;
   return (
-    <svg className="preview" viewBox={viewBoxOf({ x: -5, y: -5, w: w + 10, h: h + 10 }, zoom)} preserveAspectRatio="xMidYMid meet">
+    <svg
+      className={props.onPick ? "preview picking" : "preview"}
+      viewBox={viewBoxOf({ x: -5, y: -5, w: w + 10, h: h + 10 }, zoom)}
+      preserveAspectRatio="xMidYMid meet"
+      onClick={
+        props.onPick &&
+        ((ev) => {
+          const svg = ev.currentTarget;
+          const m = svg.getScreenCTM();
+          if (!m) return;
+          const pt = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(m.inverse());
+          props.onPick!([pt.x, pt.y]);
+        })
+      }
+    >
       <rect x={0} y={0} width={w} height={h} className="paper" />
+      {props.ghost && <Ghost plot={props.ghost} />}
       <StageLayers rasters={props.rasters} plot={plot} showTravel={props.showTravel} underlay={props.underlay} hidden={props.hidden} inks={props.inks} />
-      {props.head && <circle className="pen-head" cx={props.head.at[0]} cy={props.head.at[1]} r={Math.max(1.5, Math.min(w, h) / 120) / zoom.scale} fill={props.head.color} />}
+      {props.head && (
+        <circle
+          className="pen-head"
+          data-up={props.head.down === false || undefined}
+          cx={props.head.at[0]}
+          cy={props.head.at[1]}
+          r={Math.max(1.5, Math.min(w, h) / 120) / zoom.scale}
+          fill={props.head.color}
+          // Pen up (live view): a ring in the ink's colour. Inline, so it beats .pen-head's white edge.
+          style={props.head.down === false ? { fill: "none", stroke: props.head.color, strokeWidth: Math.max(0.3, Math.min(w, h) / 600) / zoom.scale } : undefined}
+        />
+      )}
       {nothing && props.empty && (
         <text x={w / 2} y={h / 2} textAnchor="middle" className="empty-text">
           {props.empty}

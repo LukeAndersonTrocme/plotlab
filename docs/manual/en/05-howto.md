@@ -176,6 +176,27 @@ Click **Page** in the top bar, or click the setup chip.
 **Send to plotter** saves the machine's own file (an SVG, or HPGL for an HPGL machine) to
 send with your plotter's own software. It doesn't drive a plotter directly yet (§7).
 
+## Follow a plot while it runs
+
+With the Plotter target, plotlab can draw the plot on screen at the machine's own speed,
+so you can see how far the real plot has got. It follows plotlab's time estimate, not the
+machine itself.
+
+1. In **Plot** mode, under **Watch it plot**, press **Follow the plot**. The whole plot
+   turns light grey.
+2. Start the plot on the machine and press **Start** at the same moment. The lines turn
+   dark as the pen should reach them, and the bar shows the time left. A hollow ring is
+   the pen moving while lifted.
+3. If you pause the machine, press **Pause** too, then **Resume** with it.
+4. If the screen drifts from the paper, press **It's here** and tap the line the pen is
+   drawing now. The clock jumps to the start of that line.
+5. With several pens, the clock stops at each pen change: swap the pen, then press
+   **Pen swapped** when the machine carries on.
+
+The machine has to draw the lines in plotlab's order. In Bantam's NextDraw software, turn
+off path reordering (plotlab already sorts the lines in **Stroke order**). HPGL machines
+always draw the file in order.
+
 ## Move a project, or look at it on your phone
 
 ![The phone viewer.](img/phone.png){width=40%}

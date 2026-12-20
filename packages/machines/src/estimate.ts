@@ -58,11 +58,20 @@ export interface LayerEstimate {
  * A pass each way then keeps every change of speed within the acceleration.
  */
 export function strokeTime(path: Position[], vMax: number, accel: number, cornerSpeedFactor: number): number {
+  return strokeSegmentTimes(path, vMax, accel, cornerSpeedFactor).times.reduce((t, x) => t + x, 0);
+}
+
+/**
+ * `strokeTime` segment by segment (#188): `pts` is the path without repeated points, and
+ * `times[i]` the seconds from `pts[i]` to `pts[i + 1]`. The live plot view uses it to move the
+ * pen head along a stroke at the estimated speed.
+ */
+export function strokeSegmentTimes(path: Position[], vMax: number, accel: number, cornerSpeedFactor: number): { pts: Position[]; times: number[] } {
   // Segments, skipping repeated points.
   const pts: Position[] = [];
   for (const p of path) if (!pts.length || dist(pts[pts.length - 1]!, p) > 1e-9) pts.push(p);
   const n = pts.length - 1;
-  if (n < 1) return 0;
+  if (n < 1) return { pts, times: [] };
   const len = new Float64Array(n);
   for (let i = 0; i < n; i++) len[i] = dist(pts[i]!, pts[i + 1]!);
   const vCorner = vMax * cornerSpeedFactor;
@@ -78,9 +87,9 @@ export function strokeTime(path: Position[], vMax: number, accel: number, corner
   }
   for (let k = 1; k <= n; k++) v[k] = Math.min(v[k]!, Math.sqrt(v[k - 1]! ** 2 + 2 * accel * len[k - 1]!));
   for (let k = n - 1; k >= 0; k--) v[k] = Math.min(v[k]!, Math.sqrt(v[k + 1]! ** 2 + 2 * accel * len[k]!));
-  let t = 0;
-  for (let i = 0; i < n; i++) t += segmentTime(len[i]!, v[i]!, v[i + 1]!, vMax, accel);
-  return t;
+  const times: number[] = [];
+  for (let i = 0; i < n; i++) times.push(segmentTime(len[i]!, v[i]!, v[i + 1]!, vMax, accel));
+  return { pts, times };
 }
 
 /** Estimate one layer: pen-down strokes plus pen-up travel, starting and ending at the origin. */
