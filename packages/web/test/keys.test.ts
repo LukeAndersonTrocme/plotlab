@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { shortcut, trapTab, type KeyPress } from "../src/keys.ts";
+import { modKey, shortcut, shortcutList, trapTab, type KeyPress } from "../src/keys.ts";
 
 const press = (key: string, mods: Partial<KeyPress> = {}): KeyPress => ({ key, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, repeat: false, typing: false, menu: false, ...mods });
 
@@ -58,5 +58,30 @@ describe("trapTab: Tab stays inside a modal dialog", () => {
     expect(trapTab(items, null, false)).toBe("close");
     expect(trapTab(items, null, true)).toBe("b");
     expect(trapTab([], null, false)).toBeNull();
+  });
+});
+
+describe("menu and help shortcuts", () => {
+  it("⌘O / Ctrl+O opens, even while typing, and not on key repeat", () => {
+    expect(shortcut(press("o", { metaKey: true }))).toBe("open");
+    expect(shortcut(press("o", { ctrlKey: true, typing: true }))).toBe("open");
+    expect(shortcut(press("o", { metaKey: true, repeat: true }))).toBe("ignore");
+    expect(shortcut(press("O", { metaKey: true, shiftKey: true }))).toBeNull();
+  });
+  it("? opens the shortcuts, except while typing or in a drop-down", () => {
+    expect(shortcut(press("?", { shiftKey: true }))).toBe("help");
+    expect(shortcut(press("?", { shiftKey: true, typing: true }))).toBeNull();
+    expect(shortcut(press("?", { shiftKey: true, menu: true }))).toBeNull();
+    expect(shortcut(press("?", { shiftKey: true, metaKey: true }))).toBeNull();
+  });
+  it("modKey: ⌘ on Apple platforms, Ctrl+ elsewhere", () => {
+    expect(modKey("MacIntel")).toBe("⌘");
+    expect(modKey("iPad")).toBe("⌘");
+    expect(modKey("Win32")).toBe("Ctrl+");
+    expect(modKey("")).toBe("Ctrl+");
+  });
+  it("shortcutList names every shortcut keys.ts and the strip handle", () => {
+    const keys = shortcutList("⌘").map((r) => r.keys);
+    expect(keys).toEqual(["⌘O", "⌘S", "S", "⌘Z", "⇧⌘Z / ⌘Y", "←  →", "Alt+←  Alt+→", "?"]);
   });
 });

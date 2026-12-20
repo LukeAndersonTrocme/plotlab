@@ -2,6 +2,8 @@
  * The app's keyboard shortcuts, as a pure function of a key press. ⌘ is Ctrl on other systems.
  * - ⌘S / Ctrl+S: save a checkpoint (anywhere, so the browser's Save page never opens).
  * - S: show or hide the checkpoints.
+ * - ⌘O: open a file (anywhere, so the browser's Open file never shows).
+ * - ?: show the shortcut list.
  * - ⌘Z: Back; ⇧⌘Z or ⌘Y: Forward. Text boxes keep their own undo.
  */
 export interface KeyPress {
@@ -18,20 +20,47 @@ export interface KeyPress {
 }
 
 /** "ignore": swallow the key (stop the browser's own action) and do nothing. */
-export type Shortcut = "save" | "checkpoints" | "back" | "forward" | "ignore";
+export type Shortcut = "save" | "checkpoints" | "back" | "forward" | "open" | "help" | "ignore";
 
 export function shortcut(e: KeyPress): Shortcut | null {
   const k = e.key.toLowerCase();
   if (e.altKey) return null;
   if (e.metaKey || e.ctrlKey) {
     if (k === "s" && !e.shiftKey) return e.repeat ? "ignore" : "save";
+    if (k === "o" && !e.shiftKey) return e.repeat ? "ignore" : "open";
     if (e.typing) return null;
     if (k === "z") return e.shiftKey ? "forward" : "back";
     if (k === "y") return "forward";
     return null;
   }
   if (k === "s" && !e.shiftKey && !e.repeat && !e.typing && !e.menu) return "checkpoints";
+  // "?" is typed with Shift, so Shift must not block it.
+  if (e.key === "?" && !e.repeat && !e.typing && !e.menu) return "help";
   return null;
+}
+
+/** "⌘" on Apple platforms, "Ctrl+" elsewhere, from `navigator.platform`. */
+export function modKey(platform: string): "⌘" | "Ctrl+" {
+  return /Mac|iPhone|iPad/.test(platform) ? "⌘" : "Ctrl+";
+}
+
+export interface ShortcutRow {
+  keys: string;
+  what: string;
+}
+
+/** The shortcut list shown to people, with `mod` ("⌘" or "Ctrl+") as the modifier. */
+export function shortcutList(mod: string): ShortcutRow[] {
+  return [
+    { keys: `${mod}O`, what: "Open an image, SVG, recipe or bundle" },
+    { keys: `${mod}S`, what: "Save a checkpoint" },
+    { keys: "S", what: "Show or hide the checkpoints" },
+    { keys: `${mod}Z`, what: "Back (undo)" },
+    { keys: `⇧${mod}Z / ${mod}Y`, what: "Forward (redo)" },
+    { keys: "←  →", what: "In the strip: the step before / after" },
+    { keys: "Alt+←  Alt+→", what: "In the strip: move the step left / right" },
+    { keys: "?", what: "These shortcuts" },
+  ];
 }
 
 /** Where the key press landed, for `shortcut`. */

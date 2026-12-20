@@ -507,6 +507,8 @@ function Editor(props: { hidden: boolean }) {
       if (keys.current.hidden) return;
       const s = shortcut({ key: e.key, metaKey: e.metaKey, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, altKey: e.altKey, repeat: e.repeat, ...focusOf(e.target) });
       if (!s || (keys.current.modal && s !== "save" && s !== "ignore")) return;
+      // Open and help are wired up with the main menu (later in slice 1); until then they pass through.
+      if (s === "open" || s === "help") return;
       e.preventDefault();
       if (s !== "ignore") keys.current[s]();
     };
