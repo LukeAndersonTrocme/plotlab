@@ -101,6 +101,26 @@ function Editor(props: { hidden: boolean }) {
   const [sourceName, setSourceName] = useState("sample");
   const [dragging, setDragging] = useState(false);
   const dragDepth = useRef(0);
+  // Fallback for a missed dragleave (a child unmounted mid-drag, a drag cancelled or leaving the window).
+  useEffect(() => {
+    const reset = () => {
+      dragDepth.current = 0;
+      setDragging(false);
+    };
+    // Safari sets relatedTarget to null even between child elements, so also require the pointer to be outside the viewport.
+    const leave = (e: DragEvent) => {
+      const outside = e.clientX <= 0 || e.clientY <= 0 || e.clientX >= window.innerWidth || e.clientY >= window.innerHeight;
+      if (e.relatedTarget == null && outside) reset();
+    };
+    window.addEventListener("dragleave", leave);
+    window.addEventListener("drop", reset, true);
+    window.addEventListener("dragend", reset, true);
+    return () => {
+      window.removeEventListener("dragleave", leave);
+      window.removeEventListener("drop", reset, true);
+      window.removeEventListener("dragend", reset, true);
+    };
+  }, []);
   const [notice, setNotice] = useState<string | null>(null);
   const [showSource, setShowSource] = useState(false);
   const [hidden, setHidden] = useState<Set<string>>(new Set());

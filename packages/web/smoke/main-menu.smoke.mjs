@@ -184,18 +184,21 @@ try {
   await p2.waitForSelector(".stats .big", { timeout: 60_000 });
   const banner = await p2.textContent(".sample-banner").catch(() => null);
   check(["Sample picture · drop an image here, or ⌘O", "Sample picture · drop an image here, or Ctrl+O"].includes(banner), `the sample banner reads "${banner}"`);
-  const fire = (type, types) =>
-    p2.evaluate(([type, types]) => {
+  // Real child-to-child leaves carry the element entered as relatedTarget; null means the window was left.
+  const fire = (type, types, sel = ".app", inside = true, at = [100, 100]) =>
+    p2.evaluate(([type, types, sel, inside, at]) => {
       const dt = new DataTransfer();
       if (types.includes("Files")) dt.items.add(new File(["x"], "a.png", { type: "image/png" }));
       else for (const t of types) dt.setData(t, "1");
-      document.querySelector(".app").dispatchEvent(new DragEvent(type, { dataTransfer: dt, bubbles: true, cancelable: true }));
-    }, [type, types]);
+      const target = sel === "window" ? window : document.querySelector(sel);
+      const relatedTarget = inside && type === "dragleave" ? document.body : null;
+      target.dispatchEvent(new DragEvent(type, { dataTransfer: dt, bubbles: true, cancelable: true, relatedTarget, clientX: at[0], clientY: at[1] }));
+    }, [type, types, sel, inside, at]);
   const overlay = () => p2.$eval(".drop-overlay", (e) => e.textContent).catch(() => null);
   await fire("dragenter", ["Files"]);
   check((await overlay()) === "Drop to open", "dragging a file shows Drop to open");
   check(!(await p2.$(".sample-banner")), "the banner hides while dragging");
-  await fire("dragleave", ["Files"]);
+  await fire("dragleave", ["Files"], ".app", false);
   check(!(await p2.$(".drop-overlay")), "leaving hides the overlay");
   await fire("dragenter", ["Files"]);
   await fire("dragenter", ["Files"]);
@@ -203,6 +206,21 @@ try {
   check((await overlay()) === "Drop to open", "a child crossing keeps the overlay (depth 1)");
   await fire("drop", ["Files"]);
   check(!(await p2.$(".drop-overlay")), "a drop hides the overlay");
+  await fire("dragenter", ["Files"], ".canvas-frame");
+  check((await overlay()) === "Drop to open", "a dragenter on the nested canvas frame shows the overlay");
+  await fire("dragenter", ["Files"], ".canvas-frame");
+  await fire("dragleave", ["Files"], "window", false, [200, 200]);
+  check((await overlay()) === "Drop to open", "a window dragleave with null relatedTarget but the pointer inside keeps the overlay (Safari)");
+  await fire("dragleave", ["Files"], "window", false, [-1, -1]);
+  check(!(await p2.$(".drop-overlay")), "a window dragleave out of the window clears a stuck overlay");
+  await fire("dragenter", ["Files"]);
+  await fire("dragend", ["Files"], "window");
+  check(!(await p2.$(".drop-overlay")), "a window dragend clears the overlay");
+  await fire("dragenter", ["Files"]);
+  await fire("dragenter", ["Files"]);
+  await fire("dragleave", ["Files"]);
+  await fire("dragleave", ["Files"]);
+  check(!(await p2.$(".drop-overlay")), "balanced enters and leaves still hide it");
   await fire("dragenter", ["application/x-plotlab-step"]);
   check(!(await p2.$(".drop-overlay")), "a strip-box drag shows no overlay");
   await p2.setInputFiles("input.open-file", { name: "dot.png", mimeType: "image/png", buffer: DOT });
