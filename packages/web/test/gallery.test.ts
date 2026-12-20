@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { enterAt, type Recipe } from "@plotlab/engine";
 import { applyPreset, createRegistry, presets } from "@plotlab/steps";
 import { defaultRecipe } from "../src/defaults.ts";
-import { BUILD_OWN, galleryItems, pickPreset, presetChange } from "../src/gallery.ts";
+import { BUILD_OWN, GalleryCache, galleryItems, pickPreset, presetChange } from "../src/gallery.ts";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { listForProject } from "../src/checkpoints.ts";
@@ -127,5 +127,28 @@ describe("picking a preset", () => {
     const p = await project();
     const broken: ProjectStore = { ...p, putCheckpoint: async () => Promise.reject(new Error("disk full")) };
     await expect(pickPreset(broken, defaultRecipe(), "topo-hatch", fitImage)).rejects.toThrow("disk full");
+  });
+});
+
+describe("GalleryCache", () => {
+  const a = new Blob(["a"]);
+  const b = new Blob(["b"]);
+  it("recalls what it remembered for the same image", () => {
+    const c = new GalleryCache();
+    c.remember("img1", "p1", a);
+    expect(c.recall("img1")).toEqual({ p1: a });
+  });
+  it("cache misses on another image, and holds one image at a time", () => {
+    const c = new GalleryCache();
+    c.remember("img1", "p1", a);
+    c.remember("img2", "p2", b);
+    expect(c.recall("img1")).toEqual({});
+    expect(c.recall("img2")).toEqual({ p2: b });
+  });
+  it("recall returns a copy", () => {
+    const c = new GalleryCache();
+    c.remember("img1", "p1", a);
+    c.recall("img1").p9 = b;
+    expect(c.recall("img1")).toEqual({ p1: a });
   });
 });

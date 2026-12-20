@@ -40,7 +40,7 @@ import { keepEditor } from "./phone.ts";
 import { once } from "./once.ts";
 import { registerKeeper } from "./prune.ts";
 import { attachThumbnail, checkpointLabel, createCheckpoint, restoreSafely } from "./checkpoints.ts";
-import { galleryItems, pickPreset, type GalleryItem } from "./gallery.ts";
+import { GalleryCache, galleryItems, pickPreset, type GalleryItem } from "./gallery.ts";
 import { labelOnlyChange, markEdited, renamed } from "./title.ts";
 import { WorkTitle } from "./WorkTitle.tsx";
 import { focusOf, shortcut } from "./keys.ts";
@@ -334,16 +334,32 @@ function Editor(props: { hidden: boolean }) {
   // The preset gallery: each preset drawn on your picture, in the worker's background.
   const [gallery, setGallery] = useState<GalleryItem[] | null>(null);
   const [galleryThumbs, setGalleryThumbs] = useState<Record<string, GalleryThumb>>({});
+  // Pictures from the last time it was open, shown dimmed (`galleryStale`) until redrawn.
+  const galleryCache = useRef(new GalleryCache());
+  const [galleryStale, setGalleryStale] = useState<Set<string>>(new Set());
   const openGallery = () => {
     if (!ready) return;
     const items = galleryItems(recipeRef.current, enter);
+    const image = project?.id ?? "sample";
+    const last = galleryCache.current.recall(image);
     setGallery(items);
-    setGalleryThumbs({});
+    setGalleryThumbs(last);
+    setGalleryStale(new Set(Object.keys(last)));
     runner.gallery(
       // Presets with an example picture aren't drawn on yours (their slow steps would be skipped).
       items.filter((i) => !i.example).map((i) => ({ key: i.id, recipe: i.recipe })),
       gallerySide(),
-      (key, png) => setGalleryThumbs((t) => ({ ...t, [key]: png })),
+      (key, png) => {
+        if (png) galleryCache.current.remember(image, key, png);
+        setGalleryThumbs((t) => ({ ...t, [key]: png }));
+        // Redrawn, or can't be drawn: either way it is no longer a recalled picture.
+        setGalleryStale((s) => {
+          if (!s.has(key)) return s;
+          const n = new Set(s);
+          n.delete(key);
+          return n;
+        });
+      },
     );
   };
   const closeGallery = () => {
@@ -1182,7 +1198,7 @@ function Editor(props: { hidden: boolean }) {
           {toast}
         </div>
       )}
-      {gallery && <PresetGallery items={gallery} thumbs={galleryThumbs} onPick={(id) => void choosePreset(id)} onClose={closeGallery} />}
+      {gallery && <PresetGallery items={gallery} thumbs={galleryThumbs} stale={galleryStale} onPick={(id) => void choosePreset(id)} onClose={closeGallery} />}
       {help && <HelpPanel markdown={help.help} links={wikiLinks[help.id]} onClose={() => setHelp(null)} />}
     </div>
   );

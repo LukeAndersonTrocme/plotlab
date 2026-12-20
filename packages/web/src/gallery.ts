@@ -27,6 +27,25 @@ export interface GalleryItem {
   example?: string;
 }
 
+/**
+ * The gallery's last pictures for one image, so reopening shows them (dimmed) while the new
+ * ones draw. Holds one image at a time: remembering another image empties it first.
+ */
+export class GalleryCache {
+  private image: string | null = null;
+  private pics: Record<string, Blob> = {};
+  remember(image: string, key: string, png: Blob): void {
+    if (image !== this.image) {
+      this.image = image;
+      this.pics = {};
+    }
+    this.pics[key] = png;
+  }
+  recall(image: string): Record<string, Blob> {
+    return image === this.image ? { ...this.pics } : {};
+  }
+}
+
 /** The gallery's first tile (#110): start over from Ink density alone. Not a preset. */
 export const BUILD_OWN = "build-your-own";
 const BUILD_TITLE = "Build your own";

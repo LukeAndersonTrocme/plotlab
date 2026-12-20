@@ -6,9 +6,9 @@ import { useBlobUrl } from "./StageView.tsx";
 /** "drawing" until the worker sends the picture; null when this preset can't be drawn on the source. */
 export type GalleryThumb = Blob | null | "drawing";
 
-function Picture(props: { thumb: GalleryThumb }) {
+function Picture(props: { thumb: GalleryThumb; stale: boolean }) {
   const url = useBlobUrl(props.thumb instanceof Blob ? props.thumb : undefined);
-  if (url) return <img src={url} alt="" />;
+  if (url) return <img src={url} alt="" className={props.stale ? "stale" : undefined} />;
   return <span className="look-wait">{props.thumb === null ? "Can't preview on this image" : "Drawing…"}</span>;
 }
 
@@ -19,7 +19,7 @@ function Picture(props: { thumb: GalleryThumb }) {
  * (one handler, on the dialog itself, so it can't fire while the editor is hidden), and the
  * focus goes back where it was (the Presets button).
  */
-export function PresetGallery(props: { items: GalleryItem[]; thumbs: Record<string, GalleryThumb>; onPick: (id: string) => void; onClose: () => void }) {
+export function PresetGallery(props: { items: GalleryItem[]; thumbs: Record<string, GalleryThumb>; stale: Set<string>; onPick: (id: string) => void; onClose: () => void }) {
   const dialog = useRef<HTMLDivElement>(null);
   const close = useRef(props.onClose);
   close.current = props.onClose;
@@ -69,7 +69,7 @@ export function PresetGallery(props: { items: GalleryItem[]; thumbs: Record<stri
                     </span>
                   </>
                 ) : (
-                  <Picture thumb={props.thumbs[p.id] ?? "drawing"} />
+                  <Picture thumb={props.thumbs[p.id] ?? "drawing"} stale={props.stale.has(p.id)} />
                 )}
               </span>
               <span className="look-title">{p.title}</span>
