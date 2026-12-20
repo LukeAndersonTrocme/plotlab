@@ -26,7 +26,7 @@ import type { InspectTarget, StepInfo } from "./protocol.ts";
 import { bypassRule, removeCheck, STAGE_NAMES, toggleBypass } from "./strip.ts";
 import { allInks, laneNudge, stripHidden, unlinkedNotice } from "./lanes.ts";
 import { movedText, nudge, shownPlace } from "./gaps.ts";
-import { RunProgress } from "./Progress.tsx";
+import { ProgressButton, RunProgress } from "./Progress.tsx";
 
 /** Which cards the sidebar shows, by chain position (from `sidebarSteps` in view.ts). */
 export interface SidebarCards {
@@ -395,13 +395,20 @@ export function StepList(props: {
             </>
           );
         })()}
-        {enabled && props.progress?.index === index && props.onCancel ? (
+        {enabled && def.cost !== "on-demand" && props.progress?.index === index && props.onCancel && (
           <RunProgress className="on-card" label={`Running ${def.title.toLowerCase()}…`} fraction={props.progress.fraction} onCancel={props.onCancel} />
-        ) : enabled && def.cost === "on-demand" && (stale || !ran) && (
+        )}
+        {enabled && def.cost === "on-demand" && (props.progress?.index === index || stale || !ran) && (
           <div className="run-row">
-            <button className="primary" onClick={props.onRun}>
-              Run {def.title.toLowerCase()}
-            </button>
+            <ProgressButton
+              className="primary"
+              busy={props.progress?.index === index && !!props.onCancel}
+              fraction={props.progress?.fraction ?? null}
+              label={`Run ${def.title.toLowerCase()}`}
+              busyLabel={`Running ${def.title.toLowerCase()}…`}
+              onClick={() => props.onRun()}
+              onCancel={() => props.onCancel?.()}
+            />
             <span className="hint">Takes a moment on big drawings, so it runs when you ask.</span>
           </div>
         )}

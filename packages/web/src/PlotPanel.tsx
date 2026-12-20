@@ -6,6 +6,7 @@ import type { StepInfo } from "./protocol.ts";
 import { fmtTime } from "./setup.ts";
 import type { Live } from "./useLive.ts";
 import { Thumb } from "./Strip.tsx";
+import { ProgressButton } from "./Progress.tsx";
 
 /**
  * The plot-order animation's position (0 = nothing drawn, 1 = the whole plot) and Play /
@@ -72,6 +73,12 @@ export function PlotPanel(props: {
   /** False while a plotter target has no lines to plot yet. */
   canExport: boolean;
   exporting: ExportFormat | null;
+  /** The export in flight is Send to plotter (so Download doesn't also show busy). */
+  sending: boolean;
+  /** The run's progress while one is in flight; null fraction when it doesn't say how far. */
+  progress: { fraction: number | null } | null;
+  /** Stop the run or export in flight. */
+  onCancel: () => void;
   onExport: (f: ExportFormat) => void;
   onSend: () => void;
   /** A new pass order (layer ids), or back to light → dark. */
@@ -189,14 +196,31 @@ export function PlotPanel(props: {
       <section className="panel-sec">
         <h3>Output</h3>
         <div className="actions">
-          <button className={plotter ? "primary send" : "send"} disabled={!send.ok || props.exporting !== null} onClick={props.onSend} title={send.ok ? "Save the plotter file to open in your plotter's software" : send.reason}>
-            Send to plotter
-          </button>
+          <ProgressButton
+            className={plotter ? "primary send" : "send"}
+            busy={props.exporting !== null && props.sending}
+            fraction={props.progress?.fraction ?? null}
+            label="Send to plotter"
+            busyLabel="Sending…"
+            disabled={!send.ok || props.exporting !== null}
+            onClick={props.onSend}
+            onCancel={props.onCancel}
+            title={send.ok ? "Save the plotter file to open in your plotter's software" : send.reason}
+          />
           {!send.ok && <p className="hint send-why">{send.reason}</p>}
           {formats.map((f, i) => (
-            <button key={f} className={!plotter && i === 0 ? "primary" : ""} data-format={f} disabled={props.exporting !== null || !props.canExport} onClick={() => props.onExport(f)}>
-              {props.exporting === f ? "Exporting…" : `Download ${FORMAT_LABEL[f]}`}
-            </button>
+            <ProgressButton
+              key={f}
+              className={!plotter && i === 0 ? "primary" : ""}
+              dataFormat={f}
+              busy={props.exporting === f && !props.sending}
+              fraction={props.progress?.fraction ?? null}
+              label={`Download ${FORMAT_LABEL[f]}`}
+              busyLabel="Exporting…"
+              disabled={props.exporting !== null || !props.canExport}
+              onClick={() => props.onExport(f)}
+              onCancel={props.onCancel}
+            />
           ))}
           <button onClick={props.onDownloadRecipe}>Download recipe</button>
           <button onClick={props.onCopyCli}>Copy as CLI command</button>

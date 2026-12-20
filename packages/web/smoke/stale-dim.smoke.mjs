@@ -81,12 +81,42 @@ try {
   check(boxes, "at least one .box.stale appears while the chain recomputes");
   await page.waitForFunction(() => !document.querySelector(".box.stale"), null, { timeout: 30000 });
 
+  // Busy buttons are their own progress bar (slice 0). A quick SVG export may finish before it ever shows busy.
+  await page.click("nav.modes button:has-text('Plot')");
+  await page.waitForSelector("button[data-format=svg]");
+  const dl = page.locator("button[data-format=svg]");
+  await page.waitForFunction(() => !document.querySelector("button[data-format=svg]")?.disabled, null, { timeout: 30000 });
+  await dl.click();
+  let busySeen = false, canvasBar = false;
+  const t0 = Date.now();
+  while (Date.now() - t0 < 5000) {
+    const st = await page.evaluate(() => {
+      const b = document.querySelector("button[data-format=svg]");
+      return { cls: b?.className ?? "", aria: b?.getAttribute("aria-busy"), bar: !!document.querySelector(".run-progress.on-canvas"), off: !!b?.disabled };
+    });
+    if (st.cls.includes("progress-button") && st.aria === "true") busySeen = true;
+    if (st.bar) canvasBar = true;
+    if (!st.off && !st.cls.includes("busy")) break;
+    await page.waitForTimeout(10);
+  }
+  const took = Date.now() - t0;
+  check(busySeen || took < 300, `Download SVG shows .progress-button[aria-busy] (${busySeen}) or ends within 300 ms (${took} ms)`);
+  check(!canvasBar, "no .run-progress.on-canvas during an export");
+  await page.click("nav.modes button:has-text('Design')");
+
   await slowRun(page, "slow run");
   const op = await page.evaluate(() => getComputedStyle(document.querySelector(".canvas-frame .preview, .canvas-frame .compare-canvas")).opacity);
   await page.waitForTimeout(400);
   const op2 = await page.evaluate(() => getComputedStyle(document.querySelector(".canvas-frame .preview, .canvas-frame .compare-canvas")).opacity);
   check(Number(op2) < 1, `the canvas is dimmed (opacity ${op} → ${op2})`);
-  await page.click(".run-progress button:has-text('Cancel')");
+  // The Run button is the progress bar for an on-demand step; clicking it cancels.
+  const runBtn = page.locator("aside.side .run-row button, aside.side button.progress-button").first();
+  await runBtn.evaluate((el) => { window.__runBtn = el; });
+  check(await runBtn.evaluate((el) => el.classList.contains("busy") && el.getAttribute("aria-busy") === "true"), "the Run button is .busy while the step runs");
+  check(await runBtn.evaluate((el) => el === window.__runBtn), "it is the same element");
+  await runBtn.click();
+  await page.waitForFunction(() => !document.querySelector("aside.side button.progress-button.busy") && document.querySelector(".notice")?.textContent?.includes("Cancelled"), null, { timeout: 15000 });
+  check(true, "clicking the busy Run button cancels: busy ends, Cancelled notice shows");
   await page.waitForFunction(() => !document.querySelector(".canvas-frame.stale"), null, { timeout: 15000 });
   check(true, "the dim is gone once the run ends");
 

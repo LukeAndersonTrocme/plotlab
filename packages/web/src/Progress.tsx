@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 
 /** True once `on` has stayed true for `ms` (a run that's taking a while); false again as soon as it ends. */
 export function useAfter(on: boolean, ms: number): boolean {
@@ -29,5 +29,39 @@ export function RunProgress(props: { label: string; fraction: number | null; onC
         Cancel
       </button>
     </div>
+  );
+}
+
+/**
+ * A button that becomes its own progress bar while its work runs (slice 0): same element and
+ * width, filled from the left, and a click cancels. `fraction` null: no progress to report, so
+ * it shows an indeterminate stripe.
+ */
+export function ProgressButton(props: {
+  busy: boolean;
+  fraction: number | null;
+  label: string;
+  busyLabel: string;
+  onClick: () => void;
+  onCancel: () => void;
+  className?: string;
+  disabled?: boolean;
+  title?: string;
+  /** Lets the smoke test and CSS find a Download button by its format. */
+  dataFormat?: string;
+}) {
+  const { busy } = props;
+  return (
+    <button
+      className={`${props.className ?? ""}${busy ? ` progress-button busy${props.fraction === null ? " indeterminate" : ""}` : ""}`.trim() || undefined}
+      style={busy ? ({ "--p": props.fraction ?? 0 } as CSSProperties) : undefined}
+      data-format={props.dataFormat}
+      aria-busy={busy ? "true" : undefined}
+      disabled={busy ? false : props.disabled}
+      title={busy ? "Click to cancel" : props.title}
+      onClick={busy ? props.onCancel : props.onClick}
+    >
+      {busy ? `${props.busyLabel} ${percent(props.fraction)}`.trim() : props.label}
+    </button>
   );
 }

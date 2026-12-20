@@ -68,9 +68,11 @@ What the sidebar shows depends on the mode:
   When a step can't give you quite what you asked for (too many dots, features too fine
   for the page), its card says so in an amber note, with what to change.
   Slow steps (Reaction–diffusion, Stipple, Stroke order) wait for their **Run** button.
-  While one runs, a bar shows how far it has got, on its card, on its box in the recipe
-  strip and over the canvas. **Cancel** stops it and leaves the canvas as it was. Any run
-  that takes more than a second gets a **Cancel** too.
+  While one runs, its **Run** button fills from the left to show how far it has got, and
+  so does its box in the recipe strip. Click the busy button to stop it; the canvas stays
+  as it was. Any other run that takes more than a second shows a bar over the canvas with
+  a **Cancel**. The same goes for **Download** and **Send to plotter** in Plot mode: the
+  button shows the progress, and clicking it cancels.
 - **Page**: paper, pens and machine (§5.7).
 - **Plot**: the time breakdown, the replay and the downloads (§5.8).
 

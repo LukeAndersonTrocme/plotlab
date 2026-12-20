@@ -101,6 +101,8 @@ function Editor(props: { hidden: boolean }) {
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [asExported, setAsExported] = useState(false);
   const [exporting, setExporting] = useState<ExportFormat | null>(null);
+  /** The export in flight is Send to plotter, so only Send shows busy. */
+  const [sending, setSending] = useState(false);
   const runner = useMemo(() => new Runner(setRun), []);
   const recipeRef = useRef(recipe);
   recipeRef.current = recipe;
@@ -689,6 +691,7 @@ function Editor(props: { hidden: boolean }) {
   const sendToPlotter = async () => {
     const format = exportFormats(recipe.target, exportDevice(builtinMachines[recipe.machine]))[0]!;
     setExporting(format);
+    setSending(true);
     try {
       const f = await runner.export(recipe, format, stem);
       download(f.name, f.data, f.mime);
@@ -697,6 +700,7 @@ function Editor(props: { hidden: boolean }) {
       setNotice(`Couldn't make the plotter file: ${errText(e)}`);
     } finally {
       setExporting(null);
+      setSending(false);
     }
   };
 
@@ -987,7 +991,7 @@ function Editor(props: { hidden: boolean }) {
           )}
           </InkTips.Provider>
           <ZoomBar zoom={view.zoom} onZoom={zoomTo} />
-          {working && (run.progress || slowRun) && (
+          {working && exporting === null && (run.progress || slowRun) && (
             <RunProgress
               className="on-canvas"
               label={progressDef ? `${exporting ? "Exporting" : "Running"}: ${progressDef.title}…` : exporting ? "Exporting…" : "Working…"}
@@ -1117,6 +1121,9 @@ function Editor(props: { hidden: boolean }) {
               onPassOrder={(order) => apply({ ...recipe, passOrder: order }, false)}
               canExport={recipe.target.kind !== "plotter" || plot !== null}
               exporting={exporting}
+              sending={sending}
+              progress={exporting !== null || run.busy ? (run.progress ?? { fraction: null }) : null}
+              onCancel={cancelRun}
               onExport={(f) => void exportAs(f)}
               onDownloadRecipe={() => download(`${stem}.recipe.json`, JSON.stringify(recipe, null, 2), "application/json")}
               onCopyCli={() => void navigator.clipboard?.writeText(cli).then(() => setNotice(`Copied: ${cli}`))}
