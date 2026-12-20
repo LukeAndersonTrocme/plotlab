@@ -638,7 +638,8 @@ function Editor(props: { hidden: boolean }) {
       const warnings: string[] = [];
       const img = await decodeFile(file, (m) => warnings.push(m));
       // The image is a project (id: its content hash): new, or reopened with its last settings.
-      const opened = library ? await openImage(library, { bytes: new Uint8Array(await file.arrayBuffer()), name: file.name, type: file.type }).catch((e) => e as Error) : null;
+      // "sample" is only the label (`nameOf`): a sample project made again keeps its real name.
+      const opened = library ? await openImage(library, { bytes: new Uint8Array(await file.arrayBuffer()), name: file.name === "sample" ? SAMPLE_NAME : file.name, type: file.type }).catch((e) => e as Error) : null;
       let next = recipe;
       if (opened instanceof Error || !opened) {
         warnings.push(`Couldn't keep ${file.name} in browser storage (${opened ? opened.message : "storage isn't open"}). It won't survive a reload, and checkpoints are off until you reload.`);

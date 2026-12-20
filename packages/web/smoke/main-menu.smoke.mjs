@@ -87,7 +87,20 @@ try {
   await page.waitForFunction(() => document.querySelector(".project-name")?.textContent?.includes("dot.png"), null, { timeout: 30_000 });
   const listed = await openRecent();
   check(listed.includes("Sample picture"), `after opening an image, Recent images lists the sample (${listed.join(", ")})`);
-  await page.keyboard.press("Escape");
+  // Escape, then ←, from inside the list: only the list closes, back on its item.
+  const closesOnlyTheList = async (key) => {
+    await page.waitForFunction(() => document.activeElement?.closest(".menu-sub"), null, { timeout: 5_000 }).catch(() => {});
+    const inList = await page.evaluate(() => !!document.activeElement?.closest(".menu-sub"));
+    await page.keyboard.press(key);
+    const subGone = !(await page.$(".menu-sub"));
+    const mainThere = !!(await page.$(menu));
+    const on = await focused();
+    check(inList && subGone && mainThere && on.startsWith("Recent images"), `${key} in Recent images closes just the list, focus on its item (in list ${inList}, list gone ${subGone}, menu open ${mainThere}, focus "${on}")`);
+  };
+  await closesOnlyTheList("Escape");
+  await page.keyboard.press("ArrowRight");
+  await page.waitForSelector(".menu-sub [role=menuitem]", { timeout: 10_000 });
+  await closesOnlyTheList("ArrowLeft");
   await page.keyboard.press("Escape");
 
   // Save recipe downloads the recipe.

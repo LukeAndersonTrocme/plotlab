@@ -45,10 +45,15 @@ export function MainMenu(props: MainMenuProps) {
   /** Counts Recent images openings, so a slow answer to an earlier one is dropped. */
   const asked = useRef(0);
 
+  /** Closes Recent images; an answer still on its way is then dropped, so it can't reopen it. */
+  const dropRecent = () => {
+    asked.current++;
+    setRecent(null);
+  };
   const close = (refocus: boolean) => {
     if (refocus) brand.current?.focus();
     setOpen(false);
-    setRecent(null);
+    dropRecent();
   };
   const toggle = () => {
     if (open) return close(false);
@@ -84,8 +89,7 @@ export function MainMenu(props: MainMenuProps) {
     );
   };
   const closeRecent = () => {
-    asked.current++;
-    setRecent(null);
+    dropRecent();
     recentItem.current?.focus();
   };
   /** An item was chosen: the menu closes (the focus back on the brand), then the action runs and may move the focus. */
@@ -119,7 +123,7 @@ export function MainMenu(props: MainMenuProps) {
     const items = itemsOf(inSub ? sub.current : menu.current);
     if (items.length === 0) return;
     // Moving on in the main list closes Recent images.
-    if (!inSub && recent !== null) setRecent(null);
+    if (!inSub && recent !== null) dropRecent();
     items[menuStep(items.length, items.indexOf(document.activeElement as HTMLElement), e.key)]?.focus();
   };
 
@@ -194,7 +198,7 @@ export function MainMenu(props: MainMenuProps) {
               Processes wiki
             </a>
           </div>
-          <div className="menu-about">About plotlab · {APP_VERSION}</div>
+          <div className="menu-about" role="none">About plotlab · {APP_VERSION}</div>
         </div>
       )}
     </>
