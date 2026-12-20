@@ -99,7 +99,7 @@ function ProjectList(props: { lib: { library: ViewerLibrary; example: boolean } 
         <h1>plotlab</h1>
       </header>
       <p className="phone-note">{NOTE}</p>
-      {props.lib?.example && <p className="phone-note">No projects are saved in this browser yet, so here is the sample to look at. To see your own, export a project on your laptop (Checkpoints, Export project) and open the .zip here.</p>}
+      {props.lib?.example && <p className="phone-note">No projects are saved in this browser yet, so here is the sample to look at. To see your own, export a project on your laptop (plotlab menu, Download project bundle) and open the .zip here.</p>}
       {props.bundle}
       {props.error || failed ? (
         <p className="phone-error">{props.error ?? failed}</p>
