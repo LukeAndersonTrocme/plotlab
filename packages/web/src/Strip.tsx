@@ -16,38 +16,41 @@ const stageVar = (k: StageKind) => `var(--st-${k === "geometry" ? "lines" : k})`
  */
 function useCrossfadeUrls(blob: Blob | undefined): { now: string | undefined; was: string | undefined; drop: () => void } {
   const [urls, setUrls] = useState<{ now?: string; was?: string }>({});
-  const all = useRef(new Set<string>());
+  // Every URL created and not yet revoked. Updaters only read it; revoking happens in effects.
+  const live = useRef(new Set<string>());
+  const revoke = (u: string) => {
+    URL.revokeObjectURL(u);
+    live.current.delete(u);
+  };
+  const last = useRef<string>();
   useEffect(() => {
     if (!blob) {
-      setUrls((u) => {
-        for (const x of [u.now, u.was]) if (x) revoke(x);
-        return {};
-      });
+      if (last.current) revoke(last.current);
+      last.current = undefined;
+      setUrls({});
       return;
     }
     const u = URL.createObjectURL(blob);
-    all.current.add(u);
-    setUrls((prev) => {
-      if (prev.was) revoke(prev.was);
-      return { now: u, was: prev.now };
-    });
+    live.current.add(u);
+    last.current = u;
+    // Never carry a URL that is already revoked (StrictMode's simulated unmount does that).
+    setUrls((prev) => ({ now: u, was: prev.now && live.current.has(prev.now) ? prev.now : undefined }));
   }, [blob]);
-  function revoke(u: string) {
-    URL.revokeObjectURL(u);
-    all.current.delete(u);
-  }
+  // A `was` URL is revoked once it is replaced or dropped, after the render that stops showing it.
   useEffect(() => {
-    const set = all.current;
+    const w = urls.was;
+    return () => {
+      if (w) revoke(w);
+    };
+  }, [urls.was]);
+  useEffect(() => {
+    const set = live.current;
     return () => {
       for (const u of set) URL.revokeObjectURL(u);
       set.clear();
     };
   }, []);
-  const drop = () =>
-    setUrls((u) => {
-      if (u.was) revoke(u.was);
-      return { now: u.now };
-    });
+  const drop = () => setUrls((u) => (u.was ? { now: u.now } : u));
   return { now: urls.now, was: urls.was, drop };
 }
 
