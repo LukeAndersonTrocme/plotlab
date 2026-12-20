@@ -63,7 +63,7 @@ export function bundleReadme(o: { name: string; recipe: Recipe; source: string |
   return [
     `# ${o.name}`,
     "",
-    `A plotlab project, saved by plotlab ${o.version}. Open the zip in plotlab ("Open a bundle") to see it and its checkpoints.`,
+    `A plotlab project, saved by plotlab ${o.version}. Open the zip in plotlab (plotlab menu, "Open project bundle…"; on a phone, the "Open a bundle…" button) to see it and its checkpoints.`,
     o.source ? "" : "\nThe source image was left out of this bundle: you need your own copy of it.\n",
     "## Steps",
     "",

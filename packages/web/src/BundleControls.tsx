@@ -20,33 +20,18 @@ export async function openBundleFile(library: Library, file: File): Promise<{ re
   return { result, message: importSummary(result) + keep };
 }
 
-/** Export project: downloads `<project>.zip` (ADR 0014), with the source image unless left out. */
-export function ExportBundle(props: { project: ProjectStore | null; onNotice: (m: string) => void }) {
-  const [leaveOut, setLeaveOut] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const go = async () => {
-    if (!props.project) return;
-    setBusy(true);
-    try {
-      const out = await exportProject(props.project, { leaveOutSource: leaveOut, registry });
-      download(out.name, out.bytes, "application/zip");
-      props.onNotice(`Exported ${out.name}${leaveOut ? ", without the source image" : ""}. Open it in plotlab on another device (Open a bundle) to see this project there.`);
-    } catch (e) {
-      props.onNotice(`Couldn't export this project: ${errText(e)}`);
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <div className="bundle-export">
-      <button className="bundle-btn" onClick={() => void go()} disabled={!props.project || busy} title="Download this project (image, settings and checkpoints) as one .zip file, to move it to another device or share it">
-        {busy ? "Exporting…" : "Export project (.zip)"}
-      </button>
-      <label className="toggle bundle-leave" title="Leave the image out, for when it isn't yours to share. Whoever opens the bundle needs their own copy of it.">
-        <input type="checkbox" checked={leaveOut} onChange={(e) => setLeaveOut(e.target.checked)} /> Leave out source image
-      </label>
-    </div>
-  );
+/**
+ * Downloads `<project>.zip` (ADR 0014), with the source image unless left out. Resolves to the
+ * notice to show; a failure rejects with the "Couldn't export this project: …" text.
+ */
+export async function downloadBundle(project: ProjectStore, leaveOutSource: boolean): Promise<string> {
+  try {
+    const out = await exportProject(project, { leaveOutSource, registry });
+    download(out.name, out.bytes, "application/zip");
+    return `Exported ${out.name}${leaveOutSource ? ", without the source image" : ""}. Open it in plotlab on another device (Open project bundle) to see this project there.`;
+  } catch (e) {
+    throw new Error(`Couldn't export this project: ${errText(e)}`);
+  }
 }
 
 /** Open a bundle: a .zip file picker. Every outcome ends in a message, never a stuck "Opening…". */

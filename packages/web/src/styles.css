@@ -65,7 +65,25 @@ button:disabled { opacity: 0.5; cursor: default; }
 header.top { display: flex; align-items: center; gap: 12px; padding: 8px 16px; border-bottom: 1px solid var(--line); background: var(--panel); min-width: 0; overflow: hidden; }
 header.top > * { flex: none; }
 header.top > .spacer { flex: 1; }
-.brand { font-size: 18px; letter-spacing: 0.02em; }
+.brand { font-size: 18px; font-weight: 700; letter-spacing: 0.02em; border: 0; background: none; padding: 2px 6px; border-radius: 6px; }
+.brand:hover, .brand[aria-expanded="true"] { background: var(--chip); }
+.brand span { font-size: 12px; color: var(--muted); }
+/* The main menu (MainMenu.tsx): fixed under the brand, since the top bar clips what sticks out of it. */
+.main-menu { position: fixed; z-index: 45; width: 270px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 28px var(--shadow); padding: 6px; transform-origin: top left; animation: menu-in 0.12s ease-out; }
+@keyframes menu-in { from { opacity: 0; transform: scale(0.98); } }
+.main-menu :is([role="menuitem"], [role="menuitemcheckbox"]) { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 28px; box-sizing: border-box; padding: 4px 8px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+.main-menu :is([role="menuitem"], [role="menuitemcheckbox"]):hover:not(:disabled), .main-menu :is([role="menuitem"], [role="menuitemcheckbox"]):focus-visible, .main-menu :is([role="menuitem"], [role="menuitemcheckbox"])[aria-expanded="true"] { background: var(--chip); }
+.main-menu :is([role="menuitem"], [role="menuitemcheckbox"]):disabled { cursor: default; }
+.main-menu kbd, .main-menu .menu-arrow { margin-left: auto; color: var(--muted); font: inherit; font-size: 12px; }
+.main-menu .menu-tick { width: 1em; margin-right: -2px; color: var(--muted); }
+.main-menu [role="separator"] { height: 1px; margin: 5px 4px; background: var(--line); }
+.menu-sub-wrap { position: relative; }
+.menu-sub { position: absolute; left: calc(100% + 2px); top: -6px; width: 240px; max-height: 60vh; overflow-y: auto; }
+.menu-sub .menu-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-wait { padding: 4px 8px; min-height: 28px; box-sizing: border-box; color: var(--muted); }
+.menu-links { display: flex; align-items: center; gap: 2px; color: var(--muted); }
+.main-menu .menu-links [role="menuitem"] { width: auto; color: var(--ink); }
+.menu-about { padding: 4px 8px; font-size: 12px; color: var(--muted); }
 .work-title { flex: 0 1 auto; min-width: 0; max-width: 320px; border: none; background: none; padding: 2px 6px; font: inherit; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: text; border-radius: 4px; }
 .work-title:hover { background: var(--hover, rgba(0, 0, 0, 0.06)); }
 .work-title .edited { font-weight: 400; color: var(--muted); }
@@ -116,8 +134,6 @@ details.more > summary { cursor: pointer; color: var(--accent); font-size: 13px;
 .param-row input[type="range"] { flex: 1; }
 .num { width: 68px; }
 .unit { color: var(--muted); font-size: 12px; min-width: 18px; }
-.file input { display: none; }
-.file span { display: block; padding: 8px; border: 1px dashed var(--line); border-radius: 6px; text-align: center; cursor: pointer; }
 .empty-stage { color: var(--muted); font-size: 13px; margin: 0 4px; }
 .view { display: flex; flex-direction: column; padding: 12px 16px; min-width: 0; background: var(--canvas-bg); }
 .stats { display: flex; gap: 16px; align-items: baseline; color: var(--muted); flex-wrap: wrap; }
@@ -127,6 +143,17 @@ details.more > summary { cursor: pointer; color: var(--accent); font-size: 13px;
 .stats .budget.over-budget { font-weight: 600; max-width: 46ch; }
 .refining { color: var(--accent); }
 .canvas-frame { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.drop-overlay {
+  position: absolute; inset: 6px; z-index: 20; pointer-events: none;
+  display: flex; align-items: center; justify-content: center;
+  border: 2px dashed var(--accent); border-radius: 8px;
+  background: color-mix(in srgb, var(--paper) 80%, transparent);
+  color: var(--accent); font-size: 1.1rem; font-weight: 600;
+}
+.sample-banner {
+  position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 5;
+  pointer-events: none; white-space: nowrap; font-size: 0.75rem; color: var(--muted);
+}
 .canvas-frame.failed .preview, .canvas-frame.failed .compare-canvas { opacity: 0.35; filter: grayscale(0.6); }
 /* Recomputing (slice 0): the old picture dims, then fades back in with the new one. Grayscale stays for failed. */
 .canvas-frame .preview, .canvas-frame .compare-canvas { transition: opacity 0.2s; }
@@ -217,14 +244,8 @@ button.link { border: none; background: none; padding: 0; color: inherit; font-w
 .ptable td { padding: 1px 4px 1px 0; }
 .num.tiny { width: 56px; }
 
-/* M3a: Back/Forward, Reset, changed marks */
+/* M3a: Back/Forward, changed marks */
 .history-btns { display: inline-flex; gap: 4px; }
-header button.reset { font-weight: 600; border-color: var(--accent); color: var(--accent); }
-header a.manual-link { color: inherit; font-size: 13px; opacity: 0.75; text-decoration: none; white-space: nowrap; }
-header a.manual-link:hover { opacity: 1; text-decoration: underline; }
-header a.manual-link .short { display: none; }
-/* Below ~1000 px the top bar has no room left for it (layout smoke at 970 px). */
-@media (max-width: 1000px) { header a.manual-link { display: none; } }
 .param-label { display: flex; align-items: center; gap: 4px; font-size: 13px; margin-bottom: 2px; }
 .param-label > label { margin: 0; cursor: default; user-select: none; }
 .param-bool { display: flex; align-items: center; gap: 4px; }
@@ -240,10 +261,6 @@ header button.on { background: var(--accent); color: var(--accent-ink); border-c
 .ckpt-all { font-size: 13px; }
 .ckpt-warn { color: var(--error-ink); }
 .ckpt-scroll { flex: 1; min-height: 0; overflow-y: auto; }
-.bundle { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
-.bundle h3 { font-size: 12px; font-weight: 600; margin: 0; }
-.bundle-export { display: flex; flex-direction: column; gap: 4px; }
-.bundle-leave { font-size: 13px; }
 /* The Open a bundle picker is a label styled as a button; the input itself stays reachable but unseen. */
 .bundle-btn { display: inline-block; width: 100%; box-sizing: border-box; text-align: center; border: 1px solid var(--line); background: var(--panel); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
 .bundle-btn.busy { opacity: 0.6; cursor: progress; }
@@ -282,11 +299,8 @@ header button.on { background: var(--accent); color: var(--accent-ink); border-c
 @media (max-width: 1760px) {
   .history-btns .label { display: none; }
   /* "＋ Save" beside "Checkpoints"; the tooltip has the rest. */
-  .cp-save .long, header.top .reset .label { display: none; }
+  .cp-save .long { display: none; }
   .modes button { padding: 5px 10px; }
-  /* The manual link shrinks to a "?" (its tooltip and aria-label say Manual). */
-  header a.manual-link .label { display: none; }
-  header a.manual-link .short { display: inline; font-weight: 600; }
   .setup-chip .pens { display: none; }
 }
 @media (max-width: 1360px) {
@@ -596,6 +610,13 @@ aside.side.pin-over { outline: 2px dashed var(--accent); outline-offset: -6px; }
 /* Read by screen readers, not shown (announcements such as a keyboard move). */
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .gallery-dialog:focus { outline: none; }
+.shortcuts-dialog { width: min(480px, 100%); }
+.shortcuts-dialog:focus { outline: none; }
+.shortcuts-dialog h2 { margin: 0 0 10px; font-size: 18px; }
+.shortcuts-dialog table { border-collapse: collapse; width: 100%; }
+.shortcuts-dialog td { padding: 5px 0; vertical-align: baseline; }
+.shortcuts-dialog td:first-child { white-space: nowrap; padding-right: 18px; }
+.shortcuts-foot { display: flex; justify-content: flex-end; margin-top: 14px; }
 /* Busy buttons are their own progress bar (slice 0): filled from the left, a click cancels. */
 @property --p { syntax: "<number>"; inherits: false; initial-value: 0; }
 .progress-button.busy { background: linear-gradient(to right, var(--accent-soft) calc(var(--p) * 100%), transparent 0), var(--panel); color: var(--ink); border-color: var(--accent); transition: --p 0.2s; }

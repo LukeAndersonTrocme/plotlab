@@ -32,7 +32,7 @@ import { InkTips, StageView } from "./StageView.tsx";
 import { CompareBar, CompareCanvas, shiftHint, type BandOption } from "./Compare.tsx";
 import { StepList, type SidebarCards } from "./StepList.tsx";
 import { CheckpointSidebar } from "./CheckpointSidebar.tsx";
-import { openBundleFile, STILL_LOADING } from "./BundleControls.tsx";
+import { downloadBundle, openBundleFile, STILL_LOADING } from "./BundleControls.tsx";
 import { download } from "./download.ts";
 import type { ImportResult } from "./bundle.ts";
 import { PhoneViewer, usePhoneWidth } from "./PhoneViewer.tsx";
@@ -43,7 +43,10 @@ import { attachThumbnail, checkpointLabel, createCheckpoint, restoreSafely } fro
 import { GalleryCache, galleryItems, pickPreset, type GalleryItem } from "./gallery.ts";
 import { labelOnlyChange, markEdited, renamed } from "./title.ts";
 import { WorkTitle } from "./WorkTitle.tsx";
-import { focusOf, shortcut } from "./keys.ts";
+import { ShortcutsDialog } from "./ShortcutsDialog.tsx";
+import { focusOf, modKey, shortcut } from "./keys.ts";
+import { MainMenu } from "./MainMenu.tsx";
+import { recentProjects } from "./menu.ts";
 import { presetFromUrl } from "./presetUrl.ts";
 import { PresetGallery, type GalleryThumb } from "./PresetGallery.tsx";
 import { openImage, readView, SAMPLE_NAME, saveView, startSession } from "./session.ts";
@@ -96,6 +99,28 @@ function Editor(props: { hidden: boolean }) {
   const [help, setHelp] = useState<AnyStep | null>(null);
   const [showTravel, setShowTravel] = useState(false);
   const [sourceName, setSourceName] = useState("sample");
+  const [dragging, setDragging] = useState(false);
+  const dragDepth = useRef(0);
+  // Fallback for a missed dragleave (a child unmounted mid-drag, a drag cancelled or leaving the window).
+  useEffect(() => {
+    const reset = () => {
+      dragDepth.current = 0;
+      setDragging(false);
+    };
+    // Safari sets relatedTarget to null even between child elements, so also require the pointer to be outside the viewport.
+    const leave = (e: DragEvent) => {
+      const outside = e.clientX <= 0 || e.clientY <= 0 || e.clientX >= window.innerWidth || e.clientY >= window.innerHeight;
+      if (e.relatedTarget == null && outside) reset();
+    };
+    window.addEventListener("dragleave", leave);
+    window.addEventListener("drop", reset, true);
+    window.addEventListener("dragend", reset, true);
+    return () => {
+      window.removeEventListener("dragleave", leave);
+      window.removeEventListener("drop", reset, true);
+      window.removeEventListener("dragend", reset, true);
+    };
+  }, []);
   const [notice, setNotice] = useState<string | null>(null);
   const [showSource, setShowSource] = useState(false);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
@@ -498,10 +523,16 @@ function Editor(props: { hidden: boolean }) {
     setNotice("Reset to the default recipe (your image stays). Back undoes this.");
   };
 
-  // ⌘S saves a checkpoint, S shows the checkpoints, ⌘Z / ⇧⌘Z go Back / Forward (keys.ts).
-  // While the preset gallery is open only ⌘S works (Escape closes it).
-  const keys = useRef({ back, forward, save: () => void saveCheckpoint(), checkpoints: () => setSidebar((o) => !o), modal: false, hidden: props.hidden });
-  keys.current = { back, forward, save: () => void saveCheckpoint(), checkpoints: () => setSidebar((o) => !o), modal: gallery !== null, hidden: props.hidden };
+  /** The one file picker (the main menu's Open and ⌘O); hidden, it's clicked for them. */
+  const openInput = useRef<HTMLInputElement>(null);
+  const openPicker = () => openInput.current?.click();
+  const bundleInput = useRef<HTMLInputElement>(null);
+
+  // ⌘S saves a checkpoint, S shows the checkpoints, ⌘O opens a file, ⌘Z / ⇧⌘Z go Back / Forward (keys.ts).
+  // While the preset gallery or shortcuts dialog is open only ⌘S works (Escape closes it).
+  const [shortcuts, setShortcuts] = useState(false);
+  const keys = useRef({ back, forward, open: openPicker, save: () => void saveCheckpoint(), checkpoints: () => setSidebar((o) => !o), help: () => setShortcuts(true), modal: false, hidden: props.hidden });
+  keys.current = { back, forward, open: openPicker, save: () => void saveCheckpoint(), checkpoints: () => setSidebar((o) => !o), help: () => setShortcuts(true), modal: gallery !== null || shortcuts, hidden: props.hidden };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (keys.current.hidden) return;
@@ -630,7 +661,8 @@ function Editor(props: { hidden: boolean }) {
       const warnings: string[] = [];
       const img = await decodeFile(file, (m) => warnings.push(m));
       // The image is a project (id: its content hash): new, or reopened with its last settings.
-      const opened = library ? await openImage(library, { bytes: new Uint8Array(await file.arrayBuffer()), name: file.name, type: file.type }).catch((e) => e as Error) : null;
+      // "sample" is only the label (`nameOf`): a sample project made again keeps its real name.
+      const opened = library ? await openImage(library, { bytes: new Uint8Array(await file.arrayBuffer()), name: file.name === "sample" ? SAMPLE_NAME : file.name, type: file.type }).catch((e) => e as Error) : null;
       let next = recipe;
       if (opened instanceof Error || !opened) {
         warnings.push(`Couldn't keep ${file.name} in browser storage (${opened ? opened.message : "storage isn't open"}). It won't survive a reload, and checkpoints are off until you reload.`);
@@ -660,15 +692,39 @@ function Editor(props: { hidden: boolean }) {
     }
   };
 
+  /** Open a project from the library (Recent images, an opened bundle), as when opening its image. */
+  const openProjectById = async (id: string) => {
+    const p = await library?.openProject(id);
+    const s = await p?.getSource().catch(() => undefined);
+    if (!p || !s) return setNotice("That image isn't in your library any more.");
+    await loadFile(new File([s.bytes], nameOf(p), { type: s.type }));
+  };
+
   /** After a bundle is opened: show its project (as when opening its image), then say what was added. */
   const bundleOpened = async (r: ImportResult, message: string) => {
     setSaved((n) => n + 1);
-    const p = r.project.id === project?.id ? null : await library?.openProject(r.project.id);
-    if (p) {
-      const s = await p.getSource();
-      await loadFile(new File([s.bytes], nameOf(p), { type: s.type }));
-    }
-    setNotice((n) => (p && n ? `${message}\n${n}` : message));
+    const other = r.project.id !== project?.id;
+    if (other) await openProjectById(r.project.id);
+    setNotice((n) => (other && n ? `${message}\n${n}` : message));
+  };
+
+  /** The bundled sample, opened like any image ("sample" is the name its wording keys on, `nameOf`). */
+  const openSample = async () => {
+    const { bytes, type } = await sampleSource(SAMPLE_NAME);
+    await loadFile(new File([bytes], "sample", { type }));
+  };
+
+  /** Save recipe (.json): Plot's Download recipe and the main menu's. */
+  const downloadRecipe = () => download(`${stem}.recipe.json`, JSON.stringify(recipe, null, 2), "application/json");
+
+  /** The main menu's Export…: Plot mode, its Output section in view and the focus on its first button. */
+  const goToExport = () => {
+    changeView(setMode(viewRef.current, "plot"));
+    requestAnimationFrame(() => {
+      const out = document.getElementById("plot-output");
+      out?.scrollIntoView({ block: "nearest" });
+      out?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
+    });
   };
 
   const showAsExported = (on: boolean) => {
@@ -780,20 +836,75 @@ function Editor(props: { hidden: boolean }) {
   // CMYK views: four panels, the other inks faint under one ink's step, opaque inks in pass order (only the view).
   const inks = inkCanvas(view, recipe, registry, plot, hidden);
   const summary = setupSummary(recipe, run.estimate);
+  const mod = modKey(navigator.platform);
   const projectName = sourceName === "sample" ? "Sample image" : sourceName;
 
   return (
     <div
       className="app"
       onDragOver={(e) => e.preventDefault()}
+      onDragEnter={(e) => {
+        // Only files count: dragging a strip box carries no "Files" type, so it never lights the overlay.
+        if (!e.dataTransfer.types.includes("Files")) return;
+        dragDepth.current += 1;
+        setDragging(true);
+      }}
+      onDragLeave={() => {
+        // Enter/leave fire for every child crossed, so count them and hide only at zero.
+        if (dragDepth.current === 0) return;
+        dragDepth.current -= 1;
+        if (dragDepth.current === 0) setDragging(false);
+      }}
       onDrop={(e) => {
+        dragDepth.current = 0;
+        setDragging(false);
         e.preventDefault();
         const f = e.dataTransfer.files[0];
         if (f) void loadFile(f);
       }}
     >
+      <input
+        ref={openInput}
+        type="file"
+        className="open-file"
+        hidden
+        accept="image/*,.png,.jpg,.jpeg,.webp,.tif,.tiff,.svg,.json,.zip"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          // Cleared, so picking the same file again still opens it.
+          e.target.value = "";
+          if (f) void loadFile(f);
+        }}
+      />
+      <input
+        ref={bundleInput}
+        type="file"
+        className="open-bundle"
+        hidden
+        accept=".zip,application/zip,application/x-zip-compressed"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (f) void loadFile(f);
+        }}
+      />
       <header className="top">
-        <strong className="brand">plotlab</strong>
+        <MainMenu
+          onOpen={openPicker}
+          recent={() => (library ? recentProjects(library, project?.id ?? null) : Promise.resolve([]))}
+          onOpenRecent={(id) => void openProjectById(id)}
+          onSample={() => void openSample()}
+          onSaveRecipe={downloadRecipe}
+          onDownloadBundle={(leaveOut) => project && void downloadBundle(project, leaveOut).then(setNotice, (e) => setNotice(errText(e)))}
+          onOpenBundle={() => bundleInput.current?.click()}
+          canBundle={project !== null}
+          onExport={goToExport}
+          onPresets={openGallery}
+          onStartOver={startOver}
+          onShortcuts={() => setShortcuts(true)}
+          ready={ready}
+          mod={mod}
+        />
         <WorkTitle recipe={recipe} onRename={(title) => apply(renamed(recipe, title), false)} />
         <span className="project-name" title={`Image: ${projectName}`}>
           {projectName}
@@ -836,13 +947,6 @@ function Editor(props: { hidden: boolean }) {
             Checkpoints
           </button>
         </span>
-        <button className="reset" onClick={startOver} title="Start over from the default recipe. Keeps your image. Back undoes it." aria-label="Reset">
-          ↺ <span className="label">Reset</span>
-        </button>
-        <a className="manual-link" href={`${import.meta.env.BASE_URL}manual/`} target="_blank" rel="noopener" title="The plotlab user manual, in a new tab" aria-label="Manual">
-          <span className="short" aria-hidden="true">?</span>
-          <span className="label">Manual</span>
-        </a>
       </header>
 
       <main className="work">
@@ -947,6 +1051,8 @@ function Editor(props: { hidden: boolean }) {
             className={`canvas-frame${failCue?.dim ? " failed" : ""}${staleCanvas ? " stale" : ""}${view.zoom.scale > 1 ? " zoomed" : ""}${zoomer.space ? " space-pan" : ""}${zoomer.panning ? " panning" : ""}`}
             {...zoomer.handlers}
           >
+          {dragging && <div className="drop-overlay" aria-hidden="true">Drop to open</div>}
+          {ready && sourceName === "sample" && !dragging && <div className="sample-banner">Sample picture · drop an image here, or {mod}O</div>}
           <InkTips.Provider value={inkTips}>
           {failCue && (
             <div className="failed-note" role="alert">
@@ -1040,12 +1146,6 @@ function Editor(props: { hidden: boolean }) {
         >
           {view.mode === "design" && (
             <>
-              <div className="card">
-                <label className="file">
-                  <input type="file" accept="image/*,.png,.jpg,.jpeg,.webp,.tif,.tiff,.svg,.json" onChange={(e) => e.target.files?.[0] && loadFile(e.target.files[0])} />
-                  <span>{sourceName === "sample" ? "Open image, SVG or recipe…" : sourceName}</span>
-                </label>
-              </div>
               {(selected >= 0 || view.selection.kind === "source") && (
                 <div className="side-head">
                   <span>{selected >= 0 ? `Looking at step ${selected + 1} of ${recipe.steps.length}` : "Looking at the source"}</span>
@@ -1139,7 +1239,7 @@ function Editor(props: { hidden: boolean }) {
               progress={exporting !== null || run.busy ? (run.progress ?? { fraction: null }) : null}
               onCancel={cancelRun}
               onExport={(f) => void exportAs(f)}
-              onDownloadRecipe={() => download(`${stem}.recipe.json`, JSON.stringify(recipe, null, 2), "application/json")}
+              onDownloadRecipe={downloadRecipe}
               onCopyCli={() => void navigator.clipboard?.writeText(cli).then(() => setNotice(`Copied: ${cli}`))}
             />
           )}
@@ -1154,7 +1254,6 @@ function Editor(props: { hidden: boolean }) {
           onSave={() => void saveCheckpoint()}
           onRestore={(cp) => void restore(cp)}
           onNotice={setNotice}
-          onBundleOpened={(r, m) => void bundleOpened(r, m)}
         />
       </main>
       {view.mode === "design" && (
@@ -1220,6 +1319,7 @@ function Editor(props: { hidden: boolean }) {
         </div>
       )}
       {gallery && <PresetGallery items={gallery} thumbs={galleryThumbs} stale={galleryStale} onPick={(id) => void choosePreset(id)} onClose={closeGallery} />}
+      {shortcuts && <ShortcutsDialog mod={mod} onClose={() => setShortcuts(false)} />}
       {help && <HelpPanel markdown={help.help} links={wikiLinks[help.id]} onClose={() => setHelp(null)} />}
     </div>
   );

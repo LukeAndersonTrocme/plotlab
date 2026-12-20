@@ -40,15 +40,22 @@ try {
   await page.click("header.top .cp-save");
   await page.click("header.top button:has-text('Checkpoints')");
   await page.waitForSelector(".ckpt-sidebar .ckpt", { timeout: 30_000 });
+  const menu = ".main-menu[role=menu]:not(.menu-sub)";
   const exportZip = async (file) => {
-    const [dl] = await Promise.all([page.waitForEvent("download"), page.click(".ckpt-sidebar .bundle-btn:has-text('Export project')")]);
+    await page.click("header.top button.brand");
+    await page.waitForSelector(menu);
+    const [dl] = await Promise.all([page.waitForEvent("download"), page.click(`${menu} [role=menuitem]:has-text("Download project bundle")`)]);
     const path = join(dir, file);
     await dl.saveAs(path);
     return { path, name: dl.suggestedFilename() };
   };
   const full = await exportZip("full.zip");
   check(/\.zip$/.test(full.name), `the editor exports the project as a zip (${full.name})`);
-  await page.check(".ckpt-sidebar .bundle-leave input");
+  // The tick lives in the menu and keeps it open; it stays ticked while the page lives.
+  await page.click("header.top button.brand");
+  await page.click(`${menu} [role=menuitemcheckbox]:has-text("Leave out the source image")`);
+  check((await page.getAttribute(`${menu} [role=menuitemcheckbox]`, "aria-checked")) === "true", "the menu's leave-out-the-image box ticks and the menu stays open");
+  await page.keyboard.press("Escape");
   const bare = await exportZip("bare.zip");
   await desk.close();
 
@@ -86,7 +93,7 @@ try {
   await ed.goto(APP_URL);
   await ed.waitForSelector(".stats .big", { timeout: 60_000 });
   await ed.click("header.top button:has-text('Checkpoints')");
-  await ed.setInputFiles(".ckpt-sidebar .bundle-open input[type=file]", full.path);
+  await ed.setInputFiles("input.open-bundle", full.path);
   await ed.waitForFunction(() => document.querySelector(".notice")?.textContent?.startsWith("Opened"), null, { timeout: 30_000 });
   const note = await ed.textContent(".notice");
   check(/: 1 checkpoint added\./.test(note), `editor: opening the bundle says what was added ("${note}")`);

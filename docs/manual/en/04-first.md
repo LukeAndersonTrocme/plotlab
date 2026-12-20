@@ -8,8 +8,9 @@ see what each step does along the way.
 1. Open [lukeandersontrocme.github.io/plotlab](https://lukeandersontrocme.github.io/plotlab/).
    The sample appears with a three-step recipe: **Threshold**, **Centerline**,
    **Stroke order**.
-2. Click **Open image, SVG or recipe…** at the top of the sidebar and pick your image. You
-   can also drag the file onto the window.
+2. Click **plotlab ▾** at the top left, then **Open image, SVG or recipe…** (⌘O), and pick
+   your image. You can also drag the file anywhere onto the window: it says **Drop to
+   open**.
 
 ## Pick a look
 

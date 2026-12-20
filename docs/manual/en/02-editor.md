@@ -21,8 +21,13 @@ From left to right:
   to Page mode.
 - **Live**. When it's ticked, the picture updates while you drag a slider. Untick it for
   slow recipes; an **Update** button then appears when there are changes to apply.
-- **＋ Save** saves a checkpoint, **Checkpoints** shows or hides your saved versions
-  (§5.5), and **↺ Reset** goes back to the default recipe and keeps your image (§5.4).
+- **＋ Save** saves a checkpoint and **Checkpoints** shows or hides your saved versions
+  (§5.5).
+- **plotlab ▾**, the name at the left. It opens the main menu: open an image, recent
+  images, save a recipe, download or open a project bundle (§5.9), **Export…**,
+  **Presets…**, **Start over** (back to the default recipe, keeping your image, §5.4),
+  the sample picture, the manual and the Processes wiki. **Keyboard shortcuts** (also
+  the **?** key) lists every shortcut.
 
 In a narrower window the top bar makes room. The buttons drop their labels (their tooltips
 keep them), the setup chip drops the machine and then the orientation, and a long title or
@@ -60,7 +65,7 @@ What the sidebar shows depends on the mode:
 
 - **Design**: a card for each step, with its settings. On each card, **?** opens the step's
   help, **Pin** keeps the card in view while you look at another step, **↑** and **↓**
-  move the step, and **✕** removes it. At the top is **Open image, SVG or recipe…**.
+  move the step, and **✕** removes it. To open something else, use **Open image, SVG or recipe…** in the **plotlab ▾** menu.
   Each number has a slider and a box to type in. A typed number is kept as typed, and
   pulled back into range when you leave the box. Sizes that matter most when small (Dither
   dot size, Stipple spacing and dot size, Turing feature size) have sliders that give the
@@ -104,10 +109,12 @@ On Windows and Linux, use Ctrl where this says ⌘.
 
 | Keys | What they do |
 |---|---|
+| **⌘O** | Open an image, SVG, recipe or bundle |
 | **⌘Z** | Back (undo) |
 | **⇧⌘Z** | Forward (redo) |
 | **⌘S** | Save a checkpoint |
 | **S** | Show or hide the checkpoints |
+| **?** | Show the keyboard shortcuts list (not while typing) |
 | **Alt+←** / **Alt+→** | Move the selected step left or right in the strip |
 | **Space** + drag | Move around the zoomed-in canvas |
 | **⌘** + scroll | Zoom over the lens, instead of resizing it |
