@@ -174,3 +174,10 @@ export function thumbRenderSide(boxPx: number, devicePixelRatio: number): number
   const px = Math.ceil((boxPx * Math.max(1, devicePixelRatio)) / 32) * 32;
   return Math.min(400, Math.max(64, px));
 }
+
+/** While a run is going, the thumbnails that haven't been redrawn yet (shown dimmed). */
+export function staleThumbKeys(keys: string[], busy: boolean, fresh: string[]): Set<string> {
+  if (!busy) return new Set();
+  const got = new Set(fresh);
+  return new Set(keys.filter((k) => !got.has(k)));
+}

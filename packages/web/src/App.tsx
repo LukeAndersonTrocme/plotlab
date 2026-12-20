@@ -14,7 +14,7 @@ import { ModeSwitch, SetupChip } from "./Shell.tsx";
 import { canvasTarget, clickBox, lookingBand, compareTargetsOf, fitView, fromViewBlock, initialView, isPinned, openSetup, pin, readThumbSize, resizeThumbs, RESULT, select, selectedIndex, setCompare, setZoom, pictureSpan, presetView, afterTravel, type PresetMark, setInkMix, setMode, sidebarSteps, SOURCE, stepSelection, toggleCompare, toggleSelect, togglePin, toggleSolo, toViewBlock, writeThumbSize, type ViewState } from "./view.ts";
 import { Strip } from "./Strip.tsx";
 import { addAt, moveToGap } from "./gaps.ts";
-import { STACK_KEY, STEP_DRAG, stripBoxes, thumbRenderSide, toggleBypass, type StripBox } from "./strip.ts";
+import { STACK_KEY, STEP_DRAG, staleThumbKeys, stripBoxes, thumbRenderSide, toggleBypass, type StripBox } from "./strip.ts";
 import { isSplit, linkInks, markSplit, splitIntoCmyk, undoSplit, type SplitMark } from "./split.ts";
 import { laneProps } from "./laneProps.ts";
 import { StackPanel } from "./StackPanel.tsx";
@@ -40,7 +40,7 @@ import { keepEditor } from "./phone.ts";
 import { once } from "./once.ts";
 import { registerKeeper } from "./prune.ts";
 import { attachThumbnail, checkpointLabel, createCheckpoint, restoreSafely } from "./checkpoints.ts";
-import { galleryItems, pickPreset, type GalleryItem } from "./gallery.ts";
+import { GalleryCache, galleryItems, pickPreset, type GalleryItem } from "./gallery.ts";
 import { labelOnlyChange, markEdited, renamed } from "./title.ts";
 import { WorkTitle } from "./WorkTitle.tsx";
 import { focusOf, shortcut } from "./keys.ts";
@@ -101,6 +101,8 @@ function Editor(props: { hidden: boolean }) {
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [asExported, setAsExported] = useState(false);
   const [exporting, setExporting] = useState<ExportFormat | null>(null);
+  /** The export in flight is Send to plotter, so only Send shows busy. */
+  const [sending, setSending] = useState(false);
   const runner = useMemo(() => new Runner(setRun), []);
   const recipeRef = useRef(recipe);
   recipeRef.current = recipe;
@@ -156,12 +158,18 @@ function Editor(props: { hidden: boolean }) {
     return { recipe: e.recipe, note: describeEntry(entry.current.label, entry.current.stage, e) };
   };
   const sourceShape = useRef<{ width: number; height: number } | null>(null);
+  /**
+   * The source's key, as the worker gets it (project id, or name:size:date when storage is off):
+   * what the gallery's remembered pictures belong to. The bundled sample is always "sample".
+   */
+  const sourceKey = useRef("sample");
   /** Show a decoded source. Every way in (startup, open, restore) goes through here, then `enter`. */
   const takeSource = (src: Source, name: string, key: string) => {
     // The picture's shape, to share it out between a preset's strips (#109); an SVG has none.
     sourceShape.current = "widthMm" in src ? null : { width: src.width, height: src.height };
     entry.current = { stage: sourceStage(src), label: name === "sample" ? "the sample" : sourceLabel(name, src) };
     runner.setSource(src, key);
+    sourceKey.current = name === "sample" ? "sample" : key;
     setSourceName(name);
   };
 
@@ -334,16 +342,33 @@ function Editor(props: { hidden: boolean }) {
   // The preset gallery: each preset drawn on your picture, in the worker's background.
   const [gallery, setGallery] = useState<GalleryItem[] | null>(null);
   const [galleryThumbs, setGalleryThumbs] = useState<Record<string, GalleryThumb>>({});
+  // Pictures from the last time it was open, shown dimmed (`galleryStale`) until redrawn.
+  const galleryCache = useRef(new GalleryCache());
+  const [galleryStale, setGalleryStale] = useState<Set<string>>(new Set());
   const openGallery = () => {
     if (!ready) return;
     const items = galleryItems(recipeRef.current, enter);
+    // By source, not project: with storage off every image has no project.
+    const image = sourceKey.current;
+    const last = galleryCache.current.recall(image);
     setGallery(items);
-    setGalleryThumbs({});
+    setGalleryThumbs(last);
+    setGalleryStale(new Set(Object.keys(last)));
     runner.gallery(
       // Presets with an example picture aren't drawn on yours (their slow steps would be skipped).
       items.filter((i) => !i.example).map((i) => ({ key: i.id, recipe: i.recipe })),
       gallerySide(),
-      (key, png) => setGalleryThumbs((t) => ({ ...t, [key]: png })),
+      (key, png) => {
+        if (png) galleryCache.current.remember(image, key, png);
+        setGalleryThumbs((t) => ({ ...t, [key]: png }));
+        // Redrawn, or can't be drawn: either way it is no longer a recalled picture.
+        setGalleryStale((s) => {
+          if (!s.has(key)) return s;
+          const n = new Set(s);
+          n.delete(key);
+          return n;
+        });
+      },
     );
   };
   const closeGallery = () => {
@@ -673,14 +698,16 @@ function Editor(props: { hidden: boolean }) {
   const sendToPlotter = async () => {
     const format = exportFormats(recipe.target, exportDevice(builtinMachines[recipe.machine]))[0]!;
     setExporting(format);
+    setSending(true);
     try {
       const f = await runner.export(recipe, format, stem);
       download(f.name, f.data, f.mime);
       setNotice([`Saved ${f.name} for the plotter. plotlab can't drive a plotter directly yet: send this file with your plotter's own software.`, ...f.notes].join("\n"));
     } catch (e) {
-      setNotice(`Couldn't make the plotter file: ${errText(e)}`);
+      setNotice(e instanceof Error && e.message === "Export cancelled." ? e.message : `Couldn't make the plotter file: ${errText(e)}`);
     } finally {
       setExporting(null);
+      setSending(false);
     }
   };
 
@@ -706,6 +733,12 @@ function Editor(props: { hidden: boolean }) {
   // Compare stages (Design): the canvas shows the strips, each from the same run as everything else.
   const compare = view.mode === "design" ? view.compare : null;
   const failCue = failedRunCue({ error: run.error, hasPicture: !!plot || run.rasterLayers.length > 0 });
+  // The canvas dims once a run has lasted 250 ms (so a quick one doesn't flicker), unless the
+  // picture on it is a proxy (the last result was a drag preview); a failed run has its own dim.
+  const staleCanvas = useAfter(run.busy && !run.refining && !failCue?.dim, 250);
+  // The strip's pictures dim while their run (and its thumbnails, which come after it) lasts
+  // 150 ms: gated here, not by a CSS delay, so it holds with reduced motion too.
+  const stripWaiting = useAfter(run.busy || run.thumbsPending, 150);
   const compareTargets = compareTargetsOf(view, recipe) ?? [];
   const shownViews = compare ? shownBands(compare).flatMap((b) => bandView(run.compared, compare, compareTargets, b) ?? []) : [{ rasters: viewRasters, plot: viewPlot }];
   const viewLayers = [
@@ -741,6 +774,9 @@ function Editor(props: { hidden: boolean }) {
   // CMYK lanes: lane order is the pass order; Independent inks get one row per lane.
   const lp = laneProps({ recipe, registry, run, plot, view, currentView: () => viewRef.current, changeView, apply, applySelecting, setNotice, link: (l) => void link(l) });
   const lanes = lp.lanes;
+  // The strip's box keys, joined, so the stale set below is rebuilt only when something changes.
+  const stripKeys = [...boxes.map((b) => b.key), ...(lp.strip.laneRows ?? []).flatMap((r) => r.boxes.map((b) => b.key)), STACK_KEY].join("\n");
+  const staleStrip = useMemo(() => staleThumbKeys(stripKeys.split("\n"), stripWaiting, run.freshThumbs), [stripKeys, stripWaiting, run.freshThumbs]);
   // CMYK views: four panels, the other inks faint under one ink's step, opaque inks in pass order (only the view).
   const inks = inkCanvas(view, recipe, registry, plot, hidden);
   const summary = setupSummary(recipe, run.estimate);
@@ -908,7 +944,7 @@ function Editor(props: { hidden: boolean }) {
           </div>
           <div
             ref={zoomer.frame}
-            className={`canvas-frame${failCue?.dim ? " failed" : ""}${view.zoom.scale > 1 ? " zoomed" : ""}${zoomer.space ? " space-pan" : ""}${zoomer.panning ? " panning" : ""}`}
+            className={`canvas-frame${failCue?.dim ? " failed" : ""}${staleCanvas ? " stale" : ""}${view.zoom.scale > 1 ? " zoomed" : ""}${zoomer.space ? " space-pan" : ""}${zoomer.panning ? " panning" : ""}`}
             {...zoomer.handlers}
           >
           <InkTips.Provider value={inkTips}>
@@ -969,7 +1005,7 @@ function Editor(props: { hidden: boolean }) {
           )}
           </InkTips.Provider>
           <ZoomBar zoom={view.zoom} onZoom={zoomTo} />
-          {working && (run.progress || slowRun) && (
+          {working && exporting === null && (run.progress || slowRun) && (
             <RunProgress
               className="on-canvas"
               label={progressDef ? `${exporting ? "Exporting" : "Running"}: ${progressDef.title}…` : exporting ? "Exporting…" : "Working…"}
@@ -1099,6 +1135,9 @@ function Editor(props: { hidden: boolean }) {
               onPassOrder={(order) => apply({ ...recipe, passOrder: order }, false)}
               canExport={recipe.target.kind !== "plotter" || plot !== null}
               exporting={exporting}
+              sending={sending}
+              progress={exporting !== null || run.busy ? (run.progress ?? { fraction: null }) : null}
+              onCancel={cancelRun}
               onExport={(f) => void exportAs(f)}
               onDownloadRecipe={() => download(`${stem}.recipe.json`, JSON.stringify(recipe, null, 2), "application/json")}
               onCopyCli={() => void navigator.clipboard?.writeText(cli).then(() => setNotice(`Copied: ${cli}`))}
@@ -1125,6 +1164,7 @@ function Editor(props: { hidden: boolean }) {
           registry={registry}
           boxes={boxes}
           thumbs={run.thumbs}
+          stale={staleStrip}
           selected={view.selection.kind === "step" ? view.selection.id : view.selection.kind === "source" ? "source" : null}
           size={view.thumb}
           pins={view.pins}
@@ -1179,7 +1219,7 @@ function Editor(props: { hidden: boolean }) {
           {toast}
         </div>
       )}
-      {gallery && <PresetGallery items={gallery} thumbs={galleryThumbs} onPick={(id) => void choosePreset(id)} onClose={closeGallery} />}
+      {gallery && <PresetGallery items={gallery} thumbs={galleryThumbs} stale={galleryStale} onPick={(id) => void choosePreset(id)} onClose={closeGallery} />}
       {help && <HelpPanel markdown={help.help} links={wikiLinks[help.id]} onClose={() => setHelp(null)} />}
     </div>
   );

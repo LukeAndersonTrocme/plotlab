@@ -19,6 +19,13 @@ export interface RunState {
   proof: RasterView | null;
   /** Strip thumbnails by box key ("source" or step id); they may lag the canvas a little. */
   thumbs: Record<string, Blob>;
+  /** Thumbnail keys received from the latest run (the rest are stale while busy or thumbsPending). */
+  freshThumbs: string[];
+  /**
+   * The latest run has ended but its strip thumbnails haven't arrived yet (the worker posts
+   * them after the result), so the strip still shows the run before's pictures.
+   */
+  thumbsPending: boolean;
   /** Plot mode's strip: one picture per pass, by layer id; drawn in the background, so they may lag. */
   passThumbs: Record<string, Blob>;
   /** True while the preview shows a low-res proxy result (full resolution comes on release). */
@@ -43,6 +50,8 @@ export const EMPTY_RUN: RunState = {
   underlay: null,
   proof: null,
   thumbs: {},
+  freshThumbs: [],
+  thumbsPending: false,
   passThumbs: {},
   refining: false,
   busy: false,
@@ -60,6 +69,12 @@ export class Runner {
   private source: { source: Source; key: string } | null = null;
   private nextId = 1;
   private inFlight: number | null = null;
+  /** The run last sent: only its thumbnails count as fresh. */
+  private latestRun: number | null = null;
+  /** Whether the run in flight was sent with a strip (the worker then posts its thumbnails). */
+  private inFlightThumbs = false;
+  /** The ended run whose thumbnails are still to come; null when none. */
+  private thumbsFor: number | null = null;
   private pending: { recipe: Recipe; proxy: boolean; runOnDemand: boolean } | null = null;
   /** Which stage the view shows; sent with every run. */
   inspect: InspectTarget = null;
@@ -114,8 +129,9 @@ export class Runner {
     this.pictures.clear();
     this.gallerySeen = null;
     this.inFlight = null;
+    this.thumbsFor = null;
     if (this.pending) this.pending = { ...this.pending, runOnDemand: false };
-    this.set({ busy: false, progress: null });
+    this.set({ busy: false, progress: null, thumbsPending: false });
     this.pump();
     return true;
   }
@@ -137,9 +153,11 @@ export class Runner {
     this.pending = null;
     const id = this.nextId++;
     this.inFlight = id;
+    this.latestRun = id;
+    this.inFlightThumbs = !!this.thumbs;
     const msg: ToWorker = { type: "run", id, recipe, proxy, inspect: this.inspect, compare: this.compare, runOnDemand, proof: this.proof && !this.compare, thumbs: this.thumbs, passes: this.passes };
     this.worker.postMessage(msg);
-    this.set({ busy: true });
+    this.set({ busy: true, freshThumbs: [] });
   }
 
   /** A palette of `n` paints picked from the source picture, as the cell dither's palette text. */
@@ -227,20 +245,33 @@ export class Runner {
       return;
     }
     if (m.type === "thumbs") {
-      // Keep pictures not redrawn this time (cut short), drop those no longer in the strip.
-      const thumbs: Record<string, Blob> = {};
-      for (const k of m.keys) if (this.state.thumbs[k]) thumbs[k] = this.state.thumbs[k]!;
+      // Keep pictures not redrawn this time (cut short, or none drawn: keys null), drop those no
+      // longer in the strip. An earlier run's pictures are still kept (they're newer than what's
+      // shown), but count as fresh only for the run that drew them.
+      const thumbs: Record<string, Blob> = m.keys ? {} : { ...this.state.thumbs };
+      for (const k of m.keys ?? []) if (this.state.thumbs[k]) thumbs[k] = this.state.thumbs[k]!;
       for (const t of m.items) thumbs[t.key] = t.png;
-      this.set({ thumbs });
+      const latest = m.id === this.latestRun;
+      const ended = m.id === this.thumbsFor;
+      if (ended) this.thumbsFor = null;
+      this.set({
+        thumbs,
+        ...(latest ? { freshThumbs: [...this.state.freshThumbs, ...m.items.map((t) => t.key)] } : {}),
+        ...(ended ? { thumbsPending: false } : {}),
+      });
       return;
     }
     this.inFlight = null;
     // A recipe that fails has no estimate: an earlier recipe's must not stay on screen (#85).
-    if (m.type === "error") this.set({ error: { message: m.message, index: m.index }, estimate: null, busy: false, progress: null });
-    else {
-      const { type: _t, id: _id, proxy, working, ...rest } = m;
+    if (m.type === "error") {
+      this.thumbsFor = null;
+      this.set({ error: { message: m.message, index: m.index }, estimate: null, busy: false, progress: null, freshThumbs: [], thumbsPending: false });
+    } else {
+      const { type: _t, id, proxy, working, ...rest } = m;
+      // The strip stays stale until this run's thumbnails land (they come after the result).
+      this.thumbsFor = this.inFlightThumbs ? id : null;
       // The readout describes full-resolution work; proxies would make it flicker.
-      this.set({ ...rest, ...(proxy ? {} : { working }), error: null, busy: false, refining: proxy, progress: null });
+      this.set({ ...rest, ...(proxy ? {} : { working }), error: null, busy: false, refining: proxy, progress: null, thumbsPending: this.inFlightThumbs });
     }
     this.pump();
   }

@@ -9,9 +9,66 @@ import { THUMB } from "./view.ts";
 
 const stageVar = (k: StageKind) => `var(--st-${k === "geometry" ? "lines" : k})`;
 
+/**
+ * Object URLs for a changing PNG, so the new picture can fade in over the old one: `now` is the
+ * current URL, `was` the one before it until `drop` is called (when the fade ends). A URL is
+ * revoked only once it is dropped (or on unmount), so the old image is never broken mid-fade.
+ */
+function useCrossfadeUrls(blob: Blob | undefined): { now: string | undefined; was: string | undefined; drop: () => void } {
+  const [urls, setUrls] = useState<{ now?: string; was?: string }>({});
+  // Every URL created and not yet revoked. Updaters only read it; revoking happens in effects.
+  const live = useRef(new Set<string>());
+  const revoke = (u: string) => {
+    URL.revokeObjectURL(u);
+    live.current.delete(u);
+  };
+  const last = useRef<string>();
+  useEffect(() => {
+    if (!blob) {
+      if (last.current) revoke(last.current);
+      last.current = undefined;
+      setUrls({});
+      return;
+    }
+    const u = URL.createObjectURL(blob);
+    live.current.add(u);
+    last.current = u;
+    // Never carry a URL that is already revoked (StrictMode's simulated unmount does that).
+    setUrls((prev) => ({ now: u, was: prev.now && live.current.has(prev.now) ? prev.now : undefined }));
+  }, [blob]);
+  // A `was` URL is revoked once it is replaced or dropped, after the render that stops showing it.
+  useEffect(() => {
+    const w = urls.was;
+    return () => {
+      if (w) revoke(w);
+    };
+  }, [urls.was]);
+  useEffect(() => {
+    const set = live.current;
+    return () => {
+      for (const u of set) URL.revokeObjectURL(u);
+      set.clear();
+    };
+  }, []);
+  const drop = () => setUrls((u) => (u.was ? { now: u.now } : u));
+  return { now: urls.now, was: urls.was, drop };
+}
+
 export function Thumb(props: { png: Blob | undefined }) {
-  const url = useBlobUrl(props.png);
-  return url ? <img src={url} alt="" draggable={false} /> : <span className="pic-empty" aria-hidden="true" />;
+  const { now, was, drop } = useCrossfadeUrls(props.png);
+  // Reduced motion switches the fade off, so its end event never comes: drop the old picture anyway.
+  useEffect(() => {
+    if (!was) return;
+    const t = setTimeout(drop, 500);
+    return () => clearTimeout(t);
+  }, [was]);
+  if (!now) return <span className="pic-empty" aria-hidden="true" />;
+  return (
+    <span className="xfade">
+      {was && <img className="was" src={was} alt="" draggable={false} />}
+      <img key={now} className={was ? "now fading" : "now"} src={now} alt="" draggable={false} onAnimationEnd={drop} />
+    </span>
+  );
 }
 
 /**
@@ -28,6 +85,8 @@ export function Strip(props: {
   registry: StepRegistry;
   boxes: StripBox[];
   thumbs: Record<string, Blob>;
+  /** Keys of boxes whose picture is out of date while a run is going (shown dimmed). */
+  stale: Set<string>;
   /** Key of the selected box ("source" or a step id); null when the result is shown. */
   selected: string | null;
   /** Thumbnail size in CSS px. */
@@ -244,7 +303,7 @@ export function Strip(props: {
             <Fragment key={b.key}>
               <div
                 data-key={b.key}
-                className={["box", selected ? "sel" : "", pinned ? "pinned" : "", b.enabled ? "" : "off", b.index < 0 ? "source" : "", b.lane ? `lane ${b.lane}` : "", drag?.from === b.index ? "dragging" : ""].join(" ")}
+                className={["box", selected ? "sel" : "", pinned ? "pinned" : "", b.enabled ? "" : "off", b.index < 0 ? "source" : "", b.lane ? `lane ${b.lane}` : "", props.stale.has(b.key) ? "stale" : "", drag?.from === b.index ? "dragging" : ""].join(" ")}
                 style={{ "--in": stageVar(b.input), "--out": stageVar(b.output) } as CSSProperties}
                 onClick={(e) => props.onSelect(b.key, e.shiftKey)}
                 draggable={b.index >= 0}
@@ -301,6 +360,7 @@ export function Strip(props: {
                   rows={props.laneRows!}
                   all={props.laneView === "all"}
                   thumbs={props.thumbs}
+                  stale={props.stale}
                   selected={props.selectedLane}
                   hidden={props.hidden}
                   onSelect={props.onLaneSelect}
@@ -354,7 +414,7 @@ export function Strip(props: {
               </div>
               )}
               {props.lanes && (own ? b.lane === "split" : props.lanes.stackAfter === b.index) && (
-                <StackBox png={props.thumbs[STACK_KEY]} names={props.lanes.names} selected={props.selected === null} onSelect={() => props.onSelect(STACK_KEY, false)} />
+                <StackBox png={props.thumbs[STACK_KEY]} stale={props.stale.has(STACK_KEY)} names={props.lanes.names} selected={props.selected === null} onSelect={() => props.onSelect(STACK_KEY, false)} />
               )}
             </Fragment>
           );
@@ -506,9 +566,9 @@ function LanesBar(props: {
 }
 
 /** Where the lanes merge: all the inks together. Clicking it shows the end result. */
-function StackBox(props: { png: Blob | undefined; names: string[]; selected: boolean; onSelect: () => void }) {
+function StackBox(props: { png: Blob | undefined; stale: boolean; names: string[]; selected: boolean; onSelect: () => void }) {
   return (
-    <div data-key={STACK_KEY} className={`box stack${props.selected ? " sel" : ""}`} style={{ "--in": stageVar("geometry"), "--out": stageVar("geometry") } as CSSProperties} onClick={props.onSelect}>
+    <div data-key={STACK_KEY} className={`box stack${props.selected ? " sel" : ""}${props.stale ? " stale" : ""}`} style={{ "--in": stageVar("geometry"), "--out": stageVar("geometry") } as CSSProperties} onClick={props.onSelect}>
       <button className="pick" aria-pressed={props.selected} aria-label="Show the stack: all inks together" title={`The stack: ${props.names.join(", ")} together, as they will print`}>
         <span className="band same">Stack</span>
         <span className="pic">

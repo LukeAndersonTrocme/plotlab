@@ -18,7 +18,7 @@ This is a first version. These are the limits we know about.
   puts it back on track. It can't see the machine: you start and pause it by hand.
 - **Experimental presets are slow.** *Turing pattern*, *Turing print*, *Stipple portrait* and
   *One-line stipple (TSP)* can take a while on big images. A bar shows their progress, and
-  **Cancel** stops them. After a cancel, the next run redoes the fast steps too, so it can
+  clicking the busy button (or **Cancel**) stops them. After a cancel, the next run redoes the fast steps too, so it can
   take a moment longer. Turing patterns use all but one of the computer's cores (up to 8),
   so they finish several times faster on a computer with more cores.
 - **The one line is polished for a set time.** *Single stroke* in **Stroke order** keeps

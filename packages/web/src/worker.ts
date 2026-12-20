@@ -267,8 +267,10 @@ async function handle(msg: Exclude<ToWorker, { type: "gallery" | "thumbnail" }>)
       underlay: placed.kind === "image" ? await imageView(placed, "source", "Source") : null,
       proof: msg.proof ? await proofView(output, plot, msg.recipe, msg.proxy) : null,
     });
-    // A thumbnail that fails to draw leaves the strip as it was; the run itself went fine.
-    if (msg.thumbs) await postThumbs(msg, msg.thumbs, placed, results).catch(() => undefined);
+    // A thumbnail that fails to draw leaves the strip as it was; the run itself went fine. The
+    // empty message still goes, so the app stops waiting for this run's pictures.
+    const thumbSide = msg.thumbs;
+    if (thumbSide) await postThumbs(msg, thumbSide, placed, results).catch(() => post({ type: "thumbs", id: msg.id, side: thumbSide, keys: null, items: [] }));
     // Pass pictures wait in the background, one pass per task, so a run sent meanwhile goes
     // first; a newer run's pictures replace what's left of these.
     if (msg.passes && plot && !msg.proxy) {

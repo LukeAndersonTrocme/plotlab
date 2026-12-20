@@ -5,7 +5,7 @@
   --muted: #6b6860;
   --line: #dedad2;
   --accent: #2f5d8a;
-  --accent-ink: #ffffff;
+  --accent-ink: #ffffff; --accent-soft: #bcd0e4;
   --changed: #c8741e;
   /* The paper is always paper-coloured, in dark mode too: it is what gets printed. */
   --paper: #fffdf8;
@@ -33,7 +33,7 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #1b1a18; --panel: #24231f; --ink: #ece8df; --muted: #a39e93; --line: #3a3833;
-    --accent: #7fa8d4; --accent-ink: #10151b; --changed: #e09a4f; --warn: #e2876d;
+    --accent: #7fa8d4; --accent-soft: #2d4660; --accent-ink: #10151b; --changed: #e09a4f; --warn: #e2876d;
     --chip: #2e2c28; --canvas-bg: #141311; --shadow: rgba(0, 0, 0, 0.5);
     --error-bg: #3a201b; --error-ink: #f2b8aa; --notice-bg: #1f2a36; --notice-ink: #d4e2f0; --warning-bg: #352a14; --warning-ink: #f0c879;
     --st-image: #d9a24a; --st-layers: #4fb8a6; --st-lines: #7d9be0; --st-plot: #e07a92;
@@ -42,7 +42,7 @@
 }
 :root[data-theme="dark"] {
   --bg: #1b1a18; --panel: #24231f; --ink: #ece8df; --muted: #a39e93; --line: #3a3833;
-  --accent: #7fa8d4; --accent-ink: #10151b; --changed: #e09a4f; --warn: #e2876d;
+  --accent: #7fa8d4; --accent-soft: #2d4660; --accent-ink: #10151b; --changed: #e09a4f; --warn: #e2876d;
   --chip: #2e2c28; --canvas-bg: #141311; --shadow: rgba(0, 0, 0, 0.5);
   --error-bg: #3a201b; --error-ink: #f2b8aa; --notice-bg: #1f2a36; --notice-ink: #d4e2f0; --warning-bg: #352a14; --warning-ink: #f0c879;
   --st-image: #d9a24a; --st-layers: #4fb8a6; --st-lines: #7d9be0; --st-plot: #e07a92;
@@ -128,6 +128,9 @@ details.more > summary { cursor: pointer; color: var(--accent); font-size: 13px;
 .refining { color: var(--accent); }
 .canvas-frame { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .canvas-frame.failed .preview, .canvas-frame.failed .compare-canvas { opacity: 0.35; filter: grayscale(0.6); }
+/* Recomputing (slice 0): the old picture dims, then fades back in with the new one. Grayscale stays for failed. */
+.canvas-frame .preview, .canvas-frame .compare-canvas { transition: opacity 0.2s; }
+.canvas-frame.stale .preview, .canvas-frame.stale .compare-canvas { opacity: 0.6; }
 /* Canvas zoom (#107): a drag pans while zoomed in (where it doesn't move a divider, the lens or a box). */
 .canvas-frame.zoomed { -webkit-user-select: none; user-select: none; }
 .canvas-frame.zoomed .preview:not(.lens):not(.boxes), .canvas-frame.space-pan .preview { cursor: grab; }
@@ -335,6 +338,14 @@ header button.on { background: var(--accent); color: var(--accent-ink); border-c
 .box .band.same { background: var(--out); }
 .box .pic { display: grid; place-items: center; width: var(--thumb); height: var(--thumb); margin: 6px auto 4px; }
 .box .pic img { max-width: 100%; max-height: 100%; border-radius: 2px; box-shadow: 0 0 0 1px var(--line); background: var(--paper); }
+.box .pic .xfade { position: relative; display: grid; place-items: center; width: 100%; height: 100%; }
+.box .pic img.was { position: absolute; max-width: 100%; max-height: 100%; }
+/* The new picture paints over the old: with reduced motion (no fade) it shows at once. */
+.box .pic img.now { position: relative; z-index: 1; }
+.box .pic img.now.fading { animation: thumb-in 0.2s ease forwards; }
+@keyframes thumb-in { from { opacity: 0; } to { opacity: 1; } }
+/* No delay here: the app sets .stale only once a run has lasted 150 ms (App.tsx, stripWaiting). */
+.box.stale .pic img { opacity: 0.45; transition: opacity 0.2s ease; }
 .box .pic-empty { width: 70%; height: 70%; border-radius: 3px; background: var(--chip); }
 .box .lbl { font-size: 12px; display: flex; gap: 5px; justify-content: center; align-items: center; padding: 0 4px; min-width: 0; }
 .box .lbl .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -434,6 +445,7 @@ header button.on { background: var(--accent); color: var(--accent-ink); border-c
 .look:hover, .look:focus-visible { border-color: var(--accent); }
 .look-pic { position: relative; display: grid; place-items: center; aspect-ratio: 1; border-radius: 6px; background: var(--bg); overflow: hidden; }
 .look-pic img { display: block; max-width: 100%; max-height: 100%; }
+.look-pic img.stale { opacity: 0.45; transition: opacity 0.2s ease 0.15s; }
 .look-example { position: absolute; left: 6px; bottom: 6px; padding: 1px 6px; border-radius: 4px; font-size: 11px; background: var(--panel); color: var(--muted); border: 1px solid var(--line); }
 .look-wait { font-size: 12px; color: var(--muted); padding: 8px; text-align: center; }
 .look-title { font-weight: 600; margin-top: 2px; }
@@ -584,3 +596,12 @@ aside.side.pin-over { outline: 2px dashed var(--accent); outline-offset: -6px; }
 /* Read by screen readers, not shown (announcements such as a keyboard move). */
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .gallery-dialog:focus { outline: none; }
+/* Busy buttons are their own progress bar (slice 0): filled from the left, a click cancels. */
+@property --p { syntax: "<number>"; inherits: false; initial-value: 0; }
+.progress-button.busy { background: linear-gradient(to right, var(--accent-soft) calc(var(--p) * 100%), transparent 0), var(--panel); color: var(--ink); border-color: var(--accent); transition: --p 0.2s; }
+.progress-button.busy.indeterminate { background: repeating-linear-gradient(135deg, var(--accent-soft) 0 8px, transparent 8px 16px), var(--panel); background-size: 22.6px 100%; animation: pb-stripe 0.8s linear infinite; }
+@keyframes pb-stripe { to { background-position: 22.6px 0; } }
+.pb { display: inline-grid; justify-items: center; white-space: nowrap; }
+.pb > span { grid-area: 1 / 1; }
+.pb .pb-sizer { visibility: hidden; height: 0; overflow: hidden; }
+.pb .pb-text { font-variant-numeric: tabular-nums; }
