@@ -158,12 +158,18 @@ function Editor(props: { hidden: boolean }) {
     return { recipe: e.recipe, note: describeEntry(entry.current.label, entry.current.stage, e) };
   };
   const sourceShape = useRef<{ width: number; height: number } | null>(null);
+  /**
+   * The source's key, as the worker gets it (project id, or name:size:date when storage is off):
+   * what the gallery's remembered pictures belong to. The bundled sample is always "sample".
+   */
+  const sourceKey = useRef("sample");
   /** Show a decoded source. Every way in (startup, open, restore) goes through here, then `enter`. */
   const takeSource = (src: Source, name: string, key: string) => {
     // The picture's shape, to share it out between a preset's strips (#109); an SVG has none.
     sourceShape.current = "widthMm" in src ? null : { width: src.width, height: src.height };
     entry.current = { stage: sourceStage(src), label: name === "sample" ? "the sample" : sourceLabel(name, src) };
     runner.setSource(src, key);
+    sourceKey.current = name === "sample" ? "sample" : key;
     setSourceName(name);
   };
 
@@ -342,7 +348,8 @@ function Editor(props: { hidden: boolean }) {
   const openGallery = () => {
     if (!ready) return;
     const items = galleryItems(recipeRef.current, enter);
-    const image = project?.id ?? "sample";
+    // By source, not project: with storage off every image has no project.
+    const image = sourceKey.current;
     const last = galleryCache.current.recall(image);
     setGallery(items);
     setGalleryThumbs(last);
@@ -726,8 +733,12 @@ function Editor(props: { hidden: boolean }) {
   // Compare stages (Design): the canvas shows the strips, each from the same run as everything else.
   const compare = view.mode === "design" ? view.compare : null;
   const failCue = failedRunCue({ error: run.error, hasPicture: !!plot || run.rasterLayers.length > 0 });
-  // The canvas dims once a (full-resolution) run has lasted 250 ms, so a quick one doesn't flicker; a failed run has its own dim.
+  // The canvas dims once a run has lasted 250 ms (so a quick one doesn't flicker), unless the
+  // picture on it is a proxy (the last result was a drag preview); a failed run has its own dim.
   const staleCanvas = useAfter(run.busy && !run.refining && !failCue?.dim, 250);
+  // The strip's pictures dim while their run (and its thumbnails, which come after it) lasts
+  // 150 ms: gated here, not by a CSS delay, so it holds with reduced motion too.
+  const stripWaiting = useAfter(run.busy || run.thumbsPending, 150);
   const compareTargets = compareTargetsOf(view, recipe) ?? [];
   const shownViews = compare ? shownBands(compare).flatMap((b) => bandView(run.compared, compare, compareTargets, b) ?? []) : [{ rasters: viewRasters, plot: viewPlot }];
   const viewLayers = [
@@ -763,6 +774,9 @@ function Editor(props: { hidden: boolean }) {
   // CMYK lanes: lane order is the pass order; Independent inks get one row per lane.
   const lp = laneProps({ recipe, registry, run, plot, view, currentView: () => viewRef.current, changeView, apply, applySelecting, setNotice, link: (l) => void link(l) });
   const lanes = lp.lanes;
+  // The strip's box keys, joined, so the stale set below is rebuilt only when something changes.
+  const stripKeys = [...boxes.map((b) => b.key), ...(lp.strip.laneRows ?? []).flatMap((r) => r.boxes.map((b) => b.key)), STACK_KEY].join("\n");
+  const staleStrip = useMemo(() => staleThumbKeys(stripKeys.split("\n"), stripWaiting, run.freshThumbs), [stripKeys, stripWaiting, run.freshThumbs]);
   // CMYK views: four panels, the other inks faint under one ink's step, opaque inks in pass order (only the view).
   const inks = inkCanvas(view, recipe, registry, plot, hidden);
   const summary = setupSummary(recipe, run.estimate);
@@ -1150,7 +1164,7 @@ function Editor(props: { hidden: boolean }) {
           registry={registry}
           boxes={boxes}
           thumbs={run.thumbs}
-          stale={staleThumbKeys([...boxes.map((b) => b.key), ...(lp.strip.laneRows ?? []).flatMap((r) => r.boxes.map((b) => b.key)), STACK_KEY], run.busy, run.freshThumbs)}
+          stale={staleStrip}
           selected={view.selection.kind === "step" ? view.selection.id : view.selection.kind === "source" ? "source" : null}
           size={view.thumb}
           pins={view.pins}

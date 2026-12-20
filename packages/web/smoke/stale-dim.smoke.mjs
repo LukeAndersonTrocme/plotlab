@@ -52,36 +52,78 @@ try {
   await page.goto(APP_URL);
   await page.waitForSelector(".stats .big", { timeout: 60000 });
 
-  // A quick run never dims the canvas. Every slider on the sample re-runs the chain (~350 ms), so
-  // the quick trigger is Undo of a nudge, which comes back from the cache faster than 250 ms.
+  // A quick run never dims the canvas or the strip. Every slider on the sample re-runs the chain
+  // (~350 ms), so the quick trigger is Undo of a nudge, which comes back from the cache (result
+  // and thumbnails) faster than the 150 ms strip / 250 ms canvas gates.
   const settled = () => page.waitForFunction(() => !document.querySelector(".box.stale") && !document.querySelector(".canvas-frame.stale"), null, { timeout: 30000 });
-  await settled();
-  await page.waitForTimeout(500);
-  const slider = page.locator("aside.side input[type=range]").last();
-  const before = await slider.inputValue();
-  await slider.focus();
-  await slider.press("ArrowRight");
-  await page.waitForTimeout(1500);
-  await settled();
-  let seen = false;
-  const poll = setInterval(() => page.locator(".canvas-frame.stale").count().then((n) => n && (seen = true)).catch(() => {}), 50);
-  await page.keyboard.press("Control+z");
-  await page.waitForTimeout(1500);
-  clearInterval(poll);
-  check((await slider.inputValue()) === before, "Undo took the nudge back");
-  check(!seen, "a quick run (Undo) never dims the canvas");
+  const quickRun = async (label) => {
+    await settled();
+    await page.waitForTimeout(500);
+    const slider = page.locator("aside.side input[type=range]").last();
+    const before = await slider.inputValue();
+    await slider.focus();
+    await slider.press("ArrowRight");
+    await page.waitForTimeout(1500);
+    await settled();
+    // Watched in the page (every frame), so a short-lived class isn't missed between polls.
+    await page.evaluate(() => {
+      window.__seen = { canvas: false, box: false };
+      const tick = () => {
+        if (document.querySelector(".canvas-frame.stale")) window.__seen.canvas = true;
+        if (document.querySelector(".box.stale")) window.__seen.box = true;
+        if (window.__seen.watching) requestAnimationFrame(tick);
+      };
+      window.__seen.watching = true;
+      requestAnimationFrame(tick);
+    });
+    await page.keyboard.press("Control+z");
+    await page.waitForTimeout(1500);
+    const seen = await page.evaluate(() => ((window.__seen.watching = false), window.__seen));
+    check((await slider.inputValue()) === before, `${label}: Undo took the nudge back`);
+    check(!seen.canvas, `${label}: a quick run (Undo) never dims the canvas`);
+    check(!seen.box, `${label}: a quick run (Undo) never dims a strip box`);
+  };
+  await quickRun("quick run");
+  // Reduced motion has no CSS transitions (so no CSS delay could hide a flicker): the gate is in JS.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await quickRun("reduced motion quick run");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
 
-  // A run that takes a few hundred ms (the first slider re-runs the whole chain) dims the strip boxes at once.
+  // Runs that last a few hundred ms (the first slider re-runs the whole chain) dim the strip
+  // boxes once they have lasted 150 ms. Watched in the page every frame, from before the nudge, so
+  // the first dimmed boxes (and the picture each showed then) are caught however long it lasts.
   const first = page.locator("aside.side input[type=range]").first();
+  await settled();
+  await page.evaluate(() => {
+    window.__dim = { from: performance.now(), boxes: null, at: null, watching: true };
+    const tick = () => {
+      const d = window.__dim;
+      if (!d.boxes) {
+        const on = [...document.querySelectorAll(".box.stale")];
+        if (on.length) {
+          d.at = performance.now() - d.from;
+          d.boxes = on.map((b) => ({ key: b.dataset.key ?? null, src: b.querySelector(".pic img.now")?.src ?? null }));
+        }
+      }
+      if (d.watching) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
   await first.focus();
-  await first.press("ArrowRight");
-  let boxes = false;
-  for (let i = 0; i < 20 && !boxes; i++) {
-    boxes = (await page.locator(".box.stale").count()) > 0;
-    if (!boxes) await page.waitForTimeout(25);
+  // One nudge re-runs the chain in about 150-200 ms, too close to the gate to rely on; a few
+  // nudges 60 ms apart keep the runner busy (each run starts the next) for several hundred ms.
+  for (let i = 0; i < 6; i++) {
+    await first.press("ArrowRight");
+    await page.waitForTimeout(60);
   }
-  check(boxes, "at least one .box.stale appears while the chain recomputes");
-  await page.waitForFunction(() => !document.querySelector(".box.stale"), null, { timeout: 30000 });
+  await page.waitForTimeout(200);
+  await settled();
+  const dim = await page.evaluate(() => ((window.__dim.watching = false), { boxes: window.__dim.boxes, at: window.__dim.at, total: performance.now() - window.__dim.from }));
+  check(!!dim.boxes, `at least one .box.stale appears while the chain recomputes (${dim.boxes?.length ?? 0} boxes at ${Math.round(dim.at ?? -1)} ms; settled by ${Math.round(dim.total)} ms)`);
+  // The dim is there for a picture being redrawn: the boxes it covered now show a new picture.
+  const keyed = (dim.boxes ?? []).filter((b) => b.key && b.src);
+  const redrawn = await page.evaluate((list) => list.filter((b) => document.querySelector(`.box[data-key="${CSS.escape(b.key)}"] .pic img.now`)?.src !== b.src).length, keyed);
+  check(keyed.length > 0 && redrawn > 0, `boxes un-dim with a redrawn picture (${redrawn} of ${keyed.length} dimmed boxes changed)`);
 
   // Busy buttons are their own progress bar (slice 0). A quick SVG export may finish before it ever shows busy.
   await page.click("nav.modes button:has-text('Plot')");
@@ -117,10 +159,17 @@ try {
   check(await runBtn.evaluate((el) => el === window.__runBtn), "it is the same element as before Run was pressed");
   check(await runBtn.evaluate((el) => el.offsetWidth === window.__runW), `the Run button keeps its width while busy (${await runBtn.evaluate((el) => `${window.__runW} → ${el.offsetWidth}`)})`);
   await runBtn.click();
-  await page.waitForFunction(() => !document.querySelector("aside.side button.progress-button.busy") && document.querySelector(".notice")?.textContent?.includes("Cancelled"), null, { timeout: 15000 });
-  check(true, "clicking the busy Run button cancels: busy ends, Cancelled notice shows");
-  await page.waitForFunction(() => !document.querySelector(".canvas-frame.stale"), null, { timeout: 15000 });
-  check(true, "the dim is gone once the run ends");
+  const waited = async (fn, what) => {
+    let ok = true;
+    try {
+      await page.waitForFunction(fn, null, { timeout: 15000 });
+    } catch {
+      ok = false;
+    }
+    check(ok, what);
+  };
+  await waited(() => !document.querySelector("aside.side button.progress-button.busy") && document.querySelector(".notice")?.textContent?.includes("Cancelled"), "clicking the busy Run button cancels: busy ends, Cancelled notice shows");
+  await waited(() => !document.querySelector(".canvas-frame.stale") && !document.querySelector(".box.stale"), "the dim (canvas and strip) is gone once the run ends");
 
   // Reduced motion: no fade.
   await page.emulateMedia({ reducedMotion: "reduce" });

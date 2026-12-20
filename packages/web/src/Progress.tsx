@@ -59,6 +59,7 @@ export function ProgressButton(props: {
       aria-busy={busy ? "true" : undefined}
       disabled={busy ? false : props.disabled}
       title={busy ? "Click to cancel" : props.title}
+      aria-label={busy ? `${`${props.busyLabel} ${percent(props.fraction)}`.trim()} — activate to cancel` : undefined}
       onClick={busy ? props.onCancel : props.onClick}
     >
       {/* Hidden sizers hold the width at the widest text, so the button never resizes as it fills. */}

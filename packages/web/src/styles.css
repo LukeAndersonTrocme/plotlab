@@ -340,9 +340,12 @@ header button.on { background: var(--accent); color: var(--accent-ink); border-c
 .box .pic img { max-width: 100%; max-height: 100%; border-radius: 2px; box-shadow: 0 0 0 1px var(--line); background: var(--paper); }
 .box .pic .xfade { position: relative; display: grid; place-items: center; width: 100%; height: 100%; }
 .box .pic img.was { position: absolute; max-width: 100%; max-height: 100%; }
+/* The new picture paints over the old: with reduced motion (no fade) it shows at once. */
+.box .pic img.now { position: relative; z-index: 1; }
 .box .pic img.now.fading { animation: thumb-in 0.2s ease forwards; }
 @keyframes thumb-in { from { opacity: 0; } to { opacity: 1; } }
-.box.stale .pic img { opacity: 0.45; transition: opacity 0.2s ease 0.15s; }
+/* No delay here: the app sets .stale only once a run has lasted 150 ms (App.tsx, stripWaiting). */
+.box.stale .pic img { opacity: 0.45; transition: opacity 0.2s ease; }
 .box .pic-empty { width: 70%; height: 70%; border-radius: 3px; background: var(--chip); }
 .box .lbl { font-size: 12px; display: flex; gap: 5px; justify-content: center; align-items: center; padding: 0 4px; min-width: 0; }
 .box .lbl .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
