@@ -32,7 +32,7 @@ import { InkTips, StageView } from "./StageView.tsx";
 import { CompareBar, CompareCanvas, shiftHint, type BandOption } from "./Compare.tsx";
 import { StepList, type SidebarCards } from "./StepList.tsx";
 import { CheckpointSidebar } from "./CheckpointSidebar.tsx";
-import { openBundleFile, STILL_LOADING } from "./BundleControls.tsx";
+import { downloadBundle, openBundleFile, STILL_LOADING } from "./BundleControls.tsx";
 import { download } from "./download.ts";
 import type { ImportResult } from "./bundle.ts";
 import { PhoneViewer, usePhoneWidth } from "./PhoneViewer.tsx";
@@ -503,6 +503,7 @@ function Editor(props: { hidden: boolean }) {
   /** The one file picker (the main menu's Open and ⌘O); hidden, it's clicked for them. */
   const openInput = useRef<HTMLInputElement>(null);
   const openPicker = () => openInput.current?.click();
+  const bundleInput = useRef<HTMLInputElement>(null);
 
   // ⌘S saves a checkpoint, S shows the checkpoints, ⌘O opens a file, ⌘Z / ⇧⌘Z go Back / Forward (keys.ts).
   // While the preset gallery is open only ⌘S works (Escape closes it).
@@ -838,6 +839,18 @@ function Editor(props: { hidden: boolean }) {
           if (f) void loadFile(f);
         }}
       />
+      <input
+        ref={bundleInput}
+        type="file"
+        className="open-bundle"
+        hidden
+        accept=".zip,application/zip,application/x-zip-compressed"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (f) void loadFile(f);
+        }}
+      />
       <header className="top">
         <MainMenu
           onOpen={openPicker}
@@ -845,6 +858,9 @@ function Editor(props: { hidden: boolean }) {
           onOpenRecent={(id) => void openProjectById(id)}
           onSample={() => void openSample()}
           onSaveRecipe={downloadRecipe}
+          onDownloadBundle={(leaveOut) => project && void downloadBundle(project, leaveOut).then(setNotice, (e) => setNotice(errText(e)))}
+          onOpenBundle={() => bundleInput.current?.click()}
+          canBundle={project !== null}
           onExport={goToExport}
           onPresets={openGallery}
           onStartOver={startOver}
@@ -1199,7 +1215,6 @@ function Editor(props: { hidden: boolean }) {
           onSave={() => void saveCheckpoint()}
           onRestore={(cp) => void restore(cp)}
           onNotice={setNotice}
-          onBundleOpened={(r, m) => void bundleOpened(r, m)}
         />
       </main>
       {view.mode === "design" && (

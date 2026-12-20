@@ -9,6 +9,12 @@ export interface MainMenuProps {
   onOpenRecent(id: string): void;
   onSample(): void;
   onSaveRecipe(): void;
+  /** Downloads the project as a .zip; `leaveOut` drops the source image. */
+  onDownloadBundle(leaveOut: boolean): void;
+  /** Clicks the hidden .zip picker. */
+  onOpenBundle(): void;
+  /** False when there is no project to bundle. */
+  canBundle: boolean;
   onExport(): void;
   onPresets(): void;
   onStartOver(): void;
@@ -25,7 +31,7 @@ const isStepKey = (k: string): k is StepKey => (STEP_KEYS as readonly string[]).
 
 /** The enabled items of one menu, not those of a menu nested in it. */
 const itemsOf = (menu: HTMLElement | null) =>
-  [...(menu?.querySelectorAll<HTMLElement>("[role=menuitem]") ?? [])].filter((el) => el.closest("[role=menu]") === menu && !(el as HTMLButtonElement).disabled);
+  [...(menu?.querySelectorAll<HTMLElement>("[role=menuitem], [role=menuitemcheckbox]") ?? [])].filter((el) => el.closest("[role=menu]") === menu && !(el as HTMLButtonElement).disabled);
 
 /**
  * "plotlab ▾": the main menu, the one home for Open and the less frequent actions. It drops
@@ -35,6 +41,8 @@ const itemsOf = (menu: HTMLElement | null) =>
  */
 export function MainMenu(props: MainMenuProps) {
   const [open, setOpen] = useState(false);
+  /** "Leave out the source image" for the next bundle download; kept while the page lives. */
+  const [leaveOut, setLeaveOut] = useState(false);
   const [at, setAt] = useState({ left: 0, top: 0 });
   /** Recent images: closed (null), waiting for the library, or its list. */
   const [recent, setRecent] = useState<RecentProject[] | "loading" | null>(null);
@@ -174,6 +182,23 @@ export function MainMenu(props: MainMenuProps) {
           <div role="separator" />
           <button role="menuitem" disabled={off} onClick={choose(props.onSaveRecipe)}>
             Save recipe (.json)
+          </button>
+          <button role="menuitem" disabled={off || !props.canBundle} onClick={choose(() => props.onDownloadBundle(leaveOut))}>
+            Download project bundle (.zip)
+          </button>
+          {/* A tick, not an action: choosing it keeps the menu open. */}
+          <button
+            role="menuitemcheckbox"
+            aria-checked={leaveOut}
+            disabled={off || !props.canBundle}
+            title="Leave the image out, for when it isn't yours to share. Whoever opens the bundle needs their own copy of it."
+            onClick={() => setLeaveOut((v) => !v)}
+          >
+            <span className="menu-tick" aria-hidden="true">{leaveOut ? "✓" : ""}</span>
+            Leave out the source image
+          </button>
+          <button role="menuitem" disabled={off} onClick={choose(props.onOpenBundle)} title="Open a project saved as a .zip (an exported bundle). Its checkpoints are added to what's here; nothing is overwritten.">
+            Open project bundle…
           </button>
           <button role="menuitem" disabled={off} onClick={choose(props.onExport)}>
             Export…

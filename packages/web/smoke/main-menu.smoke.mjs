@@ -57,14 +57,29 @@ try {
   await page.click(brand);
   await page.waitForSelector(menu);
   const items = await page.$$eval(`${menu} [role=menuitem]`, (els) => els.filter((e) => e.closest("[role=menu]").matches(".main-menu:not(.menu-sub)")).map((e) => e.textContent.trim()));
-  const want = ["Save recipe (.json)", "Export…", "Presets…", "Start over", "Keyboard shortcuts"];
+  const want = ["Save recipe (.json)", "Download project bundle (.zip)", "Open project bundle…", "Export…", "Presets…", "Start over", "Keyboard shortcuts"];
   check(items[0]?.startsWith("Open image, SVG or recipe…"), `the menu starts with Open (${items[0]})`);
   for (const w of want) check(items.some((t) => t.startsWith(w)), `the menu has "${w}"`);
   const at = want.map((w) => items.findIndex((t) => t.startsWith(w)));
   check(at.every((i, k) => k === 0 || i > at[k - 1]), `in order (${items.join(" | ")})`);
   check(!items.some((t) => /Settings/.test(t)), "no Settings item");
+  const box = await page.$(`${menu} [role=menuitemcheckbox]`);
+  check(!!box && (await box.getAttribute("aria-checked")) === "false", "the bundle's leave-out-the-image box is in the menu, unticked");
+  check(await page.evaluate(() => document.querySelector(".main-menu [role=menuitemcheckbox]")?.previousElementSibling?.textContent?.startsWith("Download project bundle")), "the box sits directly under Download project bundle");
   check((await page.$$("header.top .reset")).length === 0, "the top bar has no Reset button");
   check((await page.$$("aside.side input[type=file]")).length === 0, "the sidebar has no Open box");
+
+  // Bundles left the Checkpoints panel; their file picker is hidden but there.
+  check((await page.$$("input.open-bundle")).length === 1, "a hidden bundle file input exists");
+  // Down reaches the box, and choosing it ticks it without closing the menu.
+  await page.focus(`${menu} [role=menuitem]:has-text("Download project bundle")`);
+  await page.keyboard.press("ArrowDown");
+  check(await page.evaluate(() => document.activeElement?.getAttribute("role") === "menuitemcheckbox"), "Down from Download project bundle lands on the box");
+  await page.keyboard.press("Enter");
+  check((await page.$(menu)) !== null && (await page.getAttribute(`${menu} [role=menuitemcheckbox]`, "aria-checked")) === "true", "Enter on the box ticks it and keeps the menu open");
+  await page.click(`${menu} [role=menuitemcheckbox]`);
+  check((await page.getAttribute(`${menu} [role=menuitemcheckbox]`, "aria-checked")) === "false", "a click unticks it again");
+  await page.focus(`${menu} [role=menuitem]:has-text("Open image")`);
 
   // Keyboard: the focus starts on the first item, ↓↓ goes to the second, Escape goes back to the brand.
   const focused = () => page.evaluate(() => document.activeElement?.textContent?.trim() ?? "");
@@ -102,6 +117,11 @@ try {
   await page.waitForSelector(".menu-sub [role=menuitem]", { timeout: 10_000 });
   await closesOnlyTheList("ArrowLeft");
   await page.keyboard.press("Escape");
+
+  await page.click("header.top button:has-text('Checkpoints')");
+  await page.waitForSelector(".ckpt-sidebar");
+  check((await page.$$(".ckpt-sidebar .bundle-btn")).length === 0, "the Checkpoints panel has no bundle buttons");
+  await page.click("header.top button:has-text('Checkpoints')");
 
   // Save recipe downloads the recipe.
   const [dl] = await Promise.all([page.waitForEvent("download"), choose("Save recipe (.json)")]);
