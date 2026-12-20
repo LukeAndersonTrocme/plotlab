@@ -143,6 +143,17 @@ details.more > summary { cursor: pointer; color: var(--accent); font-size: 13px;
 .stats .budget.over-budget { font-weight: 600; max-width: 46ch; }
 .refining { color: var(--accent); }
 .canvas-frame { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.drop-overlay {
+  position: absolute; inset: 6px; z-index: 20; pointer-events: none;
+  display: flex; align-items: center; justify-content: center;
+  border: 2px dashed var(--accent); border-radius: 8px;
+  background: color-mix(in srgb, var(--paper) 80%, transparent);
+  color: var(--accent); font-size: 1.1rem; font-weight: 600;
+}
+.sample-banner {
+  position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 5;
+  pointer-events: none; white-space: nowrap; font-size: 0.75rem; color: var(--muted);
+}
 .canvas-frame.failed .preview, .canvas-frame.failed .compare-canvas { opacity: 0.35; filter: grayscale(0.6); }
 /* Recomputing (slice 0): the old picture dims, then fades back in with the new one. Grayscale stays for failed. */
 .canvas-frame .preview, .canvas-frame .compare-canvas { transition: opacity 0.2s; }

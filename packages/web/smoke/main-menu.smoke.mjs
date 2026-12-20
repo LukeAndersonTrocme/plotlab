@@ -176,6 +176,39 @@ try {
   check(manual?.endsWith("/plotlab/manual/"), `Manual links to ${manual}`);
   check(wiki?.endsWith("/plotlab/processes/"), `Processes wiki links to ${wiki}`);
   await ctx.close();
+
+  // The drop overlay and the sample banner, in a fresh browser still on the sample.
+  const ctx2 = await browser.newContext({ viewport: { width: 1200, height: 750 } });
+  const p2 = await ctx2.newPage();
+  await p2.goto(APP_URL);
+  await p2.waitForSelector(".stats .big", { timeout: 60_000 });
+  const banner = await p2.textContent(".sample-banner").catch(() => null);
+  check(["Sample picture · drop an image here, or ⌘O", "Sample picture · drop an image here, or Ctrl+O"].includes(banner), `the sample banner reads "${banner}"`);
+  const fire = (type, types) =>
+    p2.evaluate(([type, types]) => {
+      const dt = new DataTransfer();
+      if (types.includes("Files")) dt.items.add(new File(["x"], "a.png", { type: "image/png" }));
+      else for (const t of types) dt.setData(t, "1");
+      document.querySelector(".app").dispatchEvent(new DragEvent(type, { dataTransfer: dt, bubbles: true, cancelable: true }));
+    }, [type, types]);
+  const overlay = () => p2.$eval(".drop-overlay", (e) => e.textContent).catch(() => null);
+  await fire("dragenter", ["Files"]);
+  check((await overlay()) === "Drop to open", "dragging a file shows Drop to open");
+  check(!(await p2.$(".sample-banner")), "the banner hides while dragging");
+  await fire("dragleave", ["Files"]);
+  check(!(await p2.$(".drop-overlay")), "leaving hides the overlay");
+  await fire("dragenter", ["Files"]);
+  await fire("dragenter", ["Files"]);
+  await fire("dragleave", ["Files"]);
+  check((await overlay()) === "Drop to open", "a child crossing keeps the overlay (depth 1)");
+  await fire("drop", ["Files"]);
+  check(!(await p2.$(".drop-overlay")), "a drop hides the overlay");
+  await fire("dragenter", ["application/x-plotlab-step"]);
+  check(!(await p2.$(".drop-overlay")), "a strip-box drag shows no overlay");
+  await p2.setInputFiles("input.open-file", { name: "dot.png", mimeType: "image/png", buffer: DOT });
+  await p2.waitForFunction(() => !document.querySelector(".sample-banner"), null, { timeout: 15_000 }).catch(() => {});
+  check(!(await p2.$(".sample-banner")), "the banner is gone once an image is opened");
+  await ctx2.close();
 } catch (e) {
   failures.push(String(e));
   console.error(e);

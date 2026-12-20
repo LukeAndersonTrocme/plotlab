@@ -99,6 +99,8 @@ function Editor(props: { hidden: boolean }) {
   const [help, setHelp] = useState<AnyStep | null>(null);
   const [showTravel, setShowTravel] = useState(false);
   const [sourceName, setSourceName] = useState("sample");
+  const [dragging, setDragging] = useState(false);
+  const dragDepth = useRef(0);
   const [notice, setNotice] = useState<string | null>(null);
   const [showSource, setShowSource] = useState(false);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
@@ -814,13 +816,28 @@ function Editor(props: { hidden: boolean }) {
   // CMYK views: four panels, the other inks faint under one ink's step, opaque inks in pass order (only the view).
   const inks = inkCanvas(view, recipe, registry, plot, hidden);
   const summary = setupSummary(recipe, run.estimate);
+  const mod = modKey(navigator.platform);
   const projectName = sourceName === "sample" ? "Sample image" : sourceName;
 
   return (
     <div
       className="app"
       onDragOver={(e) => e.preventDefault()}
+      onDragEnter={(e) => {
+        // Only files count: dragging a strip box carries no "Files" type, so it never lights the overlay.
+        if (!e.dataTransfer.types.includes("Files")) return;
+        dragDepth.current += 1;
+        setDragging(true);
+      }}
+      onDragLeave={() => {
+        // Enter/leave fire for every child crossed, so count them and hide only at zero.
+        if (dragDepth.current === 0) return;
+        dragDepth.current -= 1;
+        if (dragDepth.current === 0) setDragging(false);
+      }}
       onDrop={(e) => {
+        dragDepth.current = 0;
+        setDragging(false);
         e.preventDefault();
         const f = e.dataTransfer.files[0];
         if (f) void loadFile(f);
@@ -866,7 +883,7 @@ function Editor(props: { hidden: boolean }) {
           onStartOver={startOver}
           onShortcuts={() => setShortcuts(true)}
           ready={ready}
-          mod={modKey(navigator.platform)}
+          mod={mod}
         />
         <WorkTitle recipe={recipe} onRename={(title) => apply(renamed(recipe, title), false)} />
         <span className="project-name" title={`Image: ${projectName}`}>
@@ -1014,6 +1031,8 @@ function Editor(props: { hidden: boolean }) {
             className={`canvas-frame${failCue?.dim ? " failed" : ""}${staleCanvas ? " stale" : ""}${view.zoom.scale > 1 ? " zoomed" : ""}${zoomer.space ? " space-pan" : ""}${zoomer.panning ? " panning" : ""}`}
             {...zoomer.handlers}
           >
+          {dragging && <div className="drop-overlay" aria-hidden="true">Drop to open</div>}
+          {ready && sourceName === "sample" && !dragging && <div className="sample-banner">Sample picture · drop an image here, or {mod}O</div>}
           <InkTips.Provider value={inkTips}>
           {failCue && (
             <div className="failed-note" role="alert">
@@ -1280,7 +1299,7 @@ function Editor(props: { hidden: boolean }) {
         </div>
       )}
       {gallery && <PresetGallery items={gallery} thumbs={galleryThumbs} stale={galleryStale} onPick={(id) => void choosePreset(id)} onClose={closeGallery} />}
-      {shortcuts && <ShortcutsDialog mod={modKey(navigator.platform)} onClose={() => setShortcuts(false)} />}
+      {shortcuts && <ShortcutsDialog mod={mod} onClose={() => setShortcuts(false)} />}
       {help && <HelpPanel markdown={help.help} links={wikiLinks[help.id]} onClose={() => setHelp(null)} />}
     </div>
   );
