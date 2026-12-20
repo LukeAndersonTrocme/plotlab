@@ -164,6 +164,15 @@ try {
   await page.click(`${dlg} button:has-text("Done")`);
   check(!(await page.$(dlg)), "Done closes the dialog");
 
+  // Single-letter shortcuts stay out of the open menu: S and ? do nothing while an item has focus.
+  await openMenu();
+  await page.focus(`${menu} [role=menuitem]:has-text("Presets")`);
+  await page.keyboard.press("s");
+  await page.keyboard.press("?");
+  check((await page.$$(".ckpt-sidebar")).length === 0, "S with a menu item focused does not open Checkpoints");
+  check(!(await page.$(dlg)), "? with a menu item focused opens no dialog");
+  await page.keyboard.press("Escape");
+
   // Start over.
   await choose("Start over");
   await page.waitForFunction(() => [...document.querySelectorAll(".notice")].some((n) => n.textContent.includes("Reset to the default recipe")), null, { timeout: 10_000 }).catch(() => {});

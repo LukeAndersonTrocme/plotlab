@@ -15,7 +15,7 @@ export interface KeyPress {
   repeat: boolean;
   /** Focus is in a text box (letters type, ⌘Z undoes the typing). */
   typing: boolean;
-  /** Focus is in a drop-down (letters pick an option). */
+  /** Focus is in a drop-down or inside an open menu (letters pick an option, or belong to the menu). */
   menu: boolean;
 }
 
@@ -67,7 +67,7 @@ export function shortcutList(mod: string): ShortcutRow[] {
 export function focusOf(t: EventTarget | null): { typing: boolean; menu: boolean } {
   if (typeof HTMLElement === "undefined" || !(t instanceof HTMLElement)) return { typing: false, menu: false };
   const typing = t.isContentEditable || t instanceof HTMLTextAreaElement || (t instanceof HTMLInputElement && !["range", "checkbox", "radio", "button", "color", "file"].includes(t.type));
-  return { typing, menu: t instanceof HTMLSelectElement };
+  return { typing, menu: t instanceof HTMLSelectElement || !!t.closest('[role="menu"]') };
 }
 
 /**

@@ -109,10 +109,12 @@ On Windows and Linux, use Ctrl where this says ⌘.
 
 | Keys | What they do |
 |---|---|
+| **⌘O** | Open an image, SVG, recipe or bundle |
 | **⌘Z** | Back (undo) |
 | **⇧⌘Z** | Forward (redo) |
 | **⌘S** | Save a checkpoint |
 | **S** | Show or hide the checkpoints |
+| **?** | Show the keyboard shortcuts list (not while typing) |
 | **Alt+←** / **Alt+→** | Move the selected step left or right in the strip |
 | **Space** + drag | Move around the zoomed-in canvas |
 | **⌘** + scroll | Zoom over the lens, instead of resizing it |

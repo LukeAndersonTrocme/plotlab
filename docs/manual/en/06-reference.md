@@ -75,7 +75,7 @@ A bundle is a .zip of one project. Inside:
 
 | File | What it holds |
 |---|---|
-| `source.jpg` (or .png, .tif…) | Your picture, unless you ticked **Leave out source image** |
+| `source.jpg` (or .png, .tif…) | Your picture, unless you ticked **Leave out the source image** |
 | `recipe.json` | The current steps and settings |
 | `view.json` | What the screen keeps for the project, such as pinned steps |
 | `checkpoints/` | Every checkpoint: a `.json` file with its settings, name and note, and a `.png` of its picture |
