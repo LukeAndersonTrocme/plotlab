@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { loadRecipe, type Recipe } from "@plotlab/engine";
 import { createRegistry } from "@plotlab/steps";
-import { removeCheck, shownAt, stripBoxes, stripLanes, thumbRenderSide, toggleBypass } from "../src/strip.ts";
+import { removeCheck, shownAt, stripBoxes, staleThumbKeys, stripLanes, thumbRenderSide, toggleBypass } from "../src/strip.ts";
 
 const reg = createRegistry();
 const recipe = (steps: Array<string | { step: string; enabled?: boolean }>): Recipe =>
@@ -191,5 +191,12 @@ describe("toggleBypass keeps every lane working (review r1)", () => {
       reg,
     ).recipe;
     expect(toggleBypass(r, 2, reg)).toEqual({ reason: expect.stringMatching(/Turning on Fill would break the chain: Fill works on Yellow's lines, but in the Yellow lane it isn't lines yet/) });
+  });
+});
+
+describe("staleThumbKeys (#200)", () => {
+  it("is empty when idle, and lists keys not yet refreshed while busy", () => {
+    expect(staleThumbKeys(["a", "b"], false, [])).toEqual(new Set());
+    expect(staleThumbKeys(["a", "b"], true, ["a"])).toEqual(new Set(["b"]));
   });
 });

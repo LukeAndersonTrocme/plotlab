@@ -19,6 +19,8 @@ export interface RunState {
   proof: RasterView | null;
   /** Strip thumbnails by box key ("source" or step id); they may lag the canvas a little. */
   thumbs: Record<string, Blob>;
+  /** Thumbnail keys received since the latest run started (the rest are stale while busy). */
+  freshThumbs: string[];
   /** Plot mode's strip: one picture per pass, by layer id; drawn in the background, so they may lag. */
   passThumbs: Record<string, Blob>;
   /** True while the preview shows a low-res proxy result (full resolution comes on release). */
@@ -43,6 +45,7 @@ export const EMPTY_RUN: RunState = {
   underlay: null,
   proof: null,
   thumbs: {},
+  freshThumbs: [],
   passThumbs: {},
   refining: false,
   busy: false,
@@ -139,7 +142,7 @@ export class Runner {
     this.inFlight = id;
     const msg: ToWorker = { type: "run", id, recipe, proxy, inspect: this.inspect, compare: this.compare, runOnDemand, proof: this.proof && !this.compare, thumbs: this.thumbs, passes: this.passes };
     this.worker.postMessage(msg);
-    this.set({ busy: true });
+    this.set({ busy: true, freshThumbs: [] });
   }
 
   /** A palette of `n` paints picked from the source picture, as the cell dither's palette text. */
@@ -231,12 +234,12 @@ export class Runner {
       const thumbs: Record<string, Blob> = {};
       for (const k of m.keys) if (this.state.thumbs[k]) thumbs[k] = this.state.thumbs[k]!;
       for (const t of m.items) thumbs[t.key] = t.png;
-      this.set({ thumbs });
+      this.set({ thumbs, freshThumbs: [...this.state.freshThumbs, ...m.items.map((t) => t.key)] });
       return;
     }
     this.inFlight = null;
     // A recipe that fails has no estimate: an earlier recipe's must not stay on screen (#85).
-    if (m.type === "error") this.set({ error: { message: m.message, index: m.index }, estimate: null, busy: false, progress: null });
+    if (m.type === "error") this.set({ error: { message: m.message, index: m.index }, estimate: null, busy: false, progress: null, freshThumbs: [] });
     else {
       const { type: _t, id: _id, proxy, working, ...rest } = m;
       // The readout describes full-resolution work; proxies would make it flicker.

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { defaultParams, Pipeline, StepError, type Plot, type RawImage } from "@plotlab/engine";
 import { createRegistry, levels } from "@plotlab/steps";
 import { defaultRecipe } from "../src/defaults.ts";
+import { staleThumbKeys } from "../src/strip.ts";
 import type { FromWorker, ToWorker } from "../src/protocol.ts";
 
 /** A stand-in for the pipeline worker: records what's sent, and lets the test answer. */
@@ -143,5 +144,33 @@ describe("progress and Cancel for slow steps (#114)", () => {
     const w = FakeWorker.last;
     expect(runner.cancel()).toBe(false);
     expect(w.terminated).toBe(false);
+  });
+});
+
+describe("thumbnail freshness (#200)", () => {
+  const png = () => new Blob(["x"]);
+  it("tracks which thumbnails arrived since the run began", () => {
+    const runner = new Runner(() => {});
+    const w = FakeWorker.last;
+    runner.request(defaultRecipe(), false);
+    expect(runner.state.freshThumbs).toEqual([]);
+    const old = png();
+    w.reply({ type: "thumbs", id: 1, side: 64, keys: ["a", "b"], items: [{ key: "a", png: old }] });
+    expect(runner.state.freshThumbs).toEqual(["a"]);
+    w.reply(result(1));
+    runner.request(defaultRecipe(), false);
+    expect(runner.state.freshThumbs).toEqual([]);
+    expect(runner.state.thumbs.a).toBe(old);
+  });
+
+  it("clears freshness when a run errors", () => {
+    const runner = new Runner(() => {});
+    const w = FakeWorker.last;
+    runner.request(defaultRecipe(), false);
+    w.reply({ type: "thumbs", id: 1, side: 64, keys: ["a"], items: [{ key: "a", png: png() }] });
+    w.reply({ type: "error", id: 1, index: 0, message: "boom" });
+    expect(runner.state.busy).toBe(false);
+    expect(runner.state.freshThumbs).toEqual([]);
+    expect(staleThumbKeys(["a", "b"], runner.state.busy, runner.state.freshThumbs)).toEqual(new Set());
   });
 });
