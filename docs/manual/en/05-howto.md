@@ -53,8 +53,8 @@ listed in §6.2.
 - **Back** (⌘Z) and **Forward** (⇧⌘Z) undo and redo every change, including presets,
   resets and restoring a checkpoint.
 - **↺** on a step's card puts that step's settings back to their defaults.
-- **↺ Reset** in the top bar goes back to the default three-step recipe and keeps your
-  image. **Back** undoes it.
+- **Start over** in the **plotlab ▾** menu goes back to the default three-step recipe and
+  keeps your image. **Back** undoes it.
 
 ## Save versions with checkpoints
 
@@ -203,17 +203,17 @@ always draw the file in order.
 
 **Export the project**
 
-1. Open **Checkpoints** and scroll to **Move or share this project**.
-2. To leave the picture out, tick **Leave out source image** first. Whoever opens the
-   bundle then needs the same image.
-3. Click **Export project (.zip)**. You get one file with the image, the recipe, every
+1. Open the **plotlab ▾** menu.
+2. To leave the picture out, tick **Leave out the source image** (under the next item)
+   first. Whoever opens the bundle then needs the same image.
+3. Click **Download project bundle (.zip)**. You get one file with the image, the recipe, every
    checkpoint with its picture, and a README that describes the steps in plain words.
 
 **Open it somewhere else**
 
 1. Send the .zip to the other computer or your phone (AirDrop, email, a shared drive).
-2. Open plotlab there. Click **Open a bundle…** (in the Checkpoints panel on a computer, on
-   the first screen of a phone) and choose the .zip. A message says what was added.
+2. Open plotlab there. On a computer, open the **plotlab ▾** menu and click **Open project
+   bundle…**. On a phone, click **Open a bundle…** on the first screen. Choose the .zip. A message says what was added.
 
 Opening the same bundle twice doesn't duplicate anything. If you export again after saving
 a new checkpoint, only the new checkpoint is added.
