@@ -20,6 +20,8 @@ export function LaneRows(props: {
   /** All lanes at once: smaller boxes, so four rows fit. */
   all: boolean;
   thumbs: Record<string, Blob>;
+  /** Keys of boxes whose picture is out of date (dimmed). */
+  stale: Set<string>;
   /** Key of the selected lane box (`laneKey`), or null. */
   selected: string | null;
   /** Inks hidden from the stack (only the view). */
@@ -92,7 +94,7 @@ export function LaneRows(props: {
                 <Fragment key={b.key}>
                   <div
                     data-key={b.key}
-                    className={["box", "lane", "ink", selected ? "sel" : "", b.enabled ? "" : "off", drag?.kind === "step" && drag.id === id && drag.layer === row.layer ? "dragging" : ""].join(" ")}
+                    className={["box", "lane", "ink", selected ? "sel" : "", b.enabled ? "" : "off", props.stale.has(b.key) ? "stale" : "", drag?.kind === "step" && drag.id === id && drag.layer === row.layer ? "dragging" : ""].join(" ")}
                     style={{ "--in": stageVar(b.input), "--out": stageVar(b.output) } as CSSProperties}
                     onClick={() => props.onSelect(id, row.layer)}
                     draggable

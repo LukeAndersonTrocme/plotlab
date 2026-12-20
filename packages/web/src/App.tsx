@@ -14,7 +14,7 @@ import { ModeSwitch, SetupChip } from "./Shell.tsx";
 import { canvasTarget, clickBox, lookingBand, compareTargetsOf, fitView, fromViewBlock, initialView, isPinned, openSetup, pin, readThumbSize, resizeThumbs, RESULT, select, selectedIndex, setCompare, setZoom, pictureSpan, presetView, afterTravel, type PresetMark, setInkMix, setMode, sidebarSteps, SOURCE, stepSelection, toggleCompare, toggleSelect, togglePin, toggleSolo, toViewBlock, writeThumbSize, type ViewState } from "./view.ts";
 import { Strip } from "./Strip.tsx";
 import { addAt, moveToGap } from "./gaps.ts";
-import { STACK_KEY, STEP_DRAG, stripBoxes, thumbRenderSide, toggleBypass, type StripBox } from "./strip.ts";
+import { STACK_KEY, STEP_DRAG, staleThumbKeys, stripBoxes, thumbRenderSide, toggleBypass, type StripBox } from "./strip.ts";
 import { isSplit, linkInks, markSplit, splitIntoCmyk, undoSplit, type SplitMark } from "./split.ts";
 import { laneProps } from "./laneProps.ts";
 import { StackPanel } from "./StackPanel.tsx";
@@ -1125,6 +1125,7 @@ function Editor(props: { hidden: boolean }) {
           registry={registry}
           boxes={boxes}
           thumbs={run.thumbs}
+          stale={staleThumbKeys([...boxes.map((b) => b.key), ...(lp.strip.laneRows ?? []).flatMap((r) => r.boxes.map((b) => b.key)), STACK_KEY], run.busy, run.freshThumbs)}
           selected={view.selection.kind === "step" ? view.selection.id : view.selection.kind === "source" ? "source" : null}
           size={view.thumb}
           pins={view.pins}
