@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
-import { IconInfo } from "./icons.tsx";
+import { useEffect, useRef, useState, type Ref } from "react";
+import type { Bar } from "./bars.ts";
+import { IconChevron, IconInfo } from "./icons.tsx";
 import { Popover } from "./Popover.tsx";
 import type { EstimateDetails, SetupSummary } from "./setup.ts";
 import { MODES, type Mode } from "./view.ts";
@@ -14,6 +15,31 @@ export function ModeSwitch(props: { mode: Mode; onMode: (m: Mode) => void }) {
         </button>
       ))}
     </nav>
+  );
+}
+
+/** Which way each bar goes when its knob is pressed: [while shown, while hidden]. */
+const KNOB_DIR = { top: ["up", "down"], side: ["right", "left"], strip: ["down", "up"] } as const;
+
+/**
+ * The small tab on a bar's inner edge that hides or shows it (#203). It sits beside the bar,
+ * not in it, so it stays on screen (and keeps the focus) while the bar is hidden.
+ */
+export function EdgeKnob(props: { bar: Bar; label: string; shown: boolean; controls: string; onToggle: () => void; knobRef?: Ref<HTMLButtonElement> }) {
+  const what = props.label.toLowerCase();
+  return (
+    <button
+      ref={props.knobRef}
+      className="edge-knob"
+      data-bar={props.bar}
+      aria-label={props.label}
+      aria-expanded={props.shown}
+      aria-controls={props.controls}
+      title={props.shown ? `Hide the ${what} · F hides every bar` : `Show the ${what} · F`}
+      onClick={props.onToggle}
+    >
+      <IconChevron dir={KNOB_DIR[props.bar][props.shown ? 0 : 1]} size={12} />
+    </button>
   );
 }
 

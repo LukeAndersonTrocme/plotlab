@@ -60,6 +60,23 @@ button:disabled { opacity: 0.5; cursor: default; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .app { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); height: 100vh; }
 .app > * { min-width: 0; }
+/* Edge knobs (#203): a hidden bar slides out past the window's edge by its own size (App.tsx
+   measures the top bar and the strip), so the canvas grows in the same frames. Once out it is
+   invisible as well as inert. The fallbacks are too big on purpose: an overshoot hides the same. */
+.app { overflow: clip; }
+header.top, aside.side, .app > .strip-wrap { transition: margin 0.25s ease, visibility 0s; }
+.app[data-hide-top] > header.top { margin-top: calc(-1 * var(--top-h, 100px)); }
+.app[data-hide-side] aside.side { margin-right: calc(-1 * var(--side-w)); }
+.app[data-hide-strip] > .strip-wrap { margin-bottom: calc(-1 * var(--strip-h, 100vh)); }
+.app[data-hide-top] > header.top, .app[data-hide-side] aside.side, .app[data-hide-strip] > .strip-wrap { visibility: hidden; transition: margin 0.25s ease, visibility 0s 0.25s; }
+/* The knobs: small tabs on each bar's inner edge, sticking into the canvas. They sit in the
+   canvas column, so they follow its edges as the bars slide. The strip's is at the right end,
+   clear of the floating tool row (bottom left) and the strip's resize grip (centre). */
+.edge-knob { position: absolute; z-index: 4; display: grid; place-items: center; padding: 0; border: 1px solid var(--line); background: var(--panel); color: var(--muted); }
+.edge-knob:hover { background: var(--chip); color: var(--ink); }
+.edge-knob[data-bar="top"] { top: 0; left: 50%; transform: translateX(-50%); width: 36px; height: 14px; border-top: 0; border-radius: 0 0 7px 7px; }
+.edge-knob[data-bar="side"] { right: 0; top: 50%; transform: translateY(-50%); width: 14px; height: 36px; border-right: 0; border-radius: 7px 0 0 7px; }
+.edge-knob[data-bar="strip"] { bottom: 0; right: 16px; width: 36px; height: 14px; border-bottom: 0; border-radius: 7px 7px 0 0; }
 
 /* Top bar: brand, project name, Back/Forward, modes, setup chip, checkpoints. */
 header.top { display: flex; align-items: center; gap: 12px; padding: 6px 16px; border-bottom: 1px solid var(--line); background: var(--panel); min-width: 0; overflow: hidden; }
@@ -156,7 +173,7 @@ details.more > summary { cursor: pointer; color: var(--accent); font-size: 13px;
 .num { width: 68px; }
 .unit { color: var(--muted); font-size: 12px; min-width: 18px; }
 .empty-stage { color: var(--muted); font-size: 13px; margin: 0 4px; }
-.view { display: flex; flex-direction: column; padding: 12px 16px; min-width: 0; background: var(--canvas-bg); }
+.view { position: relative; display: flex; flex-direction: column; padding: 12px 16px; min-width: 0; background: var(--canvas-bg); }
 .canvas-frame { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .drop-overlay {
   position: absolute; inset: 6px; z-index: 20; pointer-events: none;
@@ -295,7 +312,7 @@ button.icon.reset-one:hover { opacity: 1; }
 
 /* M3b: Checkpoints sidebar (right edge; a bottom drawer on phones, #46 does the rest) */
 header button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-.ckpt-sidebar { width: 212px; flex: none; display: flex; flex-direction: column; gap: 6px; padding: 10px; border-left: 1px solid var(--line); background: var(--panel); min-height: 0; }
+.ckpt-sidebar { position: relative; width: 212px; flex: none; display: flex; flex-direction: column; gap: 6px; padding: 10px; border-left: 1px solid var(--line); background: var(--panel); min-height: 0; }
 .ckpt-head { display: flex; justify-content: space-between; align-items: center; }
 .ckpt-save { width: 100%; }
 .ckpt-all { font-size: 13px; }

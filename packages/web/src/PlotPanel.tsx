@@ -251,6 +251,8 @@ export function PlotPanel(props: {
  * lines. Clicking a box shows only that pen; clicking it again, or All pens, shows them all.
  */
 export function PassStrip(props: {
+  /** The strip's id, for its edge knob's aria-controls. */
+  id?: string;
   boxes: PassBox[];
   thumbs: Record<string, Blob>;
   solo: string | null;
@@ -260,7 +262,7 @@ export function PassStrip(props: {
 }) {
   const n = props.boxes.length;
   return (
-    <section className="strip-wrap pass-strip" aria-label="Passes" style={{ "--thumb": `${props.size}px` } as CSSProperties}>
+    <section id={props.id} className="strip-wrap pass-strip" aria-label="Passes" style={{ "--thumb": `${props.size}px` } as CSSProperties}>
       <div className="strip-head">
         <strong>Passes</strong>
         <span className="strip-hint">

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { budgetOnlyChange, describeEntry, enterAt, exportFormats, loadRecipe, removeStep, sourceLabel, sourceStage, type AnyStep, type ExportFormat, type Recipe, type Source, type StageKind } from "@plotlab/engine";
 import { builtinMachines, exportDevice, getMachine } from "@plotlab/machines";
 import { createRegistry, presets } from "@plotlab/steps";
@@ -12,7 +12,7 @@ import { fitSolo, framePlot, passBoxes, soloPlot } from "./plotmode.ts";
 import { estimateDetails, setupSummary } from "./setup.ts";
 import { NoticeLine } from "./NoticeLine.tsx";
 import { canvasNotices } from "./notices.ts";
-import { ModeSwitch, SetupChip } from "./Shell.tsx";
+import { EdgeKnob, ModeSwitch, SetupChip } from "./Shell.tsx";
 import { canvasTarget, clickBox, lookingBand, compareTargetsOf, fitView, fromViewBlock, initialView, isPinned, openSetup, pin, readThumbSize, resizeThumbs, RESULT, select, selectedIndex, setCompare, setZoom, pictureSpan, presetView, afterTravel, type PresetMark, setInkMix, setMode, sidebarSteps, SOURCE, stepSelection, toggleCompare, toggleSelect, togglePin, toggleSolo, toViewBlock, writeThumbSize, type ViewState } from "./view.ts";
 import { Strip } from "./Strip.tsx";
 import { addAt, moveToGap } from "./gaps.ts";
@@ -54,6 +54,7 @@ import { recentProjects } from "./menu.ts";
 import { presetFromUrl } from "./presetUrl.ts";
 import { PresetGallery, type GalleryThumb } from "./PresetGallery.tsx";
 import { openImage, readView, SAMPLE_NAME, saveView, startSession } from "./session.ts";
+import { barsOf, readBars, toggleAll, toggleBar, writeBars, type Bar, type BarsHidden } from "./bars.ts";
 import { defaultLocalStorage, openLibrary, type Checkpoint, type Library, type ProjectStore, type Source as StoredSource } from "./storage/index.ts";
 
 const registry = createRegistry();
@@ -143,6 +144,48 @@ function Editor(props: { hidden: boolean }) {
   const [view, setView] = useState<ViewState>(() => resizeThumbs(initialView, readThumbSize(defaultLocalStorage() ?? null)));
   const viewRef = useRef(view);
   viewRef.current = view;
+  // Which bars are hidden, per mode (#203): this browser's choice, like the thumbnail size. Not
+  // in the recipe or the view block, so a new image or Start over leaves them as they are.
+  const [bars, setBars] = useState<BarsHidden>(() => readBars(defaultLocalStorage() ?? null));
+  useEffect(() => writeBars(defaultLocalStorage() ?? null, bars), [bars]);
+  /** Plot mode's strip shows only when the plot has layers. */
+  const passStrip = view.mode === "plot" && !!run.plot && run.plot.layers.length > 0;
+  /** The bars on screen in this mode (hidden or not): only these count for F. */
+  const present = barsOf(view.mode).filter((b) => b !== "strip" || view.mode === "design" || passStrip);
+  const barHidden = (b: Bar) => present.includes(b) && bars[view.mode][b];
+  const knobs = { top: useRef<HTMLButtonElement>(null), side: useRef<HTMLButtonElement>(null), strip: useRef<HTMLButtonElement>(null) };
+  /** F: hide every bar, or show them all; hiding them closes the Checkpoints panel too. */
+  const toggleBars = () => {
+    if (present.some((b) => !bars[view.mode][b])) setSidebar(false);
+    setBars(toggleAll(bars, view.mode, present));
+  };
+  // A hidden bar takes no focus: focus inside it moves to its knob first, then it turns inert.
+  useLayoutEffect(() => {
+    for (const b of BAR_ORDER) {
+      const el = document.getElementById(BAR_IDS[b]);
+      if (!el) continue;
+      const hide = barHidden(b);
+      if (hide && el.contains(document.activeElement)) knobs[b].current?.focus();
+      el.inert = hide;
+    }
+  });
+  // A hidden bar slides out by its own height (styles.css), so the canvas grows in the same frames.
+  const appRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const root = appRef.current;
+    if (!root) return;
+    const watched = ([[BAR_IDS.top, "--top-h"], [BAR_IDS.strip, "--strip-h"]] as const).flatMap(([id, prop]) => {
+      const el = document.getElementById(id);
+      return el ? [{ el, prop }] : [];
+    });
+    const measure = () => {
+      for (const w of watched) root.style.setProperty(w.prop, `${w.el.offsetHeight}px`);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    for (const w of watched) ro.observe(w.el);
+    return () => ro.disconnect();
+  }, [view.mode, passStrip]);
   const playback = usePlayback(view.mode === "plot");
   /** The live plot view (#188): Plot mode, Plotter target. */
   const liveActive = view.mode === "plot" && recipe.target.kind === "plotter";
@@ -535,8 +578,8 @@ function Editor(props: { hidden: boolean }) {
   // ⌘S saves a checkpoint, S shows the checkpoints, ⌘O opens a file, ⌘Z / ⇧⌘Z go Back / Forward (keys.ts).
   // While the preset gallery or shortcuts dialog is open only ⌘S works (Escape closes it).
   const [shortcuts, setShortcuts] = useState(false);
-  const keys = useRef({ back, forward, open: openPicker, save: () => void saveCheckpoint(), checkpoints: () => setSidebar((o) => !o), bars: () => {}, help: () => setShortcuts(true), modal: false, hidden: props.hidden });
-  keys.current = { back, forward, open: openPicker, save: () => void saveCheckpoint(), checkpoints: () => setSidebar((o) => !o), bars: () => {}, help: () => setShortcuts(true), modal: gallery !== null || shortcuts, hidden: props.hidden };
+  const keys = useRef({ back, forward, open: openPicker, save: () => void saveCheckpoint(), checkpoints: () => setSidebar((o) => !o), bars: toggleBars, help: () => setShortcuts(true), modal: false, hidden: props.hidden });
+  keys.current = { back, forward, open: openPicker, save: () => void saveCheckpoint(), checkpoints: () => setSidebar((o) => !o), bars: toggleBars, help: () => setShortcuts(true), modal: gallery !== null || shortcuts, hidden: props.hidden };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (keys.current.hidden) return;
@@ -858,7 +901,11 @@ function Editor(props: { hidden: boolean }) {
 
   return (
     <div
+      ref={appRef}
       className="app"
+      data-hide-top={barHidden("top") ? "" : undefined}
+      data-hide-side={barHidden("side") ? "" : undefined}
+      data-hide-strip={barHidden("strip") ? "" : undefined}
       onDragOver={(e) => e.preventDefault()}
       onDragEnter={(e) => {
         // Only files count: dragging a strip box carries no "Files" type, so it never lights the overlay.
@@ -905,7 +952,7 @@ function Editor(props: { hidden: boolean }) {
           if (f) void loadFile(f);
         }}
       />
-      <header className="top">
+      <header className="top" id={BAR_IDS.top}>
         <MainMenu
           onOpen={openPicker}
           recent={() => (library ? recentProjects(library, project?.id ?? null) : Promise.resolve([]))}
@@ -1151,9 +1198,21 @@ function Editor(props: { hidden: boolean }) {
             />
           )}
           </div>
+          {present.map((b) => (
+            <EdgeKnob
+              key={b}
+              bar={b}
+              label={b === "top" ? "Top bar" : b === "side" ? "Sidebar" : view.mode === "plot" ? "Passes" : "Step strip"}
+              shown={!barHidden(b)}
+              controls={BAR_IDS[b]}
+              onToggle={() => setBars((s) => toggleBar(s, view.mode, b))}
+              knobRef={knobs[b]}
+            />
+          ))}
         </section>
 
         <aside
+          id={BAR_IDS.side}
           className={`side${pinOver ? " pin-over" : ""}`}
           aria-label={view.mode === "design" ? "Steps" : view.mode === "page" ? "Page setup" : "Plot"}
           onDragOver={(e) => {
@@ -1289,6 +1348,7 @@ function Editor(props: { hidden: boolean }) {
       </main>
       {view.mode === "design" && (
         <Strip
+          id={BAR_IDS.strip}
           progress={run.busy ? run.progress : null}
           recipe={recipe}
           registry={registry}
@@ -1341,8 +1401,8 @@ function Editor(props: { hidden: boolean }) {
           hidden={hidden}
         />
       )}
-      {view.mode === "plot" && plot && plot.layers.length > 0 && (
-        <PassStrip boxes={passBoxes(plot, run.estimate)} thumbs={run.passThumbs} solo={solo} size={view.thumb} onSolo={(id) => changeView(toggleSolo(viewRef.current, id))} />
+      {passStrip && plot && (
+        <PassStrip id={BAR_IDS.strip} boxes={passBoxes(plot, run.estimate)} thumbs={run.passThumbs} solo={solo} size={view.thumb} onSolo={(id) => changeView(toggleSolo(viewRef.current, id))} />
       )}
       {!ready && (
         <div className="starting" role="status">
@@ -1360,6 +1420,10 @@ function Editor(props: { hidden: boolean }) {
     </div>
   );
 }
+
+/** The bars' ids (each knob's aria-controls), in the order their knobs are listed. */
+const BAR_IDS = { top: "top-bar", side: "side-bar", strip: "bottom-strip" } as const satisfies Record<Bar, string>;
+const BAR_ORDER: readonly Bar[] = ["top", "side", "strip"];
 
 /** A strip's chip and label: the source, or the step's place and name. */
 const bandOption = (b: StripBox): BandOption => ({ key: b.key, label: b.index < 0 ? "Source" : `${b.index + 1} · ${b.title}${b.enabled ? "" : " (off)"}` });

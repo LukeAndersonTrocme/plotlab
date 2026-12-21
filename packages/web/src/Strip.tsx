@@ -81,6 +81,8 @@ export function Thumb(props: { png: Blob | undefined }) {
  * says where it went.
  */
 export function Strip(props: {
+  /** The strip's id, for its edge knob's aria-controls. */
+  id?: string;
   recipe: Recipe;
   registry: StepRegistry;
   boxes: StripBox[];
@@ -234,7 +236,7 @@ export function Strip(props: {
   };
 
   return (
-    <section className={`strip-wrap${drag ? " dragging" : ""}`} aria-label="Recipe steps" style={{ "--thumb": `${props.size}px`, "--thumb-base": `${props.size}px` } as CSSProperties}>
+    <section id={props.id} className={`strip-wrap${drag ? " dragging" : ""}`} aria-label="Recipe steps" style={{ "--thumb": `${props.size}px`, "--thumb-base": `${props.size}px` } as CSSProperties}>
       <div
         className="strip-grip"
         role="separator"

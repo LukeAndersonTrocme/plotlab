@@ -149,7 +149,7 @@ try {
   await page.waitForSelector(dlg, { timeout: 5_000 }).catch(() => {});
   check(!!(await page.$(dlg)), "? opens the shortcuts dialog");
   const rows = await page.$$eval(`${dlg} tr`, (els) => els.map((e) => e.querySelector("kbd")?.textContent));
-  check(rows.length === 8 && ["⌘O", "Ctrl+O"].includes(rows[0]), `the dialog has 8 rows, first ${rows[0]} (${rows.length})`);
+  check(rows.length === 9 && ["⌘O", "Ctrl+O"].includes(rows[0]), `the dialog has 9 rows (F included), first ${rows[0]} (${rows.length})`);
   check(await page.evaluate((s) => !!document.activeElement?.closest(s), dlg), "the focus moves into the dialog");
   await page.keyboard.press("Escape");
   check(!(await page.$(dlg)), "Escape closes the dialog");
