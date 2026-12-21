@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Texture swatch</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<svg width="{{w}}" height="{{h}}" viewBox="{{vb}}" aria-hidden="true" style="display: block">
+<defs>
+<pattern id="{{pid}}" patternUnits="userSpaceOnUse" width="{{g.tile}}" height="{{g.tile}}" patternTransform="{{g.rot}}">
+<rect width="{{g.tile}}" height="{{g.tile}}" fill="#fffdf8"></rect>
+<sc-for list="{{g.rects}}" as="r" hint-placeholder-count="1"><rect x="{{r.x}}" y="{{r.y}}" width="{{r.w}}" height="{{r.h}}" fill="#1d1d1b"></rect></sc-for>
+<sc-for list="{{g.circles}}" as="c" hint-placeholder-count="1"><circle cx="{{c.cx}}" cy="{{c.cy}}" r="{{c.r}}" fill="#1d1d1b"></circle></sc-for>
+</pattern>
+</defs>
+<rect width="{{w}}" height="{{h}}" fill="{{fill}}"></rect>
+</svg>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"texture":{"editor":"enum","options":["paper","stipple","dots","dither","lines","cross","solid"],"default":"lines"},"tone":{"editor":"range","min":0,"max":1,"step":0.05,"default":0.5},"w":{"editor":null},"h":{"editor":null},"$preview":{"width":120,"height":60}}'>
+class Component extends DCLogic {
+  gen(tex, t) {
+    if (tex === 'solid') return { tile: 10, rot: 'rotate(0)', rects: [{ x: 0, y: 0, w: 10, h: 10 }], circles: [] };
+    if (tex === 'lines' || tex === 'cross') {
+      const s = +(2.6 + (1 - t) * 8).toFixed(2);
+      const r = [{ x: 0, y: 0, w: s, h: 1.1 }];
+      if (tex === 'cross') r.push({ x: 0, y: 0, w: 1.1, h: s });
+      return { tile: s, rot: 'rotate(45)', rects: r, circles: [] };
+    }
+    if (tex === 'dots') return { tile: 6, rot: 'rotate(45)', rects: [], circles: [{ cx: 3, cy: 3, r: +(0.5 + t * 2.2).toFixed(2) }] };
+    if (tex === 'stipple') {
+      let s = 7; const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+      const n = Math.round(3 + t * 70); const c = [];
+      for (let k = 0; k < n; k++) c.push({ cx: +(rnd() * 24).toFixed(1), cy: +(rnd() * 24).toFixed(1), r: 0.75 });
+      return { tile: 24, rot: 'rotate(0)', rects: [], circles: c };
+    }
+    if (tex === 'dither') {
+      const B = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]; const r = [];
+      B.forEach((v, k) => { if ((v + 0.5) / 16 < t) r.push({ x: (k % 4) * 2, y: Math.floor(k / 4) * 2, w: 2, h: 2 }); });
+      return { tile: 8, rot: 'rotate(0)', rects: r, circles: [] };
+    }
+    return { tile: 10, rot: 'rotate(0)', rects: [], circles: [] };
+  }
+  renderVals() {
+    const tex = this.props.texture ?? 'lines';
+    const tone = Number(this.props.tone ?? 0.5);
+    const w = Math.max(1, Math.round(Number(this.props.w ?? 120)));
+    const h = Math.max(1, Math.round(Number(this.props.h ?? 60)));
+    const pid = 'sw-' + tex + '-' + Math.round(tone * 100);
+    return { w, h, vb: '0 0 ' + w + ' ' + h, pid, fill: 'url(#' + pid + ')', g: this.gen(tex, tone) };
+  }
+}
+</script>
+</body>
+</html>

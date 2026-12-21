@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A · Ramp strip</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#2f5d8a}a:hover{color:#1f4266}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #2f5d8a;outline-offset:2px}
+</style>
+</helmet>
+<div style="width: 1040px; height: 700px; display: flex; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; color: #1d1d1b; font-size: 13px; background: #f4f2ee">
+<div style="width: 620px; background: #e6e2da; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px">
+<div style="font-size: 12px; color: #5c5951">Preview · test card · {{N}} bands · the dashed ring is the selected zone</div>
+<div style="box-shadow: 0 2px 10px rgba(30,25,15,0.16)">
+<dc-import name="Drawing" bands="{{drawBands}}" hl="{{hl}}" hint-size="520px,520px"></dc-import>
+</div>
+</div>
+<div style="width: 420px; box-sizing: border-box; padding: 16px; overflow: auto">
+<div style="background: #ffffff; border: 1px solid #dedad2; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; justify-content: space-between">
+<h1 style="margin: 0; font-size: 15px; font-weight: 650">Fill</h1>
+<span style="font-size: 11px; color: #6b6860; background: #ebe7df; border-radius: 999px; padding: 2px 8px">A · ramp strip</span>
+</div>
+<label style="display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 12px; color: #6b6860">Fill with</span>
+<select style="font: inherit; padding: 6px 8px; border: 1px solid #dedad2; border-radius: 6px; background: #fff">
+<option>Mixed by tone</option>
+<option>Lines (hatching)</option>
+<option>Dots</option>
+<option>Stipple</option>
+</select>
+</label>
+<label style="display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 12px; color: #6b6860">Bands: <strong style="color: #1d1d1b">{{N}}</strong> (lives in Levels; here to try)</span>
+<input type="range" min="2" max="12" step="1" value="{{N}}" onChange="{{setN}}" style="width: 100%">
+</label>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 12px; color: #6b6860">Texture by tone: click a zone, drag an edge</span>
+<div style="position: relative; width: 316px; height: 16px">
+<sc-for list="{{ticks}}" as="t" hint-placeholder-count="6">
+<span style="{{t.style}}">{{t.label}}</span>
+</sc-for>
+</div>
+<div style="position: relative; width: 316px; height: 56px; border: 1px solid #c9c3b8; border-radius: 4px; background: #fffdf8">
+<sc-for list="{{zones}}" as="z" hint-placeholder-count="4">
+<button aria-label="{{z.label}}" onClick="{{z.pick}}" style="{{z.style}}">
+<dc-import name="Swatch" texture="{{z.t}}" tone="{{z.mid}}" w="{{z.w}}" h="56" hint-size="80px,56px"></dc-import>
+</button>
+</sc-for>
+<sc-for list="{{handles}}" as="h" hint-placeholder-count="3">
+<button aria-label="{{h.label}}" onPointerDown="{{h.down}}" onPointerMove="{{h.move}}" onPointerUp="{{h.up}}" onKeyDown="{{h.key}}" style="{{h.style}}"><span style="display: block; width: 4px; height: 68px; margin: 0 auto; background: #1d1d1b; border-radius: 2px; box-shadow: 0 0 0 2px #fffdf8"></span></button>
+</sc-for>
+</div>
+<div style="position: relative; width: 316px; height: 8px">
+<sc-for list="{{edges}}" as="e" hint-placeholder-count="5">
+<span style="{{e.style}}"></span>
+</sc-for>
+</div>
+<div style="width: 316px; display: flex; justify-content: space-between; font-size: 11px; color: #6b6860"><span>Light</span><span>Band edges</span><span>Dark</span></div>
+</div>
+<div style="border-top: 1px solid #dedad2; padding-top: 12px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px">
+<strong style="font-size: 13px">{{selTitle}}</strong>
+<span style="font-size: 12px; color: #6b6860">{{selBands}}</span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px">
+<sc-for list="{{chips}}" as="c" hint-placeholder-count="7">
+<button onClick="{{c.pick}}" aria-pressed="{{c.on}}" style="{{c.style}}">
+<dc-import name="Swatch" texture="{{c.id}}" tone="0.55" w="70" h="26" hint-size="70px,26px"></dc-import>
+<span style="font-size: 11px">{{c.label}}</span>
+</button>
+</sc-for>
+</div>
+<div style="display: flex; gap: 6px">
+<button onClick="{{split}}" style="font: inherit; font-size: 12px; padding: 6px 10px; border: 1px solid #dedad2; border-radius: 6px; background: #fff; cursor: pointer">Split zone</button>
+<button onClick="{{merge}}" style="font: inherit; font-size: 12px; padding: 6px 10px; border: 1px solid #dedad2; border-radius: 6px; background: #fff; cursor: pointer">Merge with next</button>
+</div>
+<div style="display: flex; justify-content: space-between; padding: 8px 10px; background: #f4f2ee; border-radius: 6px; font-size: 12px">
+<span>{{selTexLabel}} settings ▸</span><span style="color: #6b6860">{{selSettings}}</span>
+</div>
+</div>
+<div style="background: #f4f2ee; border-radius: 6px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; font-size: 11px; line-height: 1.45">
+<span style="color: #6b6860">Saved in the recipe (tone ranges)</span>
+<span>{{stored}}</span>
+<span style="color: #6b6860; margin-top: 2px">What each band gets at {{N}} bands</span>
+<span>{{atN}}</span>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1040,"height":700}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = {
+      N: 6, sel: 1,
+      segs: [{ a: 0, b: 0.18, t: 'paper' }, { a: 0.18, b: 0.42, t: 'stipple' }, { a: 0.42, b: 0.78, t: 'lines' }, { a: 0.78, b: 1, t: 'solid' }],
+    };
+    this.dragK = null;
+  }
+  texList() {
+    return [
+      { id: 'paper', label: 'Paper', set: 'nothing drawn' },
+      { id: 'stipple', label: 'Stipple', set: 'spacing 1 mm · even out 5' },
+      { id: 'dots', label: 'Dots', set: 'dot size 0.6 mm' },
+      { id: 'dither', label: 'Dither', set: 'Bayer 4 · cell 1 mm' },
+      { id: 'lines', label: 'Lines', set: 'spacing 0.6–3 mm · 45°' },
+      { id: 'cross', label: 'Cross-hatch', set: 'spacing 0.6–3 mm · 45°/135°' },
+      { id: 'solid', label: 'Solid', set: 'pen width · 45°' },
+    ];
+  }
+  lab(id) { const x = this.texList().find((t) => t.id === id); return x ? x.label : id; }
+  pct(x) { return Math.round(x * 100) + '%'; }
+  bandsOf(N, segs) {
+    const out = [];
+    for (let j = 0; j < N; j++) {
+      const mid = (j + 0.5) / N;
+      const s = segs.find((s) => mid >= s.a && mid < s.b) || segs[segs.length - 1];
+      out.push({ i: j + 1, mid, tex: s.t });
+    }
+    return out;
+  }
+  moveCut(k, x) {
+    const segs = this.state.segs.map((s) => Object.assign({}, s));
+    const lo = segs[k].a + 0.02, hi = segs[k + 1].b - 0.02;
+    const v = Math.round(Math.min(hi, Math.max(lo, x)) * 100) / 100;
+    segs[k].b = v; segs[k + 1].a = v;
+    this.setState({ segs });
+  }
+  renderVals() {
+    const W = 316;
+    const { N, segs } = this.state;
+    const sel = Math.min(this.state.sel, segs.length - 1);
+    const bands = this.bandsOf(N, segs);
+    const cur = segs[sel];
+    const inSel = bands.filter((b) => b.mid >= cur.a && b.mid < cur.b || (sel === segs.length - 1 && b.mid >= cur.a));
+    const zones = segs.map((s, k) => ({
+      t: s.t, mid: (s.a + s.b) / 2, w: Math.max(1, (s.b - s.a) * W),
+      label: 'Zone ' + (k + 1) + ', ' + this.pct(s.a) + ' to ' + this.pct(s.b) + ' dark, ' + this.lab(s.t),
+      style: 'position: absolute; top: 0; left: ' + (s.a * W) + 'px; width: ' + ((s.b - s.a) * W) + 'px; height: 56px; padding: 0; border: 0; background: #fffdf8; cursor: pointer; overflow: hidden; z-index: ' + (k === sel ? 1 : 0) + '; outline: ' + (k === sel ? '3px solid #2f5d8a' : 'none') + '; outline-offset: -3px',
+      pick: () => this.setState({ sel: k }),
+    }));
+    const handles = segs.slice(0, -1).map((s, k) => ({
+      label: 'Edge between zone ' + (k + 1) + ' and ' + (k + 2) + ', at ' + this.pct(s.b) + ' dark. Arrow keys move it.',
+      style: 'position: absolute; top: -6px; left: ' + (s.b * W - 10) + 'px; width: 20px; height: 68px; padding: 0; border: 0; background: transparent; cursor: ew-resize; touch-action: none; z-index: 2',
+      down: (e) => { e.currentTarget.setPointerCapture(e.pointerId); this.dragK = k; },
+      move: (e) => {
+        if (this.dragK !== k) return;
+        const r = e.currentTarget.parentElement.getBoundingClientRect();
+        this.moveCut(k, (e.clientX - r.left) / r.width);
+      },
+      up: () => { this.dragK = null; },
+      key: (e) => {
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); this.moveCut(k, s.b + (e.key === 'ArrowLeft' ? -0.01 : 0.01)); }
+      },
+    }));
+    const ticks = bands.map((b) => ({ label: b.i, style: 'position: absolute; top: 0; width: 16px; text-align: center; font-size: 11px; color: #6b6860; left: ' + (b.mid * W - 8) + 'px' }));
+    const edges = [];
+    for (let j = 0; j <= N; j++) edges.push({ style: 'position: absolute; top: 0; width: 1px; height: 8px; background: #8a857b; left: ' + Math.min(W - 1, j / N * W) + 'px' });
+    const chips = this.texList().map((x) => ({
+      id: x.id, label: x.label, on: x.id === cur.t ? 'true' : 'false',
+      style: 'font: inherit; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 5px 4px; border-radius: 6px; background: #fff; cursor: pointer; overflow: hidden; border: ' + (x.id === cur.t ? '2px solid #2f5d8a' : '1px solid #dedad2'),
+      pick: () => { const s2 = segs.map((s) => Object.assign({}, s)); s2[sel].t = x.id; this.setState({ segs: s2 }); },
+    }));
+    const tx = this.texList().find((t) => t.id === cur.t);
+    return {
+      N, zones, handles, ticks, edges, chips,
+      drawBands: bands.map((b) => ({ i: b.i, mid: b.mid, tex: b.tex })),
+      hl: inSel.map((b) => b.i),
+      setN: (e) => this.setState({ N: Number(e.target.value) }),
+      selTitle: 'Zone ' + (sel + 1) + ' · ' + this.pct(cur.a) + '–' + this.pct(cur.b) + ' dark',
+      selBands: inSel.length ? 'band' + (inSel.length > 1 ? 's ' : ' ') + inSel.map((b) => b.i).join(', ') : 'no band lands here at ' + N,
+      selTexLabel: tx ? tx.label : cur.t, selSettings: tx ? tx.set : '',
+      split: () => {
+        const s2 = segs.map((s) => Object.assign({}, s)); const s = s2[sel];
+        if (s.b - s.a < 0.06) return;
+        const m = Math.round((s.a + s.b) / 2 * 100) / 100;
+        s2.splice(sel, 1, { a: s.a, b: m, t: s.t }, { a: m, b: s.b, t: s.t });
+        this.setState({ segs: s2, sel: sel + 1 });
+      },
+      merge: () => {
+        if (sel >= segs.length - 1) return;
+        const s2 = segs.map((s) => Object.assign({}, s));
+        s2[sel].b = s2[sel + 1].b; s2.splice(sel + 1, 1);
+        this.setState({ segs: s2 });
+      },
+      stored: segs.map((s) => this.pct(s.a) + '–' + this.pct(s.b) + ' ' + this.lab(s.t)).join(' · '),
+      atN: bands.map((b) => b.i + ' ' + this.lab(b.tex)).join(' · '),
+    };
+  }
+}
+</script>
+</body>
+</html>

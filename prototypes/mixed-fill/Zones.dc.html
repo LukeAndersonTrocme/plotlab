@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>B · Zone list</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#2f5d8a}a:hover{color:#1f4266}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #2f5d8a;outline-offset:2px}
+</style>
+</helmet>
+<div style="width: 1040px; height: 700px; display: flex; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; color: #1d1d1b; font-size: 13px; background: #f4f2ee">
+<div style="width: 620px; background: #e6e2da; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px">
+<div style="font-size: 12px; color: #5c5951">Preview · test card · {{N}} bands · hover a zone to ring its bands</div>
+<div style="box-shadow: 0 2px 10px rgba(30,25,15,0.16)">
+<dc-import name="Drawing" bands="{{drawBands}}" hl="{{hl}}" hint-size="520px,520px"></dc-import>
+</div>
+</div>
+<div style="width: 420px; box-sizing: border-box; padding: 16px; overflow: auto">
+<div style="background: #ffffff; border: 1px solid #dedad2; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; justify-content: space-between">
+<h1 style="margin: 0; font-size: 15px; font-weight: 650">Fill</h1>
+<span style="font-size: 11px; color: #6b6860; background: #ebe7df; border-radius: 999px; padding: 2px 8px">B · zone list</span>
+</div>
+<label style="display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 12px; color: #6b6860">Fill with</span>
+<select style="font: inherit; padding: 6px 8px; border: 1px solid #dedad2; border-radius: 6px; background: #fff">
+<option>Mixed by tone</option>
+<option>Lines (hatching)</option>
+<option>Dots</option>
+<option>Stipple</option>
+</select>
+</label>
+<label style="display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 12px; color: #6b6860">Bands: <strong style="color: #1d1d1b">{{N}}</strong> (lives in Levels; here to try)</span>
+<input type="range" min="2" max="12" step="1" value="{{N}}" onChange="{{setN}}" style="width: 100%">
+</label>
+<div style="display: flex; justify-content: space-between; font-size: 12px; color: #6b6860"><span>Lightest first</span><span>{{zoneCount}} zones</span></div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<sc-for list="{{rows}}" as="z" hint-placeholder-count="4">
+<div onMouseEnter="{{z.enter}}" onMouseLeave="{{leave}}" style="{{z.style}}">
+<div style="border: 1px solid #c9c3b8; border-radius: 4px; overflow: hidden; flex: none">
+<dc-import name="Swatch" texture="{{z.t}}" tone="{{z.mid}}" w="56" h="48" hint-size="56px,48px"></dc-import>
+</div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; gap: 6px; align-items: center">
+<select aria-label="{{z.texAria}}" value="{{z.t}}" onChange="{{z.setTex}}" style="font: inherit; font-size: 12px; padding: 3px 4px; border: 1px solid #dedad2; border-radius: 5px; background: #fff; flex: 1">
+<sc-for list="{{opts}}" as="o" hint-placeholder-count="7"><option value="{{o.id}}">{{o.label}}</option></sc-for>
+</select>
+<button aria-label="{{z.splitAria}}" onClick="{{z.split}}" style="font: inherit; font-size: 11px; padding: 3px 7px; border: 1px solid #dedad2; border-radius: 5px; background: #fff; cursor: pointer">Split</button>
+<button aria-label="{{z.removeAria}}" onClick="{{z.remove}}" disabled="{{z.only}}" style="font: inherit; font-size: 13px; width: 26px; height: 24px; padding: 0; border: 1px solid #dedad2; border-radius: 5px; background: #fff; cursor: pointer">×</button>
+</div>
+<div style="display: flex; gap: 6px; align-items: center; font-size: 11px; color: #6b6860">
+<span style="width: 74px; flex: none">{{z.rangeText}}</span>
+<input type="range" min="1" max="99" step="1" aria-label="{{z.edgeAria}}" value="{{z.toVal}}" onChange="{{z.setTo}}" disabled="{{z.last}}" style="flex: 1; min-width: 0">
+</div>
+<span style="font-size: 11px; color: #6b6860">{{z.bandsText}}</span>
+</div>
+</div>
+</sc-for>
+</div>
+<div style="background: #f4f2ee; border-radius: 6px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; font-size: 11px; line-height: 1.45">
+<span style="color: #6b6860">Saved in the recipe (tone ranges)</span>
+<span>{{stored}}</span>
+<span style="color: #6b6860; margin-top: 2px">What each band gets at {{N}} bands</span>
+<span>{{atN}}</span>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1040,"height":700}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = {
+      N: 6, hover: null,
+      segs: [{ a: 0, b: 0.18, t: 'paper' }, { a: 0.18, b: 0.42, t: 'stipple' }, { a: 0.42, b: 0.78, t: 'lines' }, { a: 0.78, b: 1, t: 'solid' }],
+    };
+  }
+  texList() {
+    return [
+      { id: 'paper', label: 'Paper' }, { id: 'stipple', label: 'Stipple' }, { id: 'dots', label: 'Dots' },
+      { id: 'dither', label: 'Dither' }, { id: 'lines', label: 'Lines' }, { id: 'cross', label: 'Cross-hatch' }, { id: 'solid', label: 'Solid' },
+    ];
+  }
+  lab(id) { const x = this.texList().find((t) => t.id === id); return x ? x.label : id; }
+  pct(x) { return Math.round(x * 100) + '%'; }
+  bandsOf(N, segs) {
+    const out = [];
+    for (let j = 0; j < N; j++) {
+      const mid = (j + 0.5) / N;
+      const s = segs.find((s) => mid >= s.a && mid < s.b) || segs[segs.length - 1];
+      out.push({ i: j + 1, mid, tex: s.t });
+    }
+    return out;
+  }
+  copy() { return this.state.segs.map((s) => Object.assign({}, s)); }
+  renderVals() {
+    const { N, segs, hover } = this.state;
+    const bands = this.bandsOf(N, segs);
+    const inSeg = (s, k) => bands.filter((b) => b.mid >= s.a && (b.mid < s.b || k === segs.length - 1));
+    const rows = segs.map((s, k) => {
+      const bs = inSeg(s, k);
+      return {
+        t: s.t, mid: (s.a + s.b) / 2, only: segs.length === 1, last: k === segs.length - 1,
+        toVal: Math.round(s.b * 100),
+        rangeText: this.pct(s.a) + '–' + this.pct(s.b) + ' dark',
+        bandsText: bs.length ? (bs.length > 1 ? 'Bands ' : 'Band ') + bs.map((b) => b.i).join(', ') : 'No band at ' + N + ' bands (kept for later)',
+        texAria: 'Texture for zone ' + (k + 1), splitAria: 'Split zone ' + (k + 1), removeAria: 'Remove zone ' + (k + 1),
+        edgeAria: 'Darkest edge of zone ' + (k + 1),
+        style: 'display: flex; gap: 10px; align-items: center; padding: 8px; border-radius: 8px; border: 1px solid ' + (hover === k ? '#2f5d8a' : '#dedad2') + '; background: ' + (hover === k ? '#e8f0f8' : '#fff'),
+        enter: () => this.setState({ hover: k }),
+        setTex: (e) => { const s2 = this.copy(); s2[k].t = e.target.value; this.setState({ segs: s2 }); },
+        setTo: (e) => {
+          const s2 = this.copy(); if (k >= s2.length - 1) return;
+          const v = Math.min(s2[k + 1].b - 0.02, Math.max(s2[k].a + 0.02, Number(e.target.value) / 100));
+          s2[k].b = v; s2[k + 1].a = v; this.setState({ segs: s2 });
+        },
+        split: () => {
+          const s2 = this.copy(); const c = s2[k]; if (c.b - c.a < 0.06) return;
+          const m = Math.round((c.a + c.b) / 2 * 100) / 100;
+          s2.splice(k, 1, { a: c.a, b: m, t: c.t }, { a: m, b: c.b, t: c.t }); this.setState({ segs: s2 });
+        },
+        remove: () => {
+          const s2 = this.copy(); if (s2.length < 2) return;
+          if (k > 0) s2[k - 1].b = s2[k].b; else s2[1].a = 0;
+          s2.splice(k, 1); this.setState({ segs: s2, hover: null });
+        },
+      };
+    });
+    const hl = hover !== null && segs[hover] ? inSeg(segs[hover], hover).map((b) => b.i) : [];
+    return {
+      N, rows, hl, opts: this.texList(), zoneCount: segs.length,
+      drawBands: bands.map((b) => ({ i: b.i, mid: b.mid, tex: b.tex })),
+      setN: (e) => this.setState({ N: Number(e.target.value) }),
+      leave: () => this.setState({ hover: null }),
+      stored: segs.map((s) => this.pct(s.a) + '–' + this.pct(s.b) + ' ' + this.lab(s.t)).join(' · '),
+      atN: bands.map((b) => b.i + ' ' + this.lab(b.tex)).join(' · '),
+    };
+  }
+}
+</script>
+</body>
+</html>

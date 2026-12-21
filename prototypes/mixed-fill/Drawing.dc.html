@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fill preview</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<svg width="520" height="520" viewBox="0 0 520 520" role="img" aria-label="Preview of the fill on a test card, one shape per band" style="display: block; background: #fffdf8">
+<defs>
+<sc-for list="{{pats}}" as="p" hint-placeholder-count="6">
+<pattern id="{{p.id}}" patternUnits="userSpaceOnUse" width="{{p.tile}}" height="{{p.tile}}" patternTransform="{{p.rot}}">
+<rect width="{{p.tile}}" height="{{p.tile}}" fill="#fffdf8"></rect>
+<sc-for list="{{p.rects}}" as="r" hint-placeholder-count="1"><rect x="{{r.x}}" y="{{r.y}}" width="{{r.w}}" height="{{r.h}}" fill="#1d1d1b"></rect></sc-for>
+<sc-for list="{{p.circles}}" as="c" hint-placeholder-count="1"><circle cx="{{c.cx}}" cy="{{c.cy}}" r="{{c.r}}" fill="#1d1d1b"></circle></sc-for>
+</pattern>
+</sc-for>
+</defs>
+<sc-for list="{{shapes}}" as="s" hint-placeholder-count="6">
+<circle cx="{{s.cx}}" cy="{{s.cy}}" r="{{s.r}}" fill="{{s.fill}}" stroke="#c9c3b8" stroke-width="0.75" onClick="{{s.pick}}" style="{{s.cursor}}"></circle>
+</sc-for>
+<sc-for list="{{ringRects}}" as="q" hint-placeholder-count="0">
+<rect x="4" y="4" width="512" height="512" fill="none" stroke="#2f5d8a" stroke-width="4" stroke-dasharray="8 5" pointer-events="none"></rect>
+</sc-for>
+<sc-for list="{{rings}}" as="q" hint-placeholder-count="0">
+<circle cx="{{q.cx}}" cy="{{q.cy}}" r="{{q.r}}" fill="none" stroke="#2f5d8a" stroke-width="4" stroke-dasharray="8 5" pointer-events="none"></circle>
+</sc-for>
+</svg>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"bands":{"editor":null},"hl":{"editor":null},"onPick":{"editor":null},"$preview":{"width":520,"height":520}}'>
+class Component extends DCLogic {
+  gen(tex, t) {
+    if (tex === 'solid') return { tile: 10, rot: 'rotate(0)', rects: [{ x: 0, y: 0, w: 10, h: 10 }], circles: [] };
+    if (tex === 'lines' || tex === 'cross') {
+      const s = +(2.6 + (1 - t) * 8).toFixed(2);
+      const r = [{ x: 0, y: 0, w: s, h: 1.1 }];
+      if (tex === 'cross') r.push({ x: 0, y: 0, w: 1.1, h: s });
+      return { tile: s, rot: 'rotate(45)', rects: r, circles: [] };
+    }
+    if (tex === 'dots') return { tile: 6, rot: 'rotate(45)', rects: [], circles: [{ cx: 3, cy: 3, r: +(0.5 + t * 2.2).toFixed(2) }] };
+    if (tex === 'stipple') {
+      let s = 7; const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+      const n = Math.round(3 + t * 70); const c = [];
+      for (let k = 0; k < n; k++) c.push({ cx: +(rnd() * 24).toFixed(1), cy: +(rnd() * 24).toFixed(1), r: 0.75 });
+      return { tile: 24, rot: 'rotate(0)', rects: [], circles: c };
+    }
+    if (tex === 'dither') {
+      const B = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]; const r = [];
+      B.forEach((v, k) => { if ((v + 0.5) / 16 < t) r.push({ x: (k % 4) * 2, y: Math.floor(k / 4) * 2, w: 2, h: 2 }); });
+      return { tile: 8, rot: 'rotate(0)', rects: r, circles: [] };
+    }
+    return { tile: 10, rot: 'rotate(0)', rects: [], circles: [] };
+  }
+  geom(i, N) {
+    if (i === 1) return { cx: 260, cy: 260, r: 380 };
+    const f = (i - 1) / N;
+    return { cx: +(250 + 70 * f).toFixed(1), cy: +(245 + 75 * f).toFixed(1), r: +(238 * (1 - f) + 14).toFixed(1) };
+  }
+  renderVals() {
+    const sample = ['paper', 'stipple', 'stipple', 'lines', 'lines', 'solid'];
+    const bands = this.props.bands ?? sample.map((t, j) => ({ i: j + 1, mid: (j + 0.5) / 6, tex: t }));
+    const N = bands.length;
+    const hl = this.props.hl ?? [];
+    const pick = this.props.onPick;
+    const pats = bands.map((b) => Object.assign({ id: 'dp-' + b.i }, this.gen(b.tex, b.mid)));
+    const shapes = bands.map((b) => Object.assign({}, this.geom(b.i, N), {
+      fill: 'url(#dp-' + b.i + ')',
+      cursor: pick ? 'cursor: pointer' : '',
+      pick: () => { if (pick) pick(b.i); },
+    }));
+    const rings = hl.filter((i) => i > 1 && i <= N).map((i) => this.geom(i, N));
+    const ringRects = hl.indexOf(1) >= 0 ? [{ k: 1 }] : [];
+    return { pats, shapes, rings, ringRects };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>C · Pick by band, saved as tones</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#2f5d8a}a:hover{color:#1f4266}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #2f5d8a;outline-offset:2px}
+</style>
+</helmet>
+<div style="width: 1040px; height: 700px; display: flex; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; color: #1d1d1b; font-size: 13px; background: #f4f2ee">
+<div style="width: 620px; background: #e6e2da; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px">
+<div style="font-size: 12px; color: #5c5951">Click a band in the picture to paint it with the brush</div>
+<div style="box-shadow: 0 2px 10px rgba(30,25,15,0.16)">
+<dc-import name="Drawing" bands="{{drawBands}}" hl="{{hl}}" on-pick="{{paintWithBrush}}" hint-size="520px,520px"></dc-import>
+</div>
+</div>
+<div style="width: 420px; box-sizing: border-box; padding: 16px; overflow: auto">
+<div style="background: #ffffff; border: 1px solid #dedad2; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; justify-content: space-between">
+<h1 style="margin: 0; font-size: 15px; font-weight: 650">Fill</h1>
+<span style="font-size: 11px; color: #6b6860; background: #ebe7df; border-radius: 999px; padding: 2px 8px">C · by band, saved as tones</span>
+</div>
+<label style="display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 12px; color: #6b6860">Bands: <strong style="color: #1d1d1b">{{N}}</strong> (lives in Levels; here to try)</span>
+<input type="range" min="2" max="12" step="1" value="{{N}}" onChange="{{setN}}" style="width: 100%">
+</label>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 12px; color: #6b6860">Brush</span>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px">
+<sc-for list="{{brushes}}" as="c" hint-placeholder-count="7">
+<button onClick="{{c.pick}}" aria-pressed="{{c.on}}" style="{{c.style}}">
+<dc-import name="Swatch" texture="{{c.id}}" tone="0.55" w="70" h="18" hint-size="70px,18px"></dc-import>
+<span style="font-size: 11px">{{c.label}}</span>
+</button>
+</sc-for>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px; max-height: 214px; overflow: auto; border-top: 1px solid #dedad2; padding-top: 8px">
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="6">
+<div onMouseEnter="{{r.enter}}" onMouseLeave="{{leave}}" style="{{r.style}}">
+<span aria-hidden="true" style="{{r.grey}}"></span>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 12px; font-weight: 600">Band {{r.i}} <span style="font-weight: 400; color: #6b6860">· {{r.range}}</span></span>
+<sc-if value="{{r.spans}}" hint-placeholder-val="{{ false }}"><span style="font-size: 11px; color: #8a5a00">crosses an edge; its middle decides</span></sc-if>
+</div>
+<div style="border: 1px solid #c9c3b8; border-radius: 3px; overflow: hidden; flex: none">
+<dc-import name="Swatch" texture="{{r.tex}}" tone="{{r.mid}}" w="44" h="22" hint-size="44px,22px"></dc-import>
+</div>
+<select aria-label="{{r.aria}}" value="{{r.tex}}" onChange="{{r.set}}" style="font: inherit; font-size: 12px; padding: 3px 4px; border: 1px solid #dedad2; border-radius: 5px; background: #fff; width: 104px">
+<sc-for list="{{opts}}" as="o" hint-placeholder-count="7"><option value="{{o.id}}">{{o.label}}</option></sc-for>
+</select>
+</div>
+</sc-for>
+</div>
+<div style="background: #f4f2ee; border-radius: 6px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; font-size: 11px; line-height: 1.45">
+<span style="color: #6b6860">Saved in the recipe (tone ranges)</span>
+<span>{{stored}}</span>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1040,"height":700}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = {
+      N: 6, brush: 'stipple', hover: null,
+      segs: [{ a: 0, b: 1 / 6, t: 'paper' }, { a: 1 / 6, b: 0.5, t: 'stipple' }, { a: 0.5, b: 5 / 6, t: 'lines' }, { a: 5 / 6, b: 1, t: 'solid' }],
+    };
+  }
+  texList() {
+    return [
+      { id: 'paper', label: 'Paper' }, { id: 'stipple', label: 'Stipple' }, { id: 'dots', label: 'Dots' },
+      { id: 'dither', label: 'Dither' }, { id: 'lines', label: 'Lines' }, { id: 'cross', label: 'Cross-hatch' }, { id: 'solid', label: 'Solid' },
+    ];
+  }
+  lab(id) { const x = this.texList().find((t) => t.id === id); return x ? x.label : id; }
+  pct(x) { return Math.round(x * 100) + '%'; }
+  cutAt(segs, x) {
+    const out = [];
+    segs.forEach((s) => {
+      if (x > s.a + 1e-6 && x < s.b - 1e-6) { out.push({ a: s.a, b: x, t: s.t }, { a: x, b: s.b, t: s.t }); }
+      else out.push(Object.assign({}, s));
+    });
+    return out;
+  }
+  paint(i, t) {
+    const N = this.state.N; const lo = (i - 1) / N, hi = i / N;
+    let segs = this.cutAt(this.cutAt(this.state.segs, lo), hi);
+    segs.forEach((s) => { if (s.a >= lo - 1e-6 && s.b <= hi + 1e-6) s.t = t; });
+    const merged = [];
+    segs.forEach((s) => {
+      const last = merged[merged.length - 1];
+      if (last && last.t === s.t) last.b = s.b; else merged.push(Object.assign({}, s));
+    });
+    this.setState({ segs: merged });
+  }
+  renderVals() {
+    const { N, segs, brush, hover } = this.state;
+    const bands = [];
+    for (let j = 0; j < N; j++) {
+      const lo = j / N, hi = (j + 1) / N, mid = (lo + hi) / 2;
+      const s = segs.find((s) => mid >= s.a && mid < s.b) || segs[segs.length - 1];
+      const spans = segs.filter((s) => s.a < hi - 1e-6 && s.b > lo + 1e-6).length > 1;
+      bands.push({ i: j + 1, lo, hi, mid, tex: s.t, spans });
+    }
+    const rows = bands.map((b) => {
+      const g = Math.round(250 - b.mid * 215);
+      return {
+        i: b.i, mid: b.mid, tex: b.tex, spans: b.spans,
+        range: this.pct(b.lo) + '–' + this.pct(b.hi) + ' dark',
+        aria: 'Texture for band ' + b.i,
+        grey: 'width: 18px; height: 18px; border-radius: 3px; flex: none; border: 1px solid #c9c3b8; background: rgb(' + g + ',' + (g - 3) + ',' + (g - 8) + ')',
+        style: 'display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 6px; background: ' + (hover === b.i ? '#e8f0f8' : 'transparent'),
+        enter: () => this.setState({ hover: b.i }),
+        set: (e) => this.paint(b.i, e.target.value),
+      };
+    });
+    const brushes = this.texList().map((x) => ({
+      id: x.id, label: x.label, on: x.id === brush ? 'true' : 'false',
+      style: 'font: inherit; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px; border-radius: 6px; background: #fff; cursor: pointer; overflow: hidden; border: ' + (x.id === brush ? '2px solid #2f5d8a' : '1px solid #dedad2'),
+      pick: () => this.setState({ brush: x.id }),
+    }));
+    return {
+      N, rows, brushes, opts: this.texList(),
+      hl: hover ? [hover] : [],
+      drawBands: bands.map((b) => ({ i: b.i, mid: b.mid, tex: b.tex })),
+      paintWithBrush: (i) => this.paint(i, this.state.brush),
+      setN: (e) => this.setState({ N: Number(e.target.value), hover: null }),
+      leave: () => this.setState({ hover: null }),
+      stored: segs.map((s) => this.pct(s.a) + '–' + this.pct(s.b) + ' ' + this.lab(s.t)).join(' · '),
+    };
+  }
+}
+</script>
+</body>
+</html>
