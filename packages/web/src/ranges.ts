@@ -1,4 +1,4 @@
-import { MAX_RANGES, MIN_RANGE, rangeIndexAt, type RangesValue } from "@plotlab/engine";
+import { MAX_RANGES, MIN_RANGE, rangeIndexAt, type LayerInfo, type RangesValue } from "@plotlab/engine";
 
 const SNAP_DISTANCE = 0.03;
 
@@ -66,4 +66,12 @@ export function bandsInRange(r: RangesValue, k: number, bands: Array<{ lo: numbe
     if (rangeIndexAt(r, (b.lo + b.hi) / 2) === k) out.push(i + 1);
   });
   return out;
+}
+
+/**
+ * The bands a card's strip shows: the edited layer's (a "Settings for" ink or a lane's), else
+ * the first input layer that has bands. Undefined with none (Grid cells, or before the first run).
+ */
+export function bandsForCard(layers: LayerInfo[], editing: string | undefined): Array<{ lo: number; hi: number }> | undefined {
+  return layers.find((l) => l.id === editing && l.bands)?.bands ?? layers.find((l) => l.bands)?.bands;
 }

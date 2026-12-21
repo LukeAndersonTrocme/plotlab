@@ -21,6 +21,7 @@ import {
 import { LayerScope } from "./LayerScope.tsx";
 import { ParamControl } from "./ParamControl.tsx";
 import { splitSettings } from "./settings.ts";
+import { bandsForCard } from "./ranges.ts";
 import { suggestTarget } from "./suggest.ts";
 import type { InspectTarget, StepInfo } from "./protocol.ts";
 import { bypassRule, removeCheck, STAGE_NAMES, toggleBypass } from "./strip.ts";
@@ -159,6 +160,23 @@ export function StepList(props: {
     if ("reason" in res) return props.onNotice(res.reason);
     change(res.recipe, false);
     setSaid(movedText(title, shownPlace(res.to, hidden)));
+  };
+  /**
+   * A texture's "settings ↓" link (Texture by tone): bring the first shown setting of that texture
+   * (other than Fill with) into view in the step's card, opening More settings if it's there, and flash it.
+   */
+  const showSettings = (id: string, decls: Record<string, ParamDecl>, values: Record<string, unknown>, texture: string) => {
+    const name = Object.keys(decls).find((n) => n !== "kind" && decls[n]!.visibleWhen?.equals.includes(texture) && isVisible(decls, n, values));
+    const card = document.querySelector(`.card.step[data-step="${CSS.escape(id)}"]`);
+    const el = name ? card?.querySelector<HTMLElement>(`[data-param="${CSS.escape(name)}"]`) : null;
+    if (!el) return;
+    const more = el.closest("details");
+    if (more) more.open = true;
+    el.scrollIntoView({ block: "nearest" });
+    el.classList.remove("flash");
+    void el.offsetWidth; // restart the fade when the link is pressed again
+    el.classList.add("flash");
+    window.setTimeout(() => el.classList.remove("flash"), 1000);
   };
   /** What step `index` warned about on its last run, and the layers it made (to name them). */
   const warningsFor = (index: number) => props.steps.find((s) => s.index === index)?.warnings ?? [];
@@ -368,6 +386,10 @@ export function StepList(props: {
                 onCommit={(v) => setParam(index, name, v, false)}
                 changed={changedHere(name, def.params[name] as ParamDecl)}
                 onReset={() => resetHere(name)}
+                {...((def.params[name] as ParamDecl).type === "ranges" && {
+                  bands: bandsForCard(inputLayers(index), layer ?? undefined),
+                  onShowSettings: (texture: string) => showSettings(rs.id, def.params, values, texture),
+                })}
                 {...(rs.step === "cell-dither" && name === "palette" && props.onSuggest && {
                   action: {
                     label: "Suggest from picture",

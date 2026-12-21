@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { RangesValue } from "@plotlab/engine";
-import { bandEdges, bandsInRange, mergeWithNext, moveEdge, setValue, splitRange } from "../src/ranges.ts";
+import type { LayerInfo, RangesValue } from "@plotlab/engine";
+import { bandEdges, bandsForCard, bandsInRange, mergeWithNext, moveEdge, setValue, splitRange } from "../src/ranges.ts";
 
 const r3: RangesValue = [
   { to: 0.2, value: "paper" },
@@ -86,5 +86,24 @@ describe("bandEdges and bandsInRange", () => {
     const bands = Array.from({ length: 6 }, (_, i) => ({ lo: i / 6, hi: (i + 1) / 6 }));
     const r: RangesValue = [0.18, 0.42, 0.78, 1].map((to) => ({ to, value: "x" }));
     expect([0, 1, 2, 3].map((k) => bandsInRange(r, k, bands))).toEqual([[1], [2, 3], [4, 5], [6]]);
+  });
+});
+
+describe("bandsForCard", () => {
+  const c: LayerInfo = { id: "c", name: "Cyan", kind: "lines", bands: [{ lo: 0, hi: 0.3 }, { lo: 0.3, hi: 1 }] };
+  const m: LayerInfo = { id: "m", name: "Magenta", kind: "lines", bands: [{ lo: 0, hi: 0.6 }, { lo: 0.6, hi: 1 }] };
+  const plain: LayerInfo = { id: "k", name: "Black", kind: "lines" };
+  it("shows the bands of the layer being edited (CMYK: m's, not c's)", () => {
+    expect(bandsForCard([c, m], "m")).toBe(m.bands);
+    expect(bandsForCard([c, m], "c")).toBe(c.bands);
+  });
+  it("falls back to the first layer that has bands", () => {
+    expect(bandsForCard([plain, m, c], undefined)).toBe(m.bands);
+    expect(bandsForCard([plain, m, c], "k")).toBe(m.bands);
+    expect(bandsForCard([plain, m], "gone")).toBe(m.bands);
+  });
+  it("is undefined when no layer has bands (Grid cells, before the first run)", () => {
+    expect(bandsForCard([plain], undefined)).toBeUndefined();
+    expect(bandsForCard([], "m")).toBeUndefined();
   });
 });
