@@ -62,7 +62,7 @@ button:disabled { opacity: 0.5; cursor: default; }
 .app > * { min-width: 0; }
 
 /* Top bar: brand, project name, Back/Forward, modes, setup chip, checkpoints. */
-header.top { display: flex; align-items: center; gap: 12px; padding: 8px 16px; border-bottom: 1px solid var(--line); background: var(--panel); min-width: 0; overflow: hidden; }
+header.top { display: flex; align-items: center; gap: 12px; padding: 6px 16px; border-bottom: 1px solid var(--line); background: var(--panel); min-width: 0; overflow: hidden; }
 header.top > * { flex: none; }
 header.top > .spacer { flex: 1; }
 .brand { font-size: 18px; font-weight: 700; letter-spacing: 0.02em; border: 0; background: none; padding: 2px 6px; border-radius: 6px; }
@@ -92,11 +92,14 @@ header.top > .spacer { flex: 1; }
 .modes { display: flex; background: var(--chip); border-radius: 8px; padding: 3px; }
 .modes button { border: 0; background: transparent; padding: 5px 16px; border-radius: 6px; color: var(--muted); }
 .modes button[aria-pressed="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px var(--shadow); font-weight: 600; }
-header.top .setup-chip { flex: 0 1 auto; }
+header.top > .setup { flex: 0 1 auto; }
 /* Short of room, the title and the image name give way faster than the chip, whose machine
    name gives way too; once the machine name is hidden, the chip keeps its size (below). */
 header.top .work-title, header.top .project-name { flex: 0 4 auto; }
 header.top .work-title { min-width: 6ch; }
+/* The chip and its ⓘ, side by side (a button can't sit inside a button). */
+.setup { display: inline-flex; align-items: center; gap: 2px; min-width: 0; }
+.setup > .setup-chip { flex: 0 1 auto; }
 .setup-chip { display: inline-flex; gap: 6px; align-items: center; min-width: 0; max-width: 460px; border-radius: 16px; background: var(--chip); border: 1px solid transparent; white-space: nowrap; overflow: hidden; padding: 5px 12px; }
 /* Inside the chip only the machine name gives way; the time estimate stays. */
 .setup-chip > * { flex: none; }
@@ -105,7 +108,25 @@ header.top .work-title { min-width: 6ch; }
 .setup-chip > .machine { flex: 0 1 auto; min-width: 4ch; max-width: 22ch; overflow: hidden; text-overflow: ellipsis; }
 .setup-chip .dots { display: inline-flex; gap: 2px; }
 .setup-chip .dot { width: 9px; height: 9px; border-radius: 50%; border: 1px solid var(--line); }
-.setup-chip .time { font-variant-numeric: tabular-nums; }
+.setup-chip .time, .setup-chip .strokes { font-variant-numeric: tabular-nums; }
+.setup-chip .time.over-budget { color: var(--warn); font-weight: 600; }
+/* A run is going: a small spinning ring (a still dot with reduced motion, below). */
+.chip-status { width: 10px; height: 10px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--accent-soft); border-top-color: var(--accent); animation: chip-spin 0.8s linear infinite; }
+@keyframes chip-spin { to { transform: rotate(360deg); } }
+.setup-info { flex: none; display: inline-grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); font-size: 16px; }
+.setup-info:hover, .setup-info[aria-expanded="true"] { background: var(--chip); color: var(--ink); }
+/* The time is for traced order: the ⓘ has the caveat. */
+.setup-info.attn { color: var(--accent); }
+/* Popover.tsx: fixed under its button, since the top bar clips what sticks out of it. */
+.popover { position: fixed; z-index: 45; max-width: min(340px, calc(100vw - 16px)); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 28px var(--shadow); padding: 10px 12px; animation: menu-in 0.12s ease-out; }
+.setup-pop { margin: 0; display: grid; gap: 4px; font-size: 13px; }
+.setup-pop > div { display: flex; justify-content: space-between; gap: 16px; }
+.setup-pop dt { color: var(--muted); }
+.setup-pop dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.setup-pop .caveat { margin: 2px 0 0; max-width: 30ch; text-align: right; }
+.setup-pop > .budget-row { margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--line); }
+.setup-pop .budget { text-align: left; }
+.setup-pop .budget.over-budget { color: var(--warn); font-weight: 600; }
 .toggle { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); }
 
 /* Work area: the canvas column shrinks; the sidebar keeps its width and is never cut off. */
@@ -136,12 +157,6 @@ details.more > summary { cursor: pointer; color: var(--accent); font-size: 13px;
 .unit { color: var(--muted); font-size: 12px; min-width: 18px; }
 .empty-stage { color: var(--muted); font-size: 13px; margin: 0 4px; }
 .view { display: flex; flex-direction: column; padding: 12px 16px; min-width: 0; background: var(--canvas-bg); }
-.stats { display: flex; gap: 16px; align-items: baseline; color: var(--muted); flex-wrap: wrap; }
-.stats .big { font-size: 22px; color: var(--ink); }
-.stats .toggle { margin-left: auto; }
-.stats .over-budget { color: var(--warn); }
-.stats .budget.over-budget { font-weight: 600; max-width: 46ch; }
-.refining { color: var(--accent); }
 .canvas-frame { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .drop-overlay {
   position: absolute; inset: 6px; z-index: 20; pointer-events: none;
@@ -169,7 +184,25 @@ details.more > summary { cursor: pointer; color: var(--accent); font-size: 13px;
 .run-progress.on-card { margin-top: 8px; }
 .box-progress { display: block; height: 4px; margin: 4px 6px 0; border-radius: 2px; background: var(--chip); overflow: hidden; }
 .box-progress > span { display: block; height: 100%; background: var(--accent); transition: width 0.2s; }
-.zoom-bar { position: absolute; right: 8px; bottom: 8px; display: flex; align-items: center; gap: 4px; padding: 3px 6px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 1px 4px var(--shadow); font-size: 12px; z-index: 2; }
+.zoom-bar { display: flex; align-items: center; gap: 4px; padding: 3px 6px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); font-size: 12px; }
+/* The floating tool row (#202): what's shown, Compare, the view toggles and the zoom, at the canvas's bottom-left. */
+.canvas-tools { position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 16px); box-sizing: border-box; z-index: 2; display: flex; flex-direction: column; gap: 6px; padding: 5px 6px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 1px 4px var(--shadow); font-size: 13px; color: var(--muted); }
+.canvas-tools strong { color: var(--ink); }
+.tools-main, .tools-second { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; }
+.canvas-tools .tools-label { padding: 0 2px; }
+.tool-toggle { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; color: var(--muted); }
+.tool-toggle:hover { color: var(--ink); }
+.tool-toggle[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+/* Inside the row the compare controls are part of its line, not a panel of their own. */
+.canvas-tools .compare-bar { display: contents; }
+.canvas-tools .compare-bar .quick { margin-left: 0; display: contents; }
+.canvas-tools .compare-bar .hint { font-size: 12px; }
+.canvas-tools .compare-bar button, .canvas-tools .compare-bar select, .canvas-tools .tools-main > button, .canvas-tools .tools-second > button { font-size: 12px; padding: 3px 8px; }
+.canvas-tools .compare-bar .seg button { padding: 3px 6px; }
+.canvas-tools .compare-bar .band-chip select { max-width: 8em; padding: 2px 0; }
+.canvas-tools .compare-bar .band-chip button { padding: 0 4px; }
+.canvas-tools .zoom-bar input[type="range"] { width: 80px; }
+.canvas-tools .tools-main > .tool-toggle { padding: 0; }
 .zoom-bar button { min-width: 26px; padding: 2px 6px; }
 .zoom-bar input[type="range"] { width: 110px; }
 .zoom-bar .zoom-fit { min-width: 52px; font-variant-numeric: tabular-nums; }
@@ -183,6 +216,16 @@ details.more > summary { cursor: pointer; color: var(--accent); font-size: 13px;
 .error, .notice { white-space: pre-wrap; padding: 8px 10px; border-radius: 6px; margin-top: 8px; font-size: 13px; }
 .error { background: var(--error-bg); color: var(--error-ink); }
 .notice { background: var(--notice-bg); color: var(--notice-ink); cursor: pointer; }
+.notice-line { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.notice-line .notice { margin-top: 0; display: flex; align-items: center; gap: 8px; padding: 4px 10px; min-height: 24px; box-sizing: border-box; }
+.notice-line .notice { cursor: default; }
+/* The text is a button (a click shows it in full) dressed as plain text. */
+.notice-line .notice-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: none; border: 0; border-radius: 3px; padding: 0; text-align: left; cursor: pointer; transition: none; }
+.notice-line .notice.open { align-items: flex-start; }
+.notice-line .notice.open .notice-text { white-space: pre-wrap; overflow: visible; text-overflow: clip; }
+.notice-line .notice-warning { background: var(--warning-bg); color: var(--warning-ink); }
+.notice-line .notice-alert { background: var(--error-bg); color: var(--error-ink); font-weight: 600; }
+.notice-x { background: none; border: 0; color: inherit; cursor: pointer; padding: 0 4px; font-size: 16px; line-height: 1; }
 .warning { white-space: pre-wrap; padding: 6px 10px; border-radius: 6px; margin-top: 8px; font-size: 13px; background: var(--warning-bg); color: var(--warning-ink); border-left: 3px solid var(--warning-ink); }
 .help { position: fixed; right: 0; top: 0; bottom: 0; width: min(440px, 100vw); background: var(--panel); border-left: 1px solid var(--line); padding: 16px 20px; overflow-y: auto; box-shadow: -4px 0 16px rgba(0, 0, 0, 0.08); }
 .help .close { position: absolute; right: 12px; top: 10px; }
@@ -235,9 +278,6 @@ button.link { border: none; background: none; padding: 0; color: inherit; font-w
 .run-row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
 .run-row button { flex: none; white-space: nowrap; }
 .num.seed { width: 90px; }
-.view-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; font-size: 13px; color: var(--muted); }
-.view-bar strong { color: var(--ink); }
-.view-bar .toggle { margin-left: auto; }
 .param input.text { width: 100%; }
 .ptable { border-collapse: collapse; font-size: 12px; margin: 4px 0; }
 .ptable th { text-align: left; font-weight: normal; color: var(--muted); padding: 0 4px 2px 0; }
@@ -292,10 +332,10 @@ header button.on { background: var(--accent); color: var(--accent-ink); border-c
 .starting { position: fixed; inset: 0; display: grid; place-items: center; background: color-mix(in srgb, var(--bg) 60%, transparent); color: var(--muted); z-index: 20; cursor: progress; }
 
 /* Responsive shell (#66): the sidebar narrows below ~1180 px; below ~960 px the project
-   name and setup chip leave the top bar (the chip's settings stay in Page mode). */
-/* As the top bar runs short, the chip drops parts (all are in Page mode and its tooltip):
-   the pen count (the ink dots still show it), then the machine, then the orientation.
-   The time estimate stays. */
+   name leaves the top bar and the setup chip shrinks to its time (the rest is in Page mode). */
+/* As the top bar runs short, the chip drops parts (all are in Page mode, its tooltip or its ⓘ):
+   the pen count (the ink dots still show it), then the strokes and the machine, then the
+   orientation. The time estimate, the status mark and the ⓘ stay. */
 @media (max-width: 1760px) {
   .history-btns .label { display: none; }
   /* "＋ Save" beside "Checkpoints"; the tooltip has the rest. */
@@ -304,8 +344,8 @@ header button.on { background: var(--accent); color: var(--accent-ink); border-c
   .setup-chip .pens { display: none; }
 }
 @media (max-width: 1360px) {
-  .setup-chip .machine, .setup-chip .machine-sep { display: none; }
-  header.top .setup-chip { flex-shrink: 0; }
+  .setup-chip .machine, .setup-chip .machine-sep, .setup-chip .strokes, .setup-chip .strokes-sep { display: none; }
+  header.top > .setup, .setup > .setup-chip { flex-shrink: 0; }
 }
 @media (max-width: 1240px) {
   header.top { gap: 8px; }
@@ -323,9 +363,19 @@ header button.on { background: var(--accent); color: var(--accent-ink); border-c
   header.top .project-name { display: none; }
   .modes button { padding: 5px 7px; }
 }
+/* Down to the phone layout (700 px) the chip keeps only the time, the status mark and the ⓘ:
+   it is the only place they show. A click on it still opens Page mode. */
 @media (max-width: 960px) {
-  header.top .project-name, header.top .setup-chip { display: none; }
-  header.top { gap: 8px; }
+  header.top .project-name { display: none; }
+  header.top { gap: 8px; padding: 6px 10px; }
+  /* Presets is in the main menu too; its room goes to the chip's time. */
+  header.top .presets-btn { display: none; }
+  .modes button { padding: 5px 5px; }
+  .setup-chip > :not(.time, .chip-status) { display: none; }
+  /* With no time to show (an export target), the paper stands in, so the chip isn't empty. */
+  .setup-chip:not(:has(> .time)) > .paper { display: inline; }
+  .setup-chip:not(:has(> .time)) .orientation { display: none; }
+  .setup-chip { padding: 5px 10px; }
 }
 @media (max-width: 700px) {
   main.work { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
@@ -478,6 +528,7 @@ header button.on { background: var(--accent); color: var(--accent-ink); border-c
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+  .chip-status { width: 7px; height: 7px; border: 0; background: var(--accent); }
 }
 .changed-dot.more-changed { display: inline-block; margin-left: 6px; vertical-align: middle; }
 

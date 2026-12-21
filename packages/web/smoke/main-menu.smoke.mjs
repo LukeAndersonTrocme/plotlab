@@ -31,7 +31,7 @@ try {
   const ctx = await browser.newContext({ viewport: { width: 1200, height: 750 }, acceptDownloads: true });
   const page = await ctx.newPage();
   await page.goto(APP_URL);
-  await page.waitForSelector(".stats .big", { timeout: 60_000 });
+  await page.waitForSelector(".setup-chip .time", { state: "attached", timeout: 60_000 });
 
   const brand = "header.top button.brand";
   const menu = ".main-menu[role=menu]:not(.menu-sub)";
@@ -190,7 +190,7 @@ try {
   const ctx2 = await browser.newContext({ viewport: { width: 1200, height: 750 } });
   const p2 = await ctx2.newPage();
   await p2.goto(APP_URL);
-  await p2.waitForSelector(".stats .big", { timeout: 60_000 });
+  await p2.waitForSelector(".setup-chip .time", { state: "attached", timeout: 60_000 });
   const banner = await p2.textContent(".sample-banner").catch(() => null);
   check(["Sample picture · drop an image here, or ⌘O", "Sample picture · drop an image here, or Ctrl+O"].includes(banner), `the sample banner reads "${banner}"`);
   // Real child-to-child leaves carry the element entered as relatedTarget; null means the window was left.

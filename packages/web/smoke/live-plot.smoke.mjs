@@ -29,7 +29,7 @@ try {
   browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   await page.goto(APP_URL);
-  await page.waitForSelector(".stats .big", { timeout: 60000 });
+  await page.waitForSelector(".setup-chip .time", { state: "attached", timeout: 60000 });
   await page.click('nav.modes button:has-text("Plot")');
   await page.click("button.live-toggle");
   await page.waitForSelector("svg.preview .ghost path");

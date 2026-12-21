@@ -36,7 +36,7 @@ try {
   const desk = await browser.newContext({ viewport: { width: 1280, height: 800 }, acceptDownloads: true });
   const page = await desk.newPage();
   await page.goto(APP_URL);
-  await page.waitForSelector(".stats .big", { timeout: 60_000 });
+  await page.waitForSelector(".setup-chip .time", { state: "attached", timeout: 60_000 });
   await page.click("header.top .cp-save");
   await page.click("header.top button:has-text('Checkpoints')");
   await page.waitForSelector(".ckpt-sidebar .ckpt", { timeout: 30_000 });
@@ -91,11 +91,11 @@ try {
   const desk2 = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const ed = await desk2.newPage();
   await ed.goto(APP_URL);
-  await ed.waitForSelector(".stats .big", { timeout: 60_000 });
+  await ed.waitForSelector(".setup-chip .time", { state: "attached", timeout: 60_000 });
   await ed.click("header.top button:has-text('Checkpoints')");
   await ed.setInputFiles("input.open-bundle", full.path);
-  await ed.waitForFunction(() => document.querySelector(".notice")?.textContent?.startsWith("Opened"), null, { timeout: 30_000 });
-  const note = await ed.textContent(".notice");
+  await ed.waitForFunction(() => document.querySelector(".notice .notice-text")?.textContent?.startsWith("Opened"), null, { timeout: 30_000 });
+  const note = await ed.textContent(".notice .notice-text");
   check(/: 1 checkpoint added\./.test(note), `editor: opening the bundle says what was added ("${note}")`);
   await ed.waitForSelector(".ckpt-sidebar .ckpt", { timeout: 30_000 });
   check((await ed.$$(".ckpt-sidebar .ckpt")).length === 1, "editor: the bundle's checkpoint is in the list without a reload");

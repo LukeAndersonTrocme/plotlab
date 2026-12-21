@@ -32,9 +32,9 @@ try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   /** The readout once the run has settled: the estimate (if any) and the step error (if any). */
   const readout = async () => {
-    await page.waitForSelector(".stats .big, .failed-note", { timeout: 60_000 });
+    await page.waitForSelector(".setup-chip .time, .failed-note", { state: "attached", timeout: 60_000 });
     return page.evaluate(() => ({
-      estimate: document.querySelector(".stats .big")?.textContent ?? null,
+      estimate: document.querySelector(".setup-chip .time")?.textContent ?? null,
       error: document.querySelector(".failed-note")?.textContent ?? null,
     }));
   };
@@ -58,11 +58,13 @@ try {
   check(before.estimate === null, `no estimate is shown for a recipe that fails (shown: ${before.estimate})`);
 
   // The canvas keeps the last good plot, dimmed, with the error over it in plain words.
+  // The dim fades in (0.2 s): wait for it to start, rather than read the first frame.
+  await page.waitForFunction(() => Number(getComputedStyle(document.querySelector(".canvas-frame.failed svg.preview") ?? document.body).opacity) < 1, null, { timeout: 5_000 }).catch(() => {});
   const cue = await page.evaluate(() => ({
     dimmed: !!document.querySelector(".canvas-frame.failed svg.preview"),
     opacity: Number(getComputedStyle(document.querySelector(".canvas-frame.failed svg.preview") ?? document.body).opacity),
     note: document.querySelector(".canvas-frame .failed-note")?.textContent ?? null,
-    strokes: /strokes/.test(document.querySelector(".stats")?.textContent ?? ""),
+    strokes: !!document.querySelector(".setup-chip .strokes"),
   }));
   check(cue.dimmed && cue.opacity < 1, `the last good plot stays on the canvas, dimmed (opacity ${cue.opacity})`);
   check(/This recipe can't run/.test(cue.note ?? "") && /Centerline traces tone layers/.test(cue.note ?? ""), `the canvas says why, in plain words ("${cue.note}")`);
@@ -79,7 +81,7 @@ try {
 
   // A later run that works clears the dim and the message.
   await page.click('button[aria-label="Remove Levels"]');
-  await page.waitForSelector(".stats .big", { timeout: 60_000 });
+  await page.waitForSelector(".setup-chip .time", { state: "attached", timeout: 60_000 });
   const ok = await page.evaluate(() => ({ failed: !!document.querySelector(".canvas-frame.failed"), note: !!document.querySelector(".failed-note") }));
   check(!ok.failed && !ok.note, "a later run that succeeds removes the dim and the message");
 } finally {

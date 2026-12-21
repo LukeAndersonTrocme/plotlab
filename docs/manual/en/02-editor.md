@@ -12,13 +12,20 @@ From left to right:
 - **The title** of your work. Picking a preset names it after the preset, and *· edited*
   appears once you change anything. Click the title to rename it. **Save checkpoint**
   uses it as the checkpoint's name.
-- **The image name.** The sample is called *Sample image*.
+- **The image name.** The sample is called *Sample picture*.
 - **Back** (←) and **Forward** (→): undo and redo. See §5.4.
 - **Presets**: ready-made looks. See §5.1.
 - **The three modes**, **Design**, **Page** and **Plot** (§2.5).
-- **The setup chip**: paper size, inks, machine and the time estimate, for example
-  *A4 landscape · Generic A3 pen plotter (placeholder numbers) · ~17 min*. Click it to go
-  to Page mode.
+- **The setup chip**: paper size, inks, machine, the time estimate and the number of
+  strokes, for example *A4 landscape · Generic A3 pen plotter (placeholder numbers) ·
+  ~17 min · 2,345 strokes*. Click it to go to Page mode. While the picture is being worked
+  out, a small spinning ring shows at its end. For a digital target there is no time, only
+  the strokes.
+- **ⓘ**, next to the chip, for a plotter: the details of the time estimate. It lists the
+  time, the strokes, the pen changes, the metres drawn and the metres of pen-up travel, and
+  how the time sits against your time budget, if you set one. When the time is for traced
+  order (no Stroke order step yet), the ⓘ is coloured and says so. Escape or a click
+  elsewhere closes it.
 - **Live**. When it's ticked, the picture updates while you drag a slider. Untick it for
   slow recipes; an **Update** button then appears when there are changes to apply.
 - **＋ Save** saves a checkpoint and **Checkpoints** shows or hides your saved versions
@@ -30,21 +37,39 @@ From left to right:
   the **?** key) lists every shortcut.
 
 In a narrower window the top bar makes room. The buttons drop their labels (their tooltips
-keep them), the setup chip drops the machine and then the orientation, and a long title or
-image name is cut short with *…*. The time estimate always stays.
+keep them), the setup chip drops the stroke count and the machine and then the
+orientation, and a long title or image name is cut short with *…*. In a window under about
+960 pixels wide the chip shows only the time estimate (click it for the rest in Page mode)
+and **Presets** is only in the main menu. The time estimate and the ⓘ always stay.
 
 ## The canvas
 
-The canvas shows the picture as it will come out on paper. Above it is a line of figures:
-the time estimate, the number of strokes, the metres drawn and the metres of pen-up travel.
+The canvas shows the picture as it will come out on paper. Its figures (time, strokes,
+metres) are in the setup chip and its ⓘ, not over the canvas.
 
-Beside the figures are these switches:
+Messages (a checkpoint saved, a warning about a step, a plot over its time budget) show as
+slim lines just above the canvas, one line each. Click a message to read its full text;
+click its **×**, where it has one, to close it.
 
-- **Preview as exported**: show the page exactly as the downloaded file will look.
-- **Show pen-up travel**: draw the moves the pen makes while lifted.
-- **Show source underneath**: put your image under the lines, to check how they sit.
-- **Compare stages**: look at two or more steps at once (§5.2). This switch is only there
-  in Design mode.
+A row of tools floats at the bottom left of the canvas. When you look at one step or the
+source, it starts with what you're viewing and **Show final**, a button back to the whole
+picture. Then:
+
+- **Compare**: look at two or more steps at once (§5.2). It is only there in Design mode.
+  While comparing, the row holds the comparison's controls; **Done comparing** leaves.
+- Three switches, drawn as icons. Point at one to see its name:
+  - **Preview as exported** (a page with a folded corner): show the page exactly as the
+    downloaded file will look.
+  - **Show pen-up travel** (a dashed curve): draw the moves the pen makes while lifted.
+    Only for a plotter, and not while previewing as exported.
+  - **Show source underneath** (two stacked squares): put your image under the lines, to
+    check how they sit.
+- The zoom (below).
+
+A second line appears when there is more to show. When you look at one pen in Plot mode
+it says **Showing only** that pen, with **All pens** to show every pen again. After a CMYK
+split it holds **Stacked** / **Four panels**. Whenever the drawing has more than one layer
+(one per pen or ink), it has a chip per layer to show or hide it.
 
 **Zoom in** to check fine detail, for example whether hatching lines cross. Lines are drawn
 at the pen's real width, so what you see close up is what the pen will draw.
@@ -52,7 +77,7 @@ at the pen's real width, so what you see close up is what the pen will draw.
 - Scroll, or pinch on a trackpad, over the picture. It zooms around the pointer.
 - Drag to move around while zoomed in. Where a drag already does something (moving the
   lens, drawing a box), hold Space while you drag, or drag with the middle mouse button.
-- The bar at the bottom right has **−**, a slider and **+**. The percentage shows how close
+- The end of the tool row has **−**, a slider and **+**. The percentage shows how close
   you are; click it to see the whole page again (100%).
 - When comparing stages, all the strips zoom together. Over the lens, scrolling still
   resizes the lens; hold ⌘ (Ctrl on Windows and Linux) or pinch to zoom there instead.

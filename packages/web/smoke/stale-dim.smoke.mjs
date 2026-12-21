@@ -50,7 +50,7 @@ try {
   browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   await page.goto(APP_URL);
-  await page.waitForSelector(".stats .big", { timeout: 60000 });
+  await page.waitForSelector(".setup-chip .time", { state: "attached", timeout: 60000 });
 
   // A quick run never dims the canvas or the strip. Every slider on the sample re-runs the chain
   // (~350 ms), so the quick trigger is Undo of a nudge, which comes back from the cache (result

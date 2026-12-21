@@ -7,9 +7,9 @@ Each section here is one task. They don't depend on each other.
 1. Click **Presets** in the top bar. Each preset is previewed on your own picture. The slow
    ones (the two Turing presets and the stipples) show an **Example** on the sample instead,
    because their slowest steps are skipped when the gallery draws your picture.
-2. Click one. It replaces your steps, and **Compare stages** opens with every step side by
+2. Click one. It replaces your steps, and the comparison opens with every step side by
    side, so you can see the whole chain at once. There are at most six strips: with six
-   steps or more, the source is left out first. Click **Compare stages** to leave.
+   steps or more, the source is left out first. Click **Done comparing** to leave.
 
 To start from scratch instead, click **Build your own**, the first tile. It leaves just your
 picture and **Ink density**; add the steps you want with **+**.
@@ -21,7 +21,7 @@ listed in §6.2.
 ## Look at each step, and compare them
 
 - Click a box in the recipe strip to see what that step makes.
-- Click **Compare stages** above the canvas to see two steps at once. Choose how:
+- Click **Compare**, at the bottom left of the canvas, to see two steps at once. Choose how:
   - side by side or top to bottom, with a divider you drag. Near an even split (halves,
     thirds…) it snaps into place; hold Alt to place it freely. Double-click a divider to
     space them all evenly again;
@@ -29,7 +29,7 @@ listed in §6.2.
   - **Boxes**: small boxes you place on the picture.
 - **Every step** shows the whole chain at once. Shift-click a box in the strip to add it to
   the comparison.
-- Click **Compare stages** again to leave.
+- Click **Done comparing** to leave.
 - To look closer, scroll over the picture to zoom in, and drag to move around (§2.2).
 
 ## Change the recipe
@@ -94,8 +94,8 @@ After the split, every box shows four small pictures, one per ink. The strip's h
 
 **Look at the inks**
 
-- Above the canvas, switch **Stacked** to **Four panels** to see each ink on its own sheet.
-  Untick an ink's checkbox to hide it.
+- In the tool row at the bottom left of the canvas, on its second line, switch **Stacked**
+  to **Four panels** to see each ink on its own sheet. Untick an ink's checkbox to hide it.
 - Click the **Stack** box. In the sidebar, use the arrows to change the order the inks are
   printed in. Switch **See-through** to **Opaque** to see each ink cover the ones before it.
   This changes the preview only, not the files.
@@ -171,8 +171,8 @@ Click **Page** in the top bar, or click the setup chip.
 3. Under **Watch it plot**, press **Play** to watch the plot draw in order, or drag the
    slider.
 4. In the **Passes** strip, click a pen to see only its lines.
-5. Tick **Show pen-up travel** to see the moves the pen makes while lifted.
-6. Tick **Preview as exported** to see the page exactly as the file will look.
+5. Turn on **Show pen-up travel** to see the moves the pen makes while lifted.
+6. Turn on **Preview as exported** to see the page exactly as the file will look.
 7. Under **Output**, download what you need. The buttons depend on the target (§6.5).
 
 **Send to plotter** saves the machine's own file (an SVG, or HPGL for an HPGL machine) to

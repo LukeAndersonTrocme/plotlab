@@ -1,10 +1,20 @@
 import { describe, expect, it } from "vitest";
-import type { Recipe } from "@plotlab/engine";
-import { getMachine } from "@plotlab/machines";
+import type { Plot, Position, Recipe } from "@plotlab/engine";
+import { getMachine, type PlotEstimate } from "@plotlab/machines";
 import { defaultRecipe } from "../src/defaults.ts";
-import { fitsBed, fmtTime, maxMarginMm, paperName, parsePaperMm, setupSummary, withPaperSize } from "../src/setup.ts";
+import { estimateDetails, fitsBed, fmtMetres, fmtTime, maxMarginMm, paperName, parsePaperMm, setupSummary, withPaperSize } from "../src/setup.ts";
 
 const recipe = (patch: Partial<Recipe> = {}): Recipe => ({ ...defaultRecipe(), ...patch });
+
+const p: Position[] = [[0, 0], [1, 1]];
+/** A plot with one layer per list of strokes. */
+const plotOf = (layers: Position[][][]): Plot => ({
+  kind: "plot",
+  paper: { widthMm: 297, heightMm: 210 },
+  ordered: true,
+  layers: layers.map((paths, i) => ({ id: `l${i}`, name: `L${i}`, ink: defaultRecipe().inks[0]!, paths })),
+});
+const est = (totalS: number) => ({ passes: [], penChanges: 0, penChangeS: 0, totalS }) as PlotEstimate;
 
 describe("setup chip summary", () => {
   it("names the paper, pens, machine profile and time estimate for a plotter", () => {
@@ -79,5 +89,34 @@ describe("custom paper size (#185)", () => {
     expect(fitsBed({ widthMm: 273, heightMm: 242 }, bed)).toBe(true);
     expect(fitsBed({ widthMm: 297, heightMm: 420 }, bed)).toBe(true);
     expect(fitsBed({ widthMm: 500, heightMm: 300 }, bed)).toBe(false);
+  });
+});
+
+describe("setup chip details", () => {
+  it("setupSummary counts strokes across layers, singular for one, null without a plot", () => {
+    expect(setupSummary(recipe(), null, plotOf([[p, p], [p]])).strokes).toBe("3 strokes");
+    expect(setupSummary(recipe(), null, plotOf([[p]])).strokes).toBe("1 stroke");
+    expect(setupSummary(recipe(), null, plotOf([Array(2345).fill(p)])).strokes).toBe("2,345 strokes");
+    expect(setupSummary(recipe(), null).strokes).toBeNull();
+  });
+  it("fmtMetres: one decimal", () => {
+    expect(fmtMetres(12345)).toBe("12.3 m");
+    expect(fmtMetres(0)).toBe("0.0 m");
+  });
+  it("estimateDetails: time, caveat, pen changes, metres", () => {
+    const e = { passes: [{ drawLengthMm: 1000, travelLengthMm: 500 }, { drawLengthMm: 2000, travelLengthMm: 0 }], penChanges: 1, penChangeS: 30, totalS: 754 };
+    expect(estimateDetails(recipe(), { ...plotOf([[p]]), ordered: false }, e as unknown as PlotEstimate)).toEqual({
+      time: "~13 min", traced: true, penChanges: 1, drawn: "3.0 m", travel: "0.5 m", budget: null,
+    });
+  });
+  it("estimateDetails: budget message when the target has one, over or within", () => {
+    const over = estimateDetails(recipe({ target: { kind: "plotter", budgetMin: 5 } }), plotOf([[p]]), est(754));
+    expect(over?.budget?.over).toBe(true);
+    expect(estimateDetails(recipe({ target: { kind: "plotter", budgetMin: 60 } }), plotOf([[p]]), est(754))?.budget?.over).toBe(false);
+  });
+  it("estimateDetails: null for other targets, or without a plot or estimate", () => {
+    expect(estimateDetails(recipe({ target: { kind: "raster", dpi: 300 } }), plotOf([[p]]), est(60))).toBeNull();
+    expect(estimateDetails(recipe(), null, est(60))).toBeNull();
+    expect(estimateDetails(recipe(), plotOf([[p]]), null)).toBeNull();
   });
 });
