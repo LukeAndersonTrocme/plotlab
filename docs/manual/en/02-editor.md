@@ -5,6 +5,15 @@
 The editor has four areas: a **top bar**, the **canvas** in the middle, a **sidebar** on the
 right, and the **recipe strip** along the bottom.
 
+To give the picture more room, each bar can slide out of the way. A small knob sits on the
+bar's inner edge, where it meets the canvas: the top bar's at the top middle of the
+canvas, the sidebar's halfway down the canvas's right edge, and the strip's at the right end of
+the canvas's bottom edge. Click a knob to hide its bar; the knob stays at the edge of the window, and a
+click brings the bar back. **F** hides every bar at once, and shows them all again. plotlab
+remembers which bars you hid in each mode (Design, Page and Plot), so they stay hidden
+after a reload, a new image or **Start over**. Hiding the bars with **F** also closes the
+checkpoints.
+
 ## The top bar
 
 From left to right:
@@ -29,7 +38,8 @@ From left to right:
 - **Live**. When it's ticked, the picture updates while you drag a slider. Untick it for
   slow recipes; an **Update** button then appears when there are changes to apply.
 - **＋ Save** saves a checkpoint and **Checkpoints** shows or hides your saved versions
-  (§5.5).
+  (§5.5). The panel slides in from the right, over the sidebar, whether or not the
+  sidebar is hidden; **S** or its own × closes it, and **F** closes it as well.
 - **plotlab ▾**, the name at the left. It opens the main menu: open an image, recent
   images, save a recipe, download or open a project bundle (§5.9), **Export…**,
   **Presets…**, **Start over** (back to the default recipe, keeping your image, §5.4),
@@ -139,6 +149,7 @@ On Windows and Linux, use Ctrl where this says ⌘.
 | **⇧⌘Z** | Forward (redo) |
 | **⌘S** | Save a checkpoint |
 | **S** | Show or hide the checkpoints |
+| **F** | Hide or show the top bar, the sidebar and the strip (not while typing) |
 | **?** | Show the keyboard shortcuts list (not while typing) |
 | **Alt+←** / **Alt+→** | Move the selected step left or right in the strip |
 | **Space** + drag | Move around the zoomed-in canvas |

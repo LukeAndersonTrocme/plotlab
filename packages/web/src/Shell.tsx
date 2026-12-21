@@ -1,19 +1,65 @@
-import { useEffect, useRef, useState } from "react";
-import { IconInfo } from "./icons.tsx";
+import { useEffect, useLayoutEffect, useRef, useState, type Ref } from "react";
+import type { Bar } from "./bars.ts";
+import { IconChevron, IconInfo } from "./icons.tsx";
 import { Popover } from "./Popover.tsx";
 import type { EstimateDetails, SetupSummary } from "./setup.ts";
 import { MODES, type Mode } from "./view.ts";
 
 /** Design / Page / Plot, in the top bar. */
 export function ModeSwitch(props: { mode: Mode; onMode: (m: Mode) => void }) {
+  const nav = useRef<HTMLElement>(null);
+  const pill = useRef<HTMLSpanElement>(null);
+  // The pill sits under the pressed button; it stays hidden until first measured, so it never slides in from 0.
+  useLayoutEffect(() => {
+    const place = () => {
+      const on = nav.current?.querySelector<HTMLElement>('button[aria-pressed="true"]');
+      const el = pill.current;
+      if (!on || !el || on.offsetWidth === 0) return;
+      el.style.width = `${on.offsetWidth}px`;
+      el.style.height = `${on.offsetHeight}px`;
+      el.style.transform = `translate(${on.offsetLeft}px, ${on.offsetTop}px)`;
+      el.style.visibility = "visible";
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    if (nav.current) ro.observe(nav.current);
+    nav.current?.querySelectorAll("button").forEach((b) => ro.observe(b));
+    return () => ro.disconnect();
+  }, [props.mode]);
   return (
-    <nav className="modes" aria-label="Mode">
+    <nav className="modes" aria-label="Mode" ref={nav}>
+      <span className="modes-pill" aria-hidden="true" ref={pill} />
       {MODES.map((m) => (
         <button key={m.mode} aria-pressed={props.mode === m.mode} title={m.hint} onClick={() => props.onMode(m.mode)}>
           {m.label}
         </button>
       ))}
     </nav>
+  );
+}
+
+/** Which way each bar goes when its knob is pressed: [while shown, while hidden]. */
+const KNOB_DIR = { top: ["up", "down"], side: ["right", "left"], strip: ["down", "up"] } as const;
+
+/**
+ * The small tab on a bar's inner edge that hides or shows it (#203). It sits beside the bar,
+ * not in it, so it stays on screen (and keeps the focus) while the bar is hidden.
+ */
+export function EdgeKnob(props: { bar: Bar; label: string; shown: boolean; controls: string; onToggle: () => void; knobRef?: Ref<HTMLButtonElement> }) {
+  const what = props.label.toLowerCase();
+  return (
+    <button
+      ref={props.knobRef}
+      className="edge-knob"
+      data-bar={props.bar}
+      aria-label={props.label}
+      aria-expanded={props.shown}
+      aria-controls={props.controls}
+      title={props.shown ? `Hide the ${what} · F hides every bar` : `Show the ${what} · F`}
+      onClick={props.onToggle}
+    >
+      <IconChevron dir={KNOB_DIR[props.bar][props.shown ? 0 : 1]} size={12} />
+    </button>
   );
 }
 
