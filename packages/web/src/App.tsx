@@ -143,6 +143,8 @@ function Editor(props: { hidden: boolean }) {
   const [view, setView] = useState<ViewState>(() => resizeThumbs(initialView, readThumbSize(defaultLocalStorage() ?? null)));
   const viewRef = useRef(view);
   viewRef.current = view;
+  /** The open Fill card's picked texture range, as band numbers the canvas rings (#216). */
+  const [focusBands, setFocusBands] = useState<number[] | null>(null);
   const playback = usePlayback(view.mode === "plot");
   /** The live plot view (#188): Plot mode, Plotter target. */
   const liveActive = view.mode === "plot" && recipe.target.kind === "plotter";
@@ -1038,6 +1040,7 @@ function Editor(props: { hidden: boolean }) {
                 : undefined
             }
             zoom={view.zoom}
+            focus={view.mode === "design" ? focusBands : null}
           />
           )}
           </InkTips.Provider>
@@ -1238,6 +1241,7 @@ function Editor(props: { hidden: boolean }) {
                 onHelp={setHelp}
                 onNotice={setNotice}
                 onSuggest={(n, seed) => runner.suggest(n, seed)}
+                onFocus={setFocusBands}
                 {...lp.sidebar}
               />
             </>

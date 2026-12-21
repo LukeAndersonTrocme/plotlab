@@ -25,6 +25,8 @@ export function ParamControl(props: {
   bands?: Array<{ lo: number; hi: number }>;
   /** For a `ranges` param: jump to a texture's settings in the card. */
   onShowSettings?: (value: string) => void;
+  /** For a `ranges` param: the picked range's bands, for the canvas to ring (#216). */
+  onFocus?: (levels: number[] | null) => void;
 }) {
   const { name, decl: d, value } = props;
   const id = `p-${name}-${Math.random().toString(36).slice(2, 7)}`;
@@ -133,6 +135,7 @@ export function ParamControl(props: {
         onDrag={props.onDrag}
         onCommit={props.onCommit}
         onShowSettings={props.onShowSettings}
+        onFocus={props.onFocus}
         label={label}
       />
     );

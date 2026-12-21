@@ -119,6 +119,12 @@ export interface PlotLayer {
   name: string;
   ink: Ink;
   paths: Position[][];
+  /**
+   * Each path's band (its feature's `properties.level`; 0 for none), parallel to `paths`.
+   * Only while the strokes are still in traced order (`toPlot` without `paths`) and some
+   * feature has a level: the canvas rings a texture range's bands with it (#216).
+   */
+  levels?: number[];
 }
 
 /**

@@ -76,6 +76,8 @@ export function StepList(props: {
    */
   lane?: { layer: string; name: string } | null;
   onRemoveFromLane?: (index: number, layer: string) => void;
+  /** A Fill card's picked texture range, as band numbers to ring on the canvas (#216); null for none. */
+  onFocus?: (levels: number[] | null) => void;
 }) {
   const { recipe, registry } = props;
   const [dragFrom, setDragFrom] = useState<number | null>(null);
@@ -389,6 +391,7 @@ export function StepList(props: {
                 {...((def.params[name] as ParamDecl).type === "ranges" && {
                   bands: bandsForCard(inputLayers(index), layer ?? undefined),
                   onShowSettings: (texture: string) => showSettings(rs.id, def.params, values, texture),
+                  onFocus: props.onFocus,
                 })}
                 {...(rs.step === "cell-dither" && name === "palette" && props.onSuggest && {
                   action: {

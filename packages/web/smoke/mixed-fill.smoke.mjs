@@ -1,8 +1,8 @@
 // Texture by tone (#216): the strip in the Fill card. Applies the Mixed bands preset, opens Fill,
-// picks the middle range and gives it Stipple, nudges an edge with →, and checks the drawing changed.
+// picks the middle range (its bands ringed on the picture) and gives it Stipple, nudges an edge with →, and checks the drawing changed.
 // Run after a build:
 //   BASE=/plotlab/ pnpm exec vite build && PORT=5299 node smoke/mixed-fill.smoke.mjs
-// SHOT=path.png also saves a picture of the Fill card.
+// SHOT=path.png also saves a picture of the Fill card; RING_SHOT=path.png one of the ringed picture.
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
@@ -59,6 +59,17 @@ try {
   const before = await strokes();
   await ranges.nth(1).click();
   check((await ranges.nth(1).getAttribute("aria-pressed")) === "true", "clicking the middle range picks it");
+  // The picked range's bands are ringed on the picture (the Fill stage's lines keep their band).
+  // The preset opens comparing stages; the ring is on the single view of the Fill stage.
+  const done = page.getByRole("button", { name: "Done comparing" });
+  if (await done.count()) await done.click();
+  const ring = page.locator("svg.preview path.focus-ring");
+  const ringed = await ring.first().waitFor({ state: "attached", timeout: 15000 }).then(() => true, () => false);
+  check(ringed, `picking a range rings its bands on the picture (${await ring.count()} .focus-ring path(s))`);
+  if (process.env.RING_SHOT) {
+    await page.locator("svg.preview").first().screenshot({ path: process.env.RING_SHOT });
+    console.log(`     saved ${process.env.RING_SHOT}`);
+  }
   const head = await control.locator(".ranges-sel-head").textContent();
   check(/^Range 2 · 20–80 % dark/.test(head ?? ""), `the picked range is described: "${head}"`);
   await control.locator(".ranges-chips button", { hasText: "Stipple" }).click();

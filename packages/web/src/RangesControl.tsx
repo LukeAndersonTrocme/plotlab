@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { MAX_RANGES, MIN_RANGE, type RangesParam, type RangesValue } from "@plotlab/engine";
 import { bandEdges, bandsInRange, mergeWithNext, moveEdge, setValue, splitRange } from "./ranges.ts";
 import { TextureSwatch } from "./TextureSwatch.tsx";
@@ -24,6 +24,8 @@ export function RangesControl(props: {
   label: ReactNode;
   /** The param's name, for `data-param` on the root. */
   name?: string;
+  /** The picked range's band numbers, for the canvas to ring them; null when the strip goes away. */
+  onFocus?: (levels: number[] | null) => void;
 }) {
   const { decl: d, bands } = props;
   // A recipe's list is checked on load; this only keeps a bad value from breaking the card.
@@ -36,6 +38,14 @@ export function RangesControl(props: {
   const textureLabel = (v: string) => d.options.find((o) => o.value === v)?.label ?? v;
   const from = (i: number) => (i === 0 ? 0 : value[i - 1]!.to);
   const inPicked = bandsInRange(value, k, bands);
+  const onFocus = useRef(props.onFocus);
+  onFocus.current = props.onFocus;
+  const focusKey = inPicked.join(",");
+  useEffect(() => {
+    onFocus.current?.(focusKey ? focusKey.split(",").map(Number) : null);
+  }, [focusKey]);
+  // Unmounting: the card closed, or Fill is no longer Mixed by tone.
+  useEffect(() => () => onFocus.current?.(null), []);
   const cur = value[k]!;
   const canSplit = value.length < MAX_RANGES && cur.to - from(k) >= 2 * MIN_RANGE - 1e-9;
   return (
