@@ -7,7 +7,7 @@ export function moveEdge(r: RangesValue, k: number, to: number, snaps: number[] 
   if (k < 0 || k >= r.length - 1) return r.map((x) => ({ ...x }));
   let t = to;
   if (snaps) {
-    let best = SNAP_DISTANCE;
+    let best = SNAP_DISTANCE + 1e-9;
     for (const s of snaps) {
       const d = Math.abs(s - to);
       if (d <= best) {
@@ -29,7 +29,8 @@ export function splitRange(r: RangesValue, k: number): RangesValue {
   const from = k === 0 ? 0 : r[k - 1]!.to;
   const end = r[k]!.to;
   if (end - from < 2 * MIN_RANGE - 1e-9) return copy;
-  const mid = Math.round(((from + end) / 2) * 100) / 100;
+  const rounded = Math.round(((from + end) / 2) * 100) / 100;
+  const mid = Math.min(end - MIN_RANGE, Math.max(from + MIN_RANGE, rounded));
   copy.splice(k, 0, { to: mid, value: r[k]!.value });
   return copy;
 }

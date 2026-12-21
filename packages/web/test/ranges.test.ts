@@ -15,6 +15,9 @@ describe("moveEdge", () => {
     expect(moveEdge(r3, 1, 0.43, null)[1]!.to).toBe(0.43);
     expect(moveEdge(r3, 1, 0.3, [0.42])[1]!.to).toBe(0.3);
   });
+  it("takes a snap exactly 0.03 away", () => {
+    expect(moveEdge(r3, 1, 0.42, [0.45])[1]!.to).toBe(0.45);
+  });
   it("stops 0.02 short of the neighbours", () => {
     const r: RangesValue = [{ to: 0.2, value: "a" }, { to: 0.45, value: "b" }, { to: 1, value: "c" }];
     expect(moveEdge(r, 0, 0.99, null)[0]!.to).toBe(0.43);
@@ -38,6 +41,13 @@ describe("splitRange", () => {
     expect(edges(out)).toEqual([0.2, 0.35, 0.5, 1]);
     expect(out[1]!.value).toBe("b");
     expect(out[2]!.value).toBe("b");
+  });
+  it("keeps both halves at least 0.02 wide for off-grid edges", () => {
+    const r: RangesValue = [{ to: 0.205, value: "a" }, { to: 0.245, value: "b" }, { to: 1, value: "c" }];
+    const out = splitRange(r, 1);
+    expect(out).toHaveLength(4);
+    expect(out[1]!.to - 0.205).toBeGreaterThanOrEqual(0.02 - 1e-9);
+    expect(0.245 - out[1]!.to).toBeGreaterThanOrEqual(0.02 - 1e-9);
   });
   it("does nothing on a narrow range or at 12 ranges", () => {
     const narrow: RangesValue = [{ to: 0.03, value: "a" }, { to: 1, value: "b" }];
