@@ -49,6 +49,7 @@ import { labelOnlyChange, markEdited, renamed } from "./title.ts";
 import { WorkTitle } from "./WorkTitle.tsx";
 import { ShortcutsDialog } from "./ShortcutsDialog.tsx";
 import { focusOf, modKey, shortcut } from "./keys.ts";
+import { focusLevels, type RangeFocus } from "./ranges.ts";
 import { MainMenu } from "./MainMenu.tsx";
 import { recentProjects } from "./menu.ts";
 import { presetFromUrl } from "./presetUrl.ts";
@@ -144,6 +145,8 @@ function Editor(props: { hidden: boolean }) {
   const [view, setView] = useState<ViewState>(() => resizeThumbs(initialView, readThumbSize(defaultLocalStorage() ?? null)));
   const viewRef = useRef(view);
   viewRef.current = view;
+  /** The open Fill card's picked texture range and its step's id, for the canvas to ring (#216). */
+  const [focusRange, setFocusRange] = useState<(RangeFocus & { step: string }) | null>(null);
   // Which bars are hidden, per mode (#203): this browser's choice, like the thumbnail size. Not
   // in the recipe or the view block, so a new image or Start over leaves them as they are.
   const [bars, setBars] = useState<BarsHidden>(() => readBars(defaultLocalStorage() ?? null));
@@ -830,6 +833,13 @@ function Editor(props: { hidden: boolean }) {
   const proof = !inspected && asExported && !partPlot ? run.proof : null;
   const viewRasters = inspected ? inspected.rasters : proof ? [proof] : partPlot ? [] : run.rasterLayers;
   const viewPlot = inspected ? inspected.plot : proof ? null : (frame?.plot ?? plot);
+  // Each plot layer rings its own bands in the picked range: every ink's Levels cuts its own.
+  const focusAt = focusRange ? recipe.steps.findIndex((s) => s.id === focusRange.step) : -1;
+  const focusInputs = focusAt < 0 ? undefined : [...run.steps].reverse().find((s) => s.index < focusAt)?.layers;
+  const focusMap = useMemo(
+    () => (focusRange && focusInputs && viewPlot ? focusLevels(focusRange, viewPlot.layers.map((l) => l.id), focusInputs) : null),
+    [focusRange, focusInputs, viewPlot],
+  );
   const headPlot = liveOn ? plot : shown;
   const head = frame?.head
     ? { at: frame.head.at, color: headPlot?.layers.find((l) => l.id === frame.head!.layerId)?.ink.color ?? "#1a1a1a", down: "down" in frame.head ? (frame.head.down as boolean) : undefined }
@@ -1089,6 +1099,7 @@ function Editor(props: { hidden: boolean }) {
                 : undefined
             }
             zoom={view.zoom}
+            focus={view.mode === "design" ? focusMap : null}
           />
           )}
           </InkTips.Provider>
@@ -1301,6 +1312,7 @@ function Editor(props: { hidden: boolean }) {
                 onHelp={setHelp}
                 onNotice={setNotice}
                 onSuggest={(n, seed) => runner.suggest(n, seed)}
+                onFocus={setFocusRange}
                 {...lp.sidebar}
               />
             </>

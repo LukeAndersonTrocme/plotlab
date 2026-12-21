@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { randomSeed, type NumberParam, type ParamDecl, type TableColumn, type TableParam, type TableValue } from "@plotlab/engine";
+import { randomSeed, type NumberParam, type ParamDecl, type RangesValue, type TableColumn, type TableParam, type TableValue } from "@plotlab/engine";
+import { RangesControl } from "./RangesControl.tsx";
+import type { RangeFocus } from "./ranges.ts";
 import { fromSlider, SLIDER_STEPS, toSlider, typedValue } from "./sliderScale.ts";
 
 const UNIT: Record<string, string> = { mm: "mm", "%": "%", deg: "°", px: "px", s: "s", "": "" };
@@ -20,6 +22,12 @@ export function ParamControl(props: {
   onReset?: () => void;
   /** A button under a text field (e.g. Suggest from picture). */
   action?: { label: string; title: string; onClick: () => void; busy?: boolean };
+  /** For a `ranges` param: the input's band tone ranges (numbers above the strip, snapping). */
+  bands?: Array<{ lo: number; hi: number }>;
+  /** For a `ranges` param: jump to a texture's settings in the card. */
+  onShowSettings?: (value: string) => void;
+  /** For a `ranges` param: the picked range, for the canvas to ring (#216). */
+  onFocus?: (focus: RangeFocus | null) => void;
 }) {
   const { name, decl: d, value } = props;
   const id = `p-${name}-${Math.random().toString(36).slice(2, 7)}`;
@@ -27,7 +35,7 @@ export function ParamControl(props: {
   const label = <ParamLabel htmlFor={id} text={d.label} changed={props.changed} onReset={reset} />;
   if (d.type === "number" && d.seed) {
     return (
-      <div className="param" title={d.help}>
+      <div className="param" data-param={name} title={d.help}>
         {label}
         <div className="param-row">
           <input
@@ -52,7 +60,7 @@ export function ParamControl(props: {
     const log = d.scale === "log" && d.min > 0;
     const commit = (e: { target: EventTarget }) => props.onCommit(log ? fromSlider(d, Number((e.target as HTMLInputElement).value)) : Number((e.target as HTMLInputElement).value));
     return (
-      <div className="param" title={d.help}>
+      <div className="param" data-param={name} title={d.help}>
         {label}
         <div className="param-row">
           {log ? (
@@ -97,7 +105,7 @@ export function ParamControl(props: {
   }
   if (d.type === "text") {
     return (
-      <div className="param" title={d.help}>
+      <div className="param" data-param={name} title={d.help}>
         {label}
         <input
           id={id}
@@ -117,10 +125,24 @@ export function ParamControl(props: {
       </div>
     );
   }
-  if (d.type === "table") return <TableControl decl={d} value={value as TableValue} onCommit={props.onCommit} label={label} />;
+  if (d.type === "table") return <TableControl name={name} decl={d} value={value as TableValue} onCommit={props.onCommit} label={label} />;
+  if (d.type === "ranges")
+    return (
+      <RangesControl
+        name={name}
+        decl={d}
+        value={value as RangesValue}
+        bands={props.bands}
+        onDrag={props.onDrag}
+        onCommit={props.onCommit}
+        onShowSettings={props.onShowSettings}
+        onFocus={props.onFocus}
+        label={label}
+      />
+    );
   if (d.type === "enum") {
     return (
-      <div className="param" title={d.help}>
+      <div className="param" data-param={name} title={d.help}>
         {label}
         <select id={id} value={value as string} onChange={(e) => props.onCommit(e.target.value)}>
           {d.options.map((o) => (
@@ -133,7 +155,7 @@ export function ParamControl(props: {
     );
   }
   return (
-    <div className="param param-bool" title={d.help}>
+    <div className="param param-bool" data-param={name} title={d.help}>
       <label>
         <input type="checkbox" checked={value as boolean} onChange={(e) => props.onCommit(e.target.checked)} /> {d.label}
       </label>
@@ -178,7 +200,7 @@ function NumberField(props: { decl: NumberParam; value: number; onCommit: (v: nu
 const firstCell = (c: TableColumn): number | string => (c.type === "choice" ? c.options[0]!.value : c.min);
 
 /** Per-row overrides (e.g. one band's spacing). Blank cells use the step's other settings. */
-function TableControl(props: { decl: TableParam; value: TableValue; onCommit: (v: unknown) => void; label: JSX.Element }) {
+function TableControl(props: { name: string; decl: TableParam; value: TableValue; onCommit: (v: unknown) => void; label: JSX.Element }) {
   const { decl: d } = props;
   const value = props.value ?? {};
   const rows = Object.keys(value).sort((a, b) => Number(a) - Number(b));
@@ -192,7 +214,7 @@ function TableControl(props: { decl: TableParam; value: TableValue; onCommit: (v
   };
   const nextRow = String(rows.length ? Math.max(...rows.map(Number)) + 1 : 1);
   return (
-    <div className="param" title={d.help}>
+    <div className="param" data-param={props.name} title={d.help}>
       {props.label}
       {rows.length > 0 && (
         <table className="ptable">

@@ -24,6 +24,15 @@ describe("isChanged", () => {
   });
 });
 
+describe("isChanged for ranges", () => {
+  it("compares by content", () => {
+    const def = [{ to: 0.5, value: "a" }, { to: 1, value: "b" }];
+    const d: ParamDecl = { type: "ranges", label: "R", help: "", options: [{ value: "a", label: "A" }, { value: "b", label: "B" }], default: def };
+    expect(isChanged(d, structuredClone(def))).toBe(false);
+    expect(isChanged(d, [{ to: 0.4, value: "a" }, { to: 1, value: "b" }])).toBe(true);
+  });
+});
+
 describe("resetParam", () => {
   it("puts one setting back to its default and leaves the others alone", () => {
     const r = recipe([{ step: "threshold", params: { level: 70, invert: true } }]);

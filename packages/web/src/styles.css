@@ -705,3 +705,37 @@ aside.side.pin-over { outline: 2px dashed var(--accent); outline-offset: -6px; }
 .pb > span { grid-area: 1 / 1; }
 .pb .pb-sizer { visibility: hidden; height: 0; overflow: hidden; }
 .pb .pb-text { font-variant-numeric: tabular-nums; }
+
+/* Texture by tone (#216): a light-to-dark strip split into texture ranges. */
+:root { --swatch-ink: #1d1d1b; } /* print ink on paper, in dark mode too */
+.ranges .hint { margin: 0 0 4px; }
+.ranges-nums { position: relative; height: 16px; font-size: 11px; color: var(--muted); }
+.ranges-nums span { position: absolute; top: 0; width: 16px; margin-left: -8px; text-align: center; }
+.ranges-nums span.on { color: var(--accent); font-weight: 600; }
+.ranges-strip { position: relative; height: 56px; border: 1px solid var(--line); border-radius: 4px; background: var(--paper); }
+.ranges-strip .range { position: absolute; top: 0; height: 100%; padding: 0; border: 0; border-radius: 0; background: var(--paper); overflow: hidden; }
+.ranges-strip .range svg { display: block; }
+.ranges-strip .range.sel { outline: 3px solid var(--accent); outline-offset: -3px; z-index: 1; }
+.ranges-strip .edge { position: absolute; top: -6px; width: 20px; height: 68px; margin-left: -10px; padding: 0; border: 0; border-radius: 0; background: transparent; cursor: ew-resize; touch-action: none; z-index: 2; }
+/* The strip is always paper-coloured, so its handles keep fixed colours in both themes. */
+.ranges-strip .edge::before { content: ""; display: block; width: 4px; height: 100%; margin: 0 auto; border-radius: 2px; background: #1d1d1b; box-shadow: 0 0 0 2px #fffdf8; }
+.ranges-strip .edge:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
+.ranges-ticks { position: relative; height: 8px; }
+.ranges-ticks span { position: absolute; top: 0; width: 1px; height: 8px; background: var(--muted); }
+.ranges-ends { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 2px; }
+.ranges-sel { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.ranges-sel-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 13px; }
+.ranges-sel-head .hint { margin: 0; }
+.ranges-chips { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.ranges-chips button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 5px 4px; font-size: 11px; overflow: hidden; }
+.ranges-chips button[aria-pressed="true"] { border: 2px solid var(--accent); padding: 4px 3px; }
+.ranges-chips svg { display: block; max-width: 100%; border-radius: 2px; }
+.ranges-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.ranges-acts button { font-size: 12px; padding: 4px 10px; }
+button.link.ranges-settings { align-self: flex-start; color: var(--accent); font-weight: normal; font-size: 12px; text-decoration: underline; }
+/* "‹Texture› settings ↓" lands here: an accent outline that fades over 1 s. */
+.param.flash { animation: param-flash 1s ease-out; border-radius: 4px; }
+@keyframes param-flash { from { outline: 2px solid var(--accent); outline-offset: 2px; } to { outline: 2px solid transparent; outline-offset: 2px; } }
+@media (prefers-reduced-motion: reduce) {
+  .param.flash { outline: 2px solid var(--accent); outline-offset: 2px; }
+}

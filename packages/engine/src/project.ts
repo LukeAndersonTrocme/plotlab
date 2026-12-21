@@ -1,6 +1,6 @@
 import type { Recipe } from "./recipe.ts";
 import { featurePaths } from "./features.ts";
-import type { Geometry, Ink, Paper, Plot, Position } from "./types.ts";
+import type { GeoFeature, Geometry, Ink, Paper, Plot, PlotLayer, Position } from "./types.ts";
 
 /**
  * Project-level settings: output target (ADR 0007), working resolution (ADR 0005),
@@ -162,18 +162,34 @@ export interface PlotSettings {
   passOrder: PassOrder;
 }
 
+/** A layer's strokes in traced order, with each one's band when its features carry one (`PlotLayer.levels`). */
+function tracedPaths(fs: GeoFeature[]): { paths: Position[][]; levels?: number[] } {
+  const paths: Position[][] = [];
+  const levels: number[] = [];
+  let any = false;
+  for (const f of fs) {
+    const lv = f.properties.level;
+    const level = typeof lv === "number" ? lv : 0;
+    if (level) any = true;
+    for (const p of featurePaths(f)) {
+      paths.push(p);
+      levels.push(level);
+    }
+  }
+  return any ? { paths, levels } : { paths };
+}
+
 /**
  * Lines → plot passes. Without `paths` the strokes stay in traced order and the plot
  * says so (`ordered: false`). Passes run light → dark unless an explicit order is given;
  * layers missing from an explicit order follow, light → dark.
  */
 export function toPlot(geo: Geometry, s: PlotSettings, paths?: Position[][][]): Plot {
-  const layers = geo.layers.map((l, i) => ({
-    id: l.id,
-    name: l.name,
-    ink: s.inkFor(l.id),
-    paths: paths?.[i] ?? l.features.features.flatMap(featurePaths),
-  }));
+  const layers = geo.layers.map((l, i): PlotLayer => {
+    const own = paths?.[i];
+    if (own) return { id: l.id, name: l.name, ink: s.inkFor(l.id), paths: own };
+    return { id: l.id, name: l.name, ink: s.inkFor(l.id), ...tracedPaths(l.features.features) };
+  });
   const ordered = sortPasses(layers, s.passOrder);
   const plot: Plot = { kind: "plot", paper: s.paper, layers: ordered, ordered: paths !== undefined };
   if (geo.rasterLayers) plot.rasterLayers = geo.rasterLayers;

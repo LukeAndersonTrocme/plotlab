@@ -34,6 +34,17 @@ function paramText(d: ParamDecl, v: unknown): string {
       return d.options.find((o) => o.value === v)?.label ?? String(v);
     case "text":
       return v === "" ? "(empty)" : String(v);
+    case "ranges": {
+      if (!Array.isArray(v)) return String(v);
+      let from = 0;
+      return v
+        .map((r: { to: number; value: string }) => {
+          const text = `${Math.round(from * 100)}–${Math.round(r.to * 100)} % ${d.options.find((o) => o.value === r.value)?.label ?? r.value}`;
+          from = r.to;
+          return text;
+        })
+        .join(", ");
+    }
     case "table":
       return v && typeof v === "object" && Object.keys(v).length ? JSON.stringify(v) : "no changes";
   }

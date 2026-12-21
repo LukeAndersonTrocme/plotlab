@@ -11,6 +11,7 @@ import type { StepRegistry } from "./step.ts";
 export function isChanged(decl: ParamDecl, value: unknown): boolean {
   if (decl.type === "number" && decl.seed) return false;
   if (decl.type === "table") return JSON.stringify(value ?? {}) !== JSON.stringify(decl.default);
+  if (decl.type === "ranges") return JSON.stringify(value) !== JSON.stringify(decl.default);
   return value !== decl.default;
 }
 

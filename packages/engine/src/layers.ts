@@ -1,6 +1,6 @@
 import type { RecipeStep } from "./recipe.ts";
 import type { AnyStep, StepContext, StepWarning } from "./step.ts";
-import type { Geometry, GeometryLayer, Image, Ink, Layer, Layers, LayerValueKind, StageData } from "./types.ts";
+import type { GeoFeature, Geometry, GeometryLayer, Image, Ink, Layer, Layers, LayerValueKind, StageData } from "./types.ts";
 
 /** A layer as the UI sees it in a step's output. */
 export interface LayerInfo {
@@ -9,6 +9,27 @@ export interface LayerInfo {
   kind: LayerValueKind | "lines";
   /** The layer's own ink (a paint): shown read-only (ADR 0016). */
   ink?: Ink;
+  /** For a band layer: band i + 1's tone range at index i (see `bandRanges`). Absent otherwise. */
+  bands?: Array<{ lo: number; hi: number }>;
+}
+
+/**
+ * The tone range of each band, from a layer's polygons that carry `level`, `toneLo` and `toneHi`
+ * (the Bands step). The first range seen for a level wins; a level with no polygon gets NaN ends.
+ * Undefined when no polygon carries a range (line layers, Grid cells).
+ */
+function bandRanges(features: GeoFeature[]): Array<{ lo: number; hi: number }> | undefined {
+  const byLevel: Array<{ lo: number; hi: number } | undefined> = [];
+  let found = false;
+  for (const f of features) {
+    const { level, toneLo, toneHi } = f.properties;
+    if (f.geometry.type !== "Polygon" || typeof level !== "number" || !Number.isInteger(level) || level < 1) continue;
+    if (typeof toneLo !== "number" || typeof toneHi !== "number") continue;
+    found = true;
+    byLevel[level - 1] ??= { lo: toneLo, hi: toneHi };
+  }
+  if (!found) return undefined;
+  return Array.from({ length: byLevel.length }, (_, i) => byLevel[i] ?? { lo: NaN, hi: NaN });
 }
 
 const KIND_WORDS: Record<LayerValueKind, string> = { tone: "tone", categories: "categories" };
@@ -150,6 +171,13 @@ export function describeLayers(data: StageData): LayerInfo[] {
     case "layers":
       return raster(data);
     case "geometry":
+      return [
+        ...data.layers.map((l): LayerInfo => {
+          const bands = bandRanges(l.features.features);
+          return { id: l.id, name: l.name, kind: "lines", ...(bands && { bands }) };
+        }),
+        ...raster(data.rasterLayers),
+      ];
     case "plot":
       return [...data.layers.map((l): LayerInfo => ({ id: l.id, name: l.name, kind: "lines" })), ...raster(data.rasterLayers)];
   }

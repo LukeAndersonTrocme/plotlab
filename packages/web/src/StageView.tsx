@@ -1,5 +1,5 @@
 import { createContext, memo, useContext, useEffect, useState } from "react";
-import { sweptQuads, type ChiselTip, type Paper, type Plot, type Position } from "@plotlab/engine";
+import { sweptQuads, type ChiselTip, type Paper, type Plot, type PlotLayer, type Position } from "@plotlab/engine";
 import type { RasterView } from "./protocol.ts";
 import { drawOrder, type DrawOptions } from "./inkview.ts";
 import { FIT, viewBoxOf, type Zoom } from "./zoom.ts";
@@ -116,6 +116,43 @@ export function StageLayers(props: { rasters: RasterView[]; plot: Plot | null; s
 }
 
 /**
+ * The strokes of `levels`' bands (`PlotLayer.levels`): what the canvas rings while a texture
+ * range is picked (#216). None when the layer's strokes don't carry their band, or when a later
+ * step changed the stroke count but kept `levels` (so they no longer line up).
+ */
+export function focusPaths(layer: PlotLayer, levels: readonly number[]): Position[][] {
+  const lv = layer.levels;
+  if (!lv || lv.length !== layer.paths.length || !levels.length) return [];
+  const want = new Set(levels);
+  return layer.paths.filter((_, i) => want.has(lv[i]!));
+}
+
+/** The picked texture range's strokes, again on top: accent, twice the ink width, dashed. `levels`: each layer's own bands. */
+const FocusRing = memo(function FocusRing(props: { plot: Plot; levels: ReadonlyMap<string, readonly number[]>; hidden: ReadonlySet<string> }) {
+  return (
+    <g aria-hidden="true">
+      {props.plot.layers.map((l) => {
+        if (props.hidden.has(l.id)) return null;
+        const ps = focusPaths(l, props.levels.get(l.id) ?? []);
+        return ps.length ? (
+          <path
+            key={l.id}
+            className="focus-ring"
+            d={ps.map(pathD).join("")}
+            fill="none"
+            stroke="var(--accent)"
+            strokeWidth={2 * l.ink.widthMm}
+            strokeDasharray="3 2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        ) : null;
+      })}
+    </g>
+  );
+});
+
+/**
  * The paper in mm: optional dimmed source underneath, then rasters (image or layers,
  * composited with each ink's mix mode), then lines at their real ink width.
  */
@@ -147,6 +184,8 @@ export function StageView(props: {
   onPick?: (at: Position) => void;
   /** The canvas zoom (#107); the whole page without one. */
   zoom?: Zoom;
+  /** Bands to ring per layer id (the Fill card's picked texture range, #216); null for none. */
+  focus?: ReadonlyMap<string, readonly number[]> | null;
 }) {
   const { paper, plot } = props;
   const { widthMm: w, heightMm: h } = paper;
@@ -171,6 +210,7 @@ export function StageView(props: {
       <rect x={0} y={0} width={w} height={h} className="paper" />
       {props.ghost && <Ghost plot={props.ghost} />}
       <StageLayers rasters={props.rasters} plot={plot} showTravel={props.showTravel} underlay={props.underlay} hidden={props.hidden} inks={props.inks} />
+      {plot && props.focus && <FocusRing plot={plot} levels={props.focus} hidden={props.hidden} />}
       {props.head && (
         <circle
           className="pen-head"

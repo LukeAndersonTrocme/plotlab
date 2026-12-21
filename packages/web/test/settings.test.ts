@@ -20,6 +20,13 @@ describe("step settings: main first, More settings folded", () => {
     expect(main).toEqual(Object.keys(decls).filter((k) => k !== "overrides" && k !== "seed"));
   });
 
+  it("keeps a ranges param (Texture by tone) in the main settings (#216)", () => {
+    const { main, more } = splitSettings(paramsOf("fill"));
+    expect(main).toContain("textureRanges");
+    expect(more).not.toContain("textureRanges");
+    expect(splitSettings({ r: { type: "ranges", label: "R", help: "", options: [{ value: "a", label: "A" }], default: [{ to: 1, value: "a" }] } }).main).toEqual(["r"]);
+  });
+
   it("a step with only main settings has nothing to fold", () => {
     expect(splitSettings(paramsOf("threshold")).more).toEqual([]);
   });
