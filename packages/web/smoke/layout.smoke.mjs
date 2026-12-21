@@ -1473,6 +1473,45 @@ try {
         .map(([b]) => b);
     });
     check(overlap.length === 0, `no knob overlaps the floating tool row (${overlap.join(", ")})`);
+
+    // The Checkpoints panel overlays from the right, over the sidebar and the knobs.
+    const settle2 = () => page.waitForTimeout(350);
+    const geo = () =>
+      page.evaluate(() => {
+        const r = (el) => (el ? el.getBoundingClientRect() : null);
+        const knob = r(document.querySelector('.edge-knob[data-bar="side"]'));
+        const panel = document.querySelector("aside.ckpt-sidebar");
+        const hit = knob ? document.elementFromPoint(knob.left + knob.width / 2, knob.top + knob.height / 2) : null;
+        return { canvas: r(document.querySelector("section.view"))?.width ?? 0, panelRight: r(panel)?.right ?? null, panelLeft: r(panel)?.left ?? null, win: innerWidth, knobUnderPanel: !!(hit && hit.closest(".ckpt-sidebar")) };
+      });
+    // Back to the bars as the first part of this block left them: show the sidebar if hidden.
+    if ((await page.getAttribute('.edge-knob[data-bar="side"]', "aria-expanded")) === "false") await page.click('.edge-knob[data-bar="side"]');
+    await settle2();
+    const g0 = await geo();
+    await page.keyboard.press("s");
+    await settle2();
+    const g1 = await geo();
+    check(g1.panelRight !== null && Math.abs(g1.canvas - g0.canvas) <= 1 && Math.abs(g1.panelRight - g1.win) <= 1, `the Checkpoints panel overlays the sidebar (canvas ${g0.canvas} → ${g1.canvas}, panel right ${g1.panelRight} of ${g1.win})`);
+    await page.click('aside.ckpt-sidebar button[aria-label="Close checkpoints"]');
+    await settle2();
+    await page.click('.edge-knob[data-bar="side"]');
+    await settle2();
+    await page.keyboard.press("s");
+    await settle2();
+    const g2 = await geo();
+    const covered = g2.knobUnderPanel;
+    check(g2.panelRight !== null && Math.abs(g2.panelRight - g2.win) <= 1 && g2.panelLeft < g2.win - 100, `with the sidebar hidden, the Checkpoints panel still opens at the right edge, over the canvas (${g2.panelLeft}–${g2.panelRight} of ${g2.win})`);
+    // The sidebar is hidden, so its knob sits at the window edge, under the open panel.
+    check(covered, "the Checkpoints panel sits above the knobs");
+    await page.keyboard.press("s");
+    await settle2();
+    await page.click('.edge-knob[data-bar="side"]');
+    await settle2();
+    await page.keyboard.press("s");
+    await settle2();
+    await page.keyboard.press("s");
+    await settle2();
+    check((await geo()).panelRight === null, "S closes the Checkpoints panel");
     await page.close();
   }
 

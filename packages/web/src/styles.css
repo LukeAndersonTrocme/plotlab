@@ -147,7 +147,7 @@ header.top .work-title { min-width: 6ch; }
 .toggle { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); }
 
 /* Work area: the canvas column shrinks; the sidebar keeps its width and is never cut off. */
-main.work { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; min-height: 0; }
+main.work { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; min-height: 0; }
 main.work > * { min-height: 0; }
 aside.side { width: var(--side-w); overflow-y: auto; overflow-x: hidden; padding: 12px; background: var(--panel); border-left: 1px solid var(--line); }
 aside.side select { max-width: 100%; }
@@ -312,7 +312,7 @@ button.icon.reset-one:hover { opacity: 1; }
 
 /* M3b: Checkpoints sidebar (right edge; a bottom drawer on phones, #46 does the rest) */
 header button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-.ckpt-sidebar { position: relative; width: 212px; flex: none; display: flex; flex-direction: column; gap: 6px; padding: 10px; border-left: 1px solid var(--line); background: var(--panel); min-height: 0; }
+.ckpt-sidebar { position: absolute; top: 0; right: 0; bottom: 0; z-index: 6; box-shadow: -6px 0 18px rgba(0, 0, 0, 0.14); animation: ckpt-in 200ms ease-out; width: 212px; flex: none; display: flex; flex-direction: column; gap: 6px; padding: 10px; border-left: 1px solid var(--line); background: var(--panel); min-height: 0; }
 .ckpt-head { display: flex; justify-content: space-between; align-items: center; }
 .ckpt-save { width: 100%; }
 .ckpt-all { font-size: 13px; }
@@ -341,8 +341,9 @@ header button.on { background: var(--accent); color: var(--accent-ink); border-c
 .ckpt-when { color: var(--muted); }
 .ckpt-note { color: var(--muted); white-space: pre-wrap; margin-top: 2px; }
 .ckpt-note-edit { width: 100%; font: inherit; font-size: 12px; margin-top: 3px; }
+@keyframes ckpt-in { from { transform: translateX(100%); } }
 @media (max-width: 760px) {
-  .ckpt-sidebar { position: fixed; left: 0; right: 0; bottom: 0; width: auto; max-height: 55vh; border-left: none; border-top: 1px solid var(--line); border-radius: 12px 12px 0 0; box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.12); z-index: 5; }
+  .ckpt-sidebar { position: fixed; top: auto; animation: none; left: 0; right: 0; bottom: 0; width: auto; max-height: 55vh; border-left: none; border-top: 1px solid var(--line); border-radius: 12px 12px 0 0; box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.12); z-index: 5; }
   .ckpt-group ul { flex-direction: row; overflow-x: auto; }
   .ckpt { flex: 0 0 140px; }
 }
