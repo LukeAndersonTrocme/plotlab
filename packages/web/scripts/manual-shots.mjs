@@ -38,7 +38,7 @@ async function snap(page, name) {
 }
 
 await p.goto(url);
-await p.waitForSelector(".stats .big", { timeout: 90000 });
+await p.waitForSelector(".setup-chip .time", { state: "attached", timeout: 90000 });
 await shot(p, "design");
 const mode = (m) => p.getByRole("navigation", { name: "Mode" }).getByRole("button", { name: m });
 await mode("Page").click();
@@ -61,7 +61,7 @@ await p.getByRole("banner").getByRole("button", { name: "Checkpoints", exact: tr
 // Four inks, Independent lanes, four panels.
 await p.getByRole("button", { name: "Presets", exact: true }).click();
 await p.getByRole("button", { name: /CMYK print/ }).first().click();
-await p.waitForSelector(".stats .big", { timeout: 90000 });
+await p.waitForSelector(".setup-chip .time", { state: "attached", timeout: 90000 });
 await snap(p, "x-cmyk-linked");
 await p.getByRole("button", { name: "Independent", exact: true }).click();
 await p.waitForTimeout(500);
