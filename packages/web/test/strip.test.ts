@@ -37,6 +37,14 @@ describe("strip boxes", () => {
     expect(boxes.find((b) => b.key === "order")!.bypass).toMatchObject({ ok: false, reason: expect.stringMatching(/lines into a plot/) });
   });
 
+  it("the remove rule: the source has none; each step says whether it can go, the same as removeCheck", () => {
+    const boxes = stripBoxes(r, reg, ranIn(r, 0, 1, 2, 3, 4));
+    expect(boxes[0]!.remove).toBeNull();
+    for (const b of boxes.slice(1)) expect(b.remove).toEqual(removeCheck(r, b.index, reg));
+    expect(boxes.find((b) => b.key === "levels")!.remove).toEqual({ ok: true });
+    expect(boxes.find((b) => b.key === "tone")!.remove).toMatchObject({ ok: false, reason: expect.any(String) });
+  });
+
   it("a switched-off step is marked off", () => {
     const boxes = stripBoxes(recipe(["tone", { step: "levels", enabled: false }, "bands"]), reg, ran("tone", "bands"));
     expect(boxes.map((b) => b.status)).toEqual(["ran", "ran", "off", "ran"]);

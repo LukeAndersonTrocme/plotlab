@@ -98,6 +98,8 @@ export function Strip(props: {
   /** Compare stages is on: a click only shows the step's settings; shift-click adds it as a strip. */
   comparing?: boolean;
   onBypass: (index: number) => void;
+  /** Take the step at this chain position out of the recipe (the sidebar's Remove). */
+  onRemove: (index: number) => void;
   onResize: (px: number) => void;
   onNotice: (msg: string) => void;
   /** Add the step `stepId` at gap `gap` (just before chain position `gap`). */
@@ -352,6 +354,21 @@ export function Strip(props: {
                     }}
                   >
                     {b.enabled ? "●" : "○"}
+                  </button>
+                )}
+                {b.remove && (
+                  <button
+                    className="rm"
+                    aria-disabled={!b.remove.ok}
+                    aria-label={`Remove ${b.title}`}
+                    title={b.remove.ok ? `Remove ${b.title} (Back undoes it)` : b.remove.reason}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (b.remove?.ok) props.onRemove(b.index);
+                      else if (b.remove) props.onNotice(b.remove.reason);
+                    }}
+                  >
+                    ×
                   </button>
                 )}
               </div>

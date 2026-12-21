@@ -55,6 +55,8 @@ export interface StripBox {
    * A stage-changing step can't be switched off, but one that is off can be tried back on.
    */
   bypass: { ok: true } | { ok: false; reason: string } | null;
+  /** Whether the step can be taken out (`removeCheck`), and why not; null for the source. */
+  remove: { ok: true } | { ok: false; reason: string } | null;
   /**
    * In a split chain (CMYK lanes): "split" for the step that splits the picture, "lane" for the
    * steps in the lanes. Both show each ink as a 2×2 thumbnail. null elsewhere.
@@ -111,7 +113,7 @@ export function stripBoxes(recipe: Recipe, registry: StepRegistry, run: StripRun
   const merge = lanes.stack[0] ?? recipe.steps.length;
   const laneAt = (i: number): StripBox["lane"] => (lanes.split === null ? null : i === lanes.split ? "split" : i > lanes.split && i < merge ? "lane" : null);
   const boxes: StripBox[] = [
-    { key: "source", index: -1, title: "Source", icon: SOURCE_ICON, input: recipe.input, output: recipe.input, enabled: true, status: "ran", bypass: null, lane: null },
+    { key: "source", index: -1, title: "Source", icon: SOURCE_ICON, input: recipe.input, output: recipe.input, enabled: true, status: "ran", bypass: null, remove: null, lane: null },
   ];
   /** A stale step has come at or before this place (in the chain as it is now). */
   let waiting = false;
@@ -123,7 +125,7 @@ export function stripBoxes(recipe: Recipe, registry: StepRegistry, run: StripRun
     const enabled = rs.enabled !== false;
     waiting ||= staleIds.has(rs.id);
     const status: BoxStatus = !enabled ? "off" : ran.has(rs.id) ? "ran" : waiting ? "waiting" : "none";
-    boxes.push({ key: rs.id, index, title, icon: stepIcon(rs.step), input, output, enabled, status, bypass: bypassRule(recipe, index, registry), lane: laneAt(index) });
+    boxes.push({ key: rs.id, index, title, icon: stepIcon(rs.step), input, output, enabled, status, bypass: bypassRule(recipe, index, registry), remove: removeCheck(recipe, index, registry), lane: laneAt(index) });
   });
   return boxes;
 }

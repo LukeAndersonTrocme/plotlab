@@ -44,7 +44,9 @@ listed in §6.2.
 - **Switch a step off** to see the drawing without it: click the **●** on its box, or untick
   the switch on its card. Only steps that make the same kind of thing they receive can be
   switched off. For the others, pointing at the **●** says why not.
-- **Remove a step** with the **✕** on its card.
+- **Remove a step:** point at its box in the strip and click the **×** in its corner, or
+  use the **✕** on its card. **Back** puts it back. A step that the chain can't do without
+  shows a greyed-out **×**; pointing at it says why.
 - **Tune two steps together.** Click **Pin** on one step's card, then click another step.
   The pinned card stays in the sidebar.
 
