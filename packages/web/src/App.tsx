@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { budgetOnlyChange, describeEntry, enterAt, exportFormats, loadRecipe, removeStep, sourceLabel, sourceStage, type AnyStep, type ExportFormat, type Recipe, type Source, type StageKind } from "@plotlab/engine";
-import { budgetCheck, builtinMachines, exportDevice, getMachine } from "@plotlab/machines";
+import { builtinMachines, exportDevice, getMachine } from "@plotlab/machines";
 import { createRegistry, presets } from "@plotlab/steps";
 import { defaultRecipe } from "./defaults.ts";
 import { HelpPanel } from "./Help.tsx";
@@ -9,7 +9,7 @@ import { PagePanel } from "./PagePanel.tsx";
 import { PassStrip, PlotPanel, usePlayback } from "./PlotPanel.tsx";
 import { useLive } from "./useLive.ts";
 import { fitSolo, framePlot, passBoxes, soloPlot } from "./plotmode.ts";
-import { estimateDetails, fmtTime, setupSummary } from "./setup.ts";
+import { estimateDetails, setupSummary } from "./setup.ts";
 import { NoticeLine } from "./NoticeLine.tsx";
 import { canvasNotices } from "./notices.ts";
 import { ModeSwitch, SetupChip } from "./Shell.tsx";
@@ -813,7 +813,6 @@ function Editor(props: { hidden: boolean }) {
     recipe.steps[i]?.enabled === false ? " (switched off: what passes through)" : run.steps.some((x) => x.id === recipe.steps[i]?.id) ? "" : run.staleIds.length ? " (not run yet: traced order)" : "";
   const viewTitle = inspect === "source" ? "the source, as placed on the paper" : typeof inspect === "number" ? `${stepTitle(inspect)} output${viewNote(inspect)}` : null;
   const finalLayers = run.steps.at(-1)?.layers ?? [];
-  const strokes = plot?.layers.reduce((n, l) => n + l.paths.length, 0) ?? 0;
   const notLines = run.rasterLayers.filter((r) => r.color !== null).map((r) => r.name);
   const stem = sourceName.replace(/\.[^.]+$/, "");
   const cli = `plotlab run recipe.json -i ${sourceName === "sample" ? "photo.jpg" : JSON.stringify(sourceName)} -o out/`;
@@ -837,9 +836,11 @@ function Editor(props: { hidden: boolean }) {
   const staleStrip = useMemo(() => staleThumbKeys(stripKeys.split("\n"), stripWaiting, run.freshThumbs), [stripKeys, stripWaiting, run.freshThumbs]);
   // CMYK views: four panels, the other inks faint under one ink's step, opaque inks in pass order (only the view).
   const inks = inkCanvas(view, recipe, registry, plot, hidden);
-  const summary = setupSummary(recipe, run.estimate);
+  // One reading of the estimate for the chip, its ⓘ and the notice line's budget.
+  const summary = setupSummary(recipe, run.estimate, run.error ? null : plot);
+  const details = estimateDetails(recipe, plot, run.estimate);
   const mod = modKey(navigator.platform);
-  const projectName = sourceName === "sample" ? "Sample image" : sourceName;
+  const projectName = sourceName === "sample" ? "Sample picture" : sourceName;
 
   return (
     <div
@@ -924,7 +925,7 @@ function Editor(props: { hidden: boolean }) {
         </button>
         <ModeSwitch mode={view.mode} onMode={(m) => changeView(setMode(view, m))} />
         <span className="spacer" />
-        <SetupChip summary={summary} onOpen={() => changeView(openSetup(view))} />
+        <SetupChip summary={summary} details={details} status={run.refining ? "refining" : run.busy ? "working" : null} onOpen={() => changeView(openSetup(view))} />
         <label className="toggle" title="Live: recompute while you drag. Manual: press Update.">
           <input type="checkbox" checked={live} onChange={(e) => setLive(e.target.checked)} /> Live
         </label>
@@ -953,38 +954,9 @@ function Editor(props: { hidden: boolean }) {
 
       <main className="work">
         <section className="view">
-          <div className="stats">
-            {run.estimate && (() => {
-              const b = recipe.target.kind === "plotter" && recipe.target.budgetMin ? budgetCheck(run.estimate, recipe.target.budgetMin) : null;
-              return (
-                <span className={`big${b?.over ? " over-budget" : ""}`} title="Estimated from the machine profile; includes pen changes.">
-                  ~{fmtTime(run.estimate.totalS)}
-                </span>
-              );
-            })()}
-            {run.estimate && plot && !plot.ordered && <span className="caveat">traced order: add Stroke order for a better estimate</span>}
-            {plot && !run.error && <span>{strokes} strokes</span>}
-            {run.estimate && run.estimate.penChanges > 0 && <span>{run.estimate.penChanges} pen changes</span>}
-            {run.estimate && (
-              <>
-                <span>{(run.estimate.passes.reduce((n, l) => n + l.drawLengthMm, 0) / 1000).toFixed(1)} m drawn</span>
-                <span>{(run.estimate.passes.reduce((n, l) => n + l.travelLengthMm, 0) / 1000).toFixed(1)} m travel</span>
-              </>
-            )}
-            {run.refining && <span className="refining">low-res preview…</span>}
-            {run.busy && !run.refining && <span className="refining">working…</span>}
-            <label className="toggle" title="Draw the page the way the exported file will look: at the target's resolution, with halftones, mirror and registration marks.">
-              <input type="checkbox" checked={asExported} onChange={(e) => showAsExported(e.target.checked)} /> Preview as exported
-            </label>
-            {recipe.target.kind === "plotter" && !asExported && (
-              <label className="toggle">
-                <input type="checkbox" checked={showTravel} onChange={(e) => setShowTravel(e.target.checked)} /> Show pen-up travel
-              </label>
-            )}
-          </div>
           <NoticeLine
             items={canvasNotices({
-              budget: estimateDetails(recipe, plot, run.estimate)?.budget ?? null,
+              budget: details?.budget ?? null,
               warnings: run.warnings,
               notLines: recipe.target.kind === "plotter" && notLines.length ? notLinesNotice(notLines) : null,
               notice,
@@ -1040,6 +1012,15 @@ function Editor(props: { hidden: boolean }) {
             {inspect !== "source" && !compare && (
               <label className="toggle">
                 <input type="checkbox" checked={showSource} onChange={(e) => setShowSource(e.target.checked)} /> Show source underneath
+              </label>
+            )}
+            {/* For now: Task 4 turns these into the floating row's buttons. */}
+            <label className="toggle" title="Draw the page the way the exported file will look: at the target's resolution, with halftones, mirror and registration marks.">
+              <input type="checkbox" checked={asExported} onChange={(e) => showAsExported(e.target.checked)} /> Preview as exported
+            </label>
+            {recipe.target.kind === "plotter" && !asExported && (
+              <label className="toggle">
+                <input type="checkbox" checked={showTravel} onChange={(e) => setShowTravel(e.target.checked)} /> Show pen-up travel
               </label>
             )}
             {compare && <CompareBar compare={compare} chain={recipe} selected={selected} options={boxes.map(bandOption)} looking={lookingBand(view, recipe)} aspect={recipe.paper.widthMm / recipe.paper.heightMm} onChange={(c) => changeView(setCompare(viewRef.current, c))} />}

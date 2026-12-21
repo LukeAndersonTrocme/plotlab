@@ -39,7 +39,7 @@ try {
   browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   await page.goto(`http://localhost:${PORT}${BASE}`);
-  await page.waitForSelector(".stats .big", { timeout: 60_000 });
+  await page.waitForSelector(".setup-chip .time", { state: "attached", timeout: 60_000 });
   await page.evaluate(() => {
     window.__beats = [];
     new BroadcastChannel("strip-smoke").onmessage = (e) => window.__beats.push([e.data, performance.now()]);

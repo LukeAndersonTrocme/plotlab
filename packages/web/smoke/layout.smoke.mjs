@@ -30,7 +30,7 @@ try {
     const page = await browser.newPage({ viewport: { width, height: 800 }, colorScheme });
     await page.goto(APP_URL);
     // The first full run is done when the time estimate shows.
-    await page.waitForSelector(".stats .big", { timeout: 60_000 });
+    await page.waitForSelector(".setup-chip .time", { state: "attached", timeout: 60_000 });
     return page;
   };
   const layout = (page) =>
@@ -49,8 +49,12 @@ try {
       const chipEl = document.querySelector("header.top .setup-chip");
       const time = chipEl?.querySelector(".time")?.getBoundingClientRect();
       const timeShown = !!time && time.width > 0 && time.right <= chipEl.getBoundingClientRect().right + 0.5;
+      // The chip's ⓘ, beside it, inside the bar.
+      const info = document.querySelector("header.top .setup-info")?.getBoundingClientRect();
+      const infoShown = !!info && info.width > 0 && info.right <= header.right + 0.5;
       return {
         timeShown,
+        infoShown,
         sideLeft: side.left,
         sideRight: side.right,
         sideWidth: side.width,
@@ -97,9 +101,9 @@ try {
       for (let w = 961; w <= 1900; w += 20) {
         await page.setViewportSize({ width: w, height: 800 });
         const l = await layout(page);
-        if (!(l.chip && l.timeShown && l.clipped.length === 0 && l.scrollWidth <= l.clientWidth)) bad.push(w);
+        if (!(l.chip && l.timeShown && l.infoShown && l.clipped.length === 0 && l.scrollWidth <= l.clientWidth)) bad.push(w);
       }
-      check(bad.length === 0, `961–1900 px, ${label}: setup chip shows with its time, nothing cut off ${bad.join(", ")}`);
+      check(bad.length === 0, `961–1900 px, ${label}: setup chip shows with its time and its ⓘ, nothing cut off ${bad.join(", ")}`);
     };
     await sweep("the preset's title");
     await page.click("header.top .work-title");
@@ -116,10 +120,32 @@ try {
     check(l.chip && l.timeShown && l.name && l.sideWidth >= 330 && l.clipped.length === 0, "1280 px: project name, setup chip with its time, full-width sidebar");
     const design = await page.evaluate(() => ({ steps: !!document.querySelector("aside.side .steps"), paper: !!document.querySelector("aside.side .page-panel") }));
     check(design.steps && !design.paper, "Design mode: step settings in the sidebar, no page settings");
+    // The ⓘ opens the estimate's details; Escape closes just that, back on the ⓘ.
+    await page.click("header.top button:has-text('Checkpoints')");
+    await page.waitForSelector("aside.ckpt-sidebar", { timeout: 10_000 });
+    await page.click("header.top .setup-info");
+    const pop = await page.waitForSelector("[role=dialog][aria-label='About the time estimate']", { timeout: 5_000 }).catch(() => null);
+    const popText = (await pop?.textContent()) ?? "";
+    check(/Drawn/.test(popText) && /Pen-up travel/.test(popText) && (await page.getAttribute("header.top .setup-info", "aria-expanded")) === "true", `the ⓘ opens a popover with Drawn and Pen-up travel (${popText.slice(0, 80)})`);
+    await page.keyboard.press("Escape");
+    const afterEsc = await page.evaluate(() => ({
+      gone: !document.querySelector("[role=dialog][aria-label='About the time estimate']"),
+      focus: document.activeElement?.classList.contains("setup-info") ?? false,
+      sidebar: !!document.querySelector("aside.ckpt-sidebar"),
+    }));
+    check(afterEsc.gone && afterEsc.focus && afterEsc.sidebar, `Escape closes the popover, focus back on the ⓘ, the Checkpoints panel still open (${JSON.stringify(afterEsc)})`);
+    await page.click("header.top button:has-text('Checkpoints')");
     await page.click("header.top .setup-chip");
     const pressed = await page.textContent(".modes button[aria-pressed=true]");
     const pageMode = await page.evaluate(() => ({ steps: !!document.querySelector("aside.side .steps"), paper: !!document.querySelector("aside.side .page-panel") }));
     check(pressed === "Page" && pageMode.paper && !pageMode.steps, "the setup chip opens Page mode");
+    // A digital target has no plot time: no time and no ⓘ in the chip, still the strokes.
+    await page.click("aside.side .target-grid button:has-text('Digital image')");
+    await page.waitForFunction(() => !document.querySelector(".setup-chip .time"), null, { timeout: 30_000 }).catch(() => {});
+    await page.waitForSelector(".setup-chip .strokes", { state: "attached", timeout: 60_000 }).catch(() => {});
+    const digital = await page.evaluate(() => ({ time: !!document.querySelector(".setup-chip .time"), info: !!document.querySelector(".setup-info"), strokes: document.querySelector(".setup-chip .strokes")?.textContent ?? null }));
+    check(!digital.time && !digital.info && /strokes?$/.test(digital.strokes ?? ""), `Digital image: the chip has no time and no ⓘ, still the strokes (${JSON.stringify(digital)})`);
+    await page.click("aside.side .target-grid button:has-text('Plotter')");
     await page.click(".modes button:has-text('Plot')");
     check(!!(await page.$("aside.side .plot-panel")), "Plot mode shows the output panel");
     await page.close();
@@ -219,7 +245,7 @@ try {
     await page.click("button[aria-label='Bigger thumbnails']");
     const size1 = await page.$eval(".strip .box .pic", (e) => e.getBoundingClientRect().width);
     await page.reload();
-    await page.waitForSelector(".stats .big", { timeout: 60_000 });
+    await page.waitForSelector(".setup-chip .time", { state: "attached", timeout: 60_000 });
     const size2 = await page.$eval(".strip .box .pic", (e) => e.getBoundingClientRect().width);
     check(size1 > size0 && size2 === size1, `strip size grows with + and is remembered after a reload (${size0} → ${size1} → ${size2})`);
     await page.close();
@@ -409,7 +435,7 @@ try {
 
     // A reload brings the pins back (the selection isn't kept: every step shows).
     await page.reload();
-    await page.waitForSelector(".stats .big", { timeout: 60_000 });
+    await page.waitForSelector(".setup-chip .time", { state: "attached", timeout: 60_000 });
     await page.waitForSelector('.strip .box[data-key="order"].pinned', { timeout: 10_000 }).catch(() => {});
     const marks = await page.$$eval(".strip .box.pinned", (els) => els.map((e) => e.dataset.key));
     check(marks.join(",") === "threshold,order", `pins come back after a reload (${marks.join(", ")})`);
@@ -527,7 +553,7 @@ try {
     const passes = () => page.$$eval(".pass-strip .box", (els) => els.map((e) => e.dataset.pass));
     const t = await page.evaluate(() => ({
       big: document.querySelector(".plot-time .bigtime").textContent,
-      stats: document.querySelector(".stats .big").textContent,
+      stats: document.querySelector(".setup-chip .time").textContent,
       rows: [...document.querySelectorAll(".plot-time .breakdown .row")].map((r) => r.dataset.part),
       changes: document.querySelector('.plot-time .row[data-part="penChanges"] .detail').textContent,
     }));
@@ -740,7 +766,7 @@ try {
     await page.waitForTimeout(300);
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/compare-rows.png` });
     await page.reload();
-    await page.waitForSelector(".stats .big", { timeout: 60_000 });
+    await page.waitForSelector(".setup-chip .time", { state: "attached", timeout: 60_000 });
     await page.waitForSelector(".compare-canvas.rows", { timeout: 10_000 }).catch(() => {});
     await drawn(3).catch(() => {});
     check((await bands()).join(",") === "source,threshold,order" && !!(await page.$(".compare-canvas.rows")), `compare: the comparison comes back after a reload (${(await bands()).join(", ")})`);
@@ -880,7 +906,7 @@ try {
 
     // A reload brings the boxes back, and the lens where it was.
     await page.reload();
-    await page.waitForSelector(".stats .big", { timeout: 60_000 });
+    await page.waitForSelector(".setup-chip .time", { state: "attached", timeout: 60_000 });
     await page.waitForSelector(".compare-canvas.boxes", { timeout: 10_000 }).catch(() => {});
     const back = await rects().catch(() => []);
     check(JSON.stringify(back) === JSON.stringify(boxesKept), `boxes: they come back after a reload (${back.join(" | ")})`);
@@ -1046,10 +1072,10 @@ try {
     check((await laneOrder())[1] === first, `the Stack panel's ↓ moves an ink later, and its lane follows (${dragged} → ${await laneOrder()})`);
 
     // Hiding an ink is only the view: the canvas loses it, the plot (strokes) doesn't.
-    const stats = await page.textContent(".stats .big");
+    const stats = await page.textContent(".setup-chip .time");
     await page.uncheck('.stack-row[data-ink="Y"] input[type=checkbox]');
     const chipOn = await page.isChecked('.view-bar label.chip:has-text("Yellow") input');
-    check(!chipOn && (await page.textContent(".stats .big")) === stats && (await page.$('.lane-row[data-lane="Y"].hidden-lane')) !== null, "hiding Yellow in the Stack panel hides it on the canvas only (time estimate unchanged)");
+    check(!chipOn && (await page.textContent(".setup-chip .time")) === stats && (await page.$('.lane-row[data-lane="Y"].hidden-lane')) !== null, "hiding Yellow in the Stack panel hides it on the canvas only (time estimate unchanged)");
     await page.check('.stack-row[data-ink="Y"] input[type=checkbox]');
 
     // One lane at a time, then all four again.
@@ -1109,14 +1135,14 @@ try {
     const atStack = await panels();
     check(/^C:C M:M? Y:Y? K:K?$/.test(atStack) && /each ink in the final stack/.test(await viewing()), `four panels at the stack: each ink of the final plot (${atStack})`);
     // Preview as exported draws the page as one proof picture; four panels still show each ink's lines.
-    await page.check(".stats label.toggle:has-text('Preview as exported') input");
+    await page.check(".view-bar label.toggle:has-text('Preview as exported') input");
     // The proof comes from a new run: wait for it to finish before looking.
-    await page.waitForSelector(".stats .refining", { timeout: 5_000 }).catch(() => {});
-    await page.waitForSelector(".stats .refining", { state: "detached", timeout: 60_000 }).catch(() => {});
+    await page.waitForSelector(".chip-status", { state: "attached", timeout: 5_000 }).catch(() => {});
+    await page.waitForSelector(".chip-status", { state: "detached", timeout: 60_000 }).catch(() => {});
     await page.waitForTimeout(500);
     const exported = await panels();
     check(/^C:C M:M? Y:Y? K:K?$/.test(exported) && (await page.$('svg.four-panels g[data-panel="C"] g[data-ink="C"] path')) !== null, `four panels at the stack keep the lines with Preview as exported on (${exported})`);
-    await page.uncheck(".stats label.toggle:has-text('Preview as exported') input");
+    await page.uncheck(".view-bar label.toggle:has-text('Preview as exported') input");
     await page.uncheck('.stack-row[data-ink="C"] input[type=checkbox]');
     const hiddenC = await panels();
     check(/^C\(hidden\): /.test(hiddenC), `an ink hidden in the Stack panel stays hidden in four panels (${hiddenC})`);
@@ -1126,7 +1152,7 @@ try {
 
     // See-through (multiply) vs opaque (normal, in pass order): the stack preview changes, and the order shows.
     const drawn = () => page.$$eval(`${canvas} g[data-ink]`, (els) => els.map((e) => `${e.dataset.ink}:${getComputedStyle(e).mixBlendMode}`));
-    const stats = await page.textContent(".stats .big");
+    const stats = await page.textContent(".setup-chip .time");
     const seeThrough = await drawn();
     const shotSee = await page.locator(canvas).screenshot();
     await page.click(".stack-mix button:has-text('Opaque')");
@@ -1136,7 +1162,7 @@ try {
     const order = await passOrder();
     const drawnOrder = opaque.map((d) => d.split(":")[0]).join("");
     const shotOpaque = await page.locator(canvas).screenshot();
-    check((await page.textContent(".stats .big")) === stats, `See-through / Opaque is only the preview: the plot's time is unchanged (${stats})`);
+    check((await page.textContent(".setup-chip .time")) === stats, `See-through / Opaque is only the preview: the plot's time is unchanged (${stats})`);
     check(seeThrough.length >= 2 && seeThrough.every((d) => d.endsWith(":multiply")) && opaque.every((d) => d.endsWith(":normal")) && !shotSee.equals(shotOpaque), `See-through multiplies, Opaque draws in pass order with normal blending (${seeThrough.join(",")} → ${opaque.join(",")}; pass order ${order})`);
     check(drawnOrder === order.split("").filter((id) => drawnOrder.includes(id)).join(""), `opaque inks are drawn in the pass order (${drawnOrder} in ${order})`);
     // Opaque: changing the pass order changes the picture.
@@ -1169,23 +1195,23 @@ try {
   // in a linked split says the inks are now independent.
   {
     const page = await open(1400);
-    const strokes = () => page.textContent(".stats").then((t) => /([\d,]+) strokes/.exec(t)?.[1]);
+    const strokes = () => page.textContent(".setup-chip .strokes").then((t) => /([\d,]+) strokes/.exec(t)?.[1]);
     await page.click('.strip .box[data-key="source"] .pic');
     await page.click("aside.side .split-card button:has-text('Split into CMYK')");
     await page.waitForSelector(".strip .box.lane.split", { timeout: 30_000 });
     await page.click('.strip .box[data-key="centerline"] .pick');
     await page.click(".lanes-bar button:has-text('Independent')");
     await page.waitForSelector(".lane-rows", { timeout: 10_000 });
-    await page.waitForSelector(".stats .big", { timeout: 60_000 });
+    await page.waitForSelector(".setup-chip .time", { state: "attached", timeout: 60_000 });
     // Settled: the run after Independent is done (same lines: unlinking changes nothing).
-    await page.waitForFunction(() => !document.querySelector(".stats .refining"), null, { timeout: 60_000 });
+    await page.waitForFunction(() => !document.querySelector(".chip-status"), null, { timeout: 60_000 });
     await page.waitForTimeout(500);
     const picked = await page.$$eval(".lane-rows .box.sel", (els) => els.map((e) => e.dataset.key));
     const before = await strokes();
     const slider = page.locator('aside.side .card.step.focus .param:has(label:has-text("Minimum length")) input[type=range]');
     await slider.focus();
     await page.keyboard.press("End");
-    await page.waitForFunction((b) => /([\d,]+) strokes/.exec(document.querySelector(".stats")?.textContent ?? "")?.[1] !== b, before, { timeout: 30_000 }).catch(() => {});
+    await page.waitForFunction((b) => /([\d,]+) strokes/.exec(document.querySelector(".setup-chip .strokes")?.textContent ?? "")?.[1] !== b, before, { timeout: 30_000 }).catch(() => {});
     const after = await strokes();
     check(picked.length === 1 && /^centerline@/.test(picked[0]) && after !== before, `after Independent the selected step is picked in a lane (${picked}) and its slider changes the plot (${before} → ${after} strokes)`);
     await page.close();

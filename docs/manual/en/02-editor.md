@@ -12,13 +12,20 @@ From left to right:
 - **The title** of your work. Picking a preset names it after the preset, and *· edited*
   appears once you change anything. Click the title to rename it. **Save checkpoint**
   uses it as the checkpoint's name.
-- **The image name.** The sample is called *Sample image*.
+- **The image name.** The sample is called *Sample picture*.
 - **Back** (←) and **Forward** (→): undo and redo. See §5.4.
 - **Presets**: ready-made looks. See §5.1.
 - **The three modes**, **Design**, **Page** and **Plot** (§2.5).
-- **The setup chip**: paper size, inks, machine and the time estimate, for example
-  *A4 landscape · Generic A3 pen plotter (placeholder numbers) · ~17 min*. Click it to go
-  to Page mode.
+- **The setup chip**: paper size, inks, machine, the time estimate and the number of
+  strokes, for example *A4 landscape · Generic A3 pen plotter (placeholder numbers) ·
+  ~17 min · 2,345 strokes*. Click it to go to Page mode. While the picture is being worked
+  out, a small spinning ring shows at its end. For a digital target there is no time, only
+  the strokes.
+- **ⓘ**, next to the chip, for a plotter: the details of the time estimate. It lists the
+  time, the strokes, the pen changes, the metres drawn and the metres of pen-up travel, and
+  how the time sits against your time budget, if you set one. When the time is for traced
+  order (no Stroke order step yet), the ⓘ is coloured and says so. Escape or a click
+  elsewhere closes it.
 - **Live**. When it's ticked, the picture updates while you drag a slider. Untick it for
   slow recipes; an **Update** button then appears when there are changes to apply.
 - **＋ Save** saves a checkpoint and **Checkpoints** shows or hides your saved versions
@@ -30,15 +37,16 @@ From left to right:
   the **?** key) lists every shortcut.
 
 In a narrower window the top bar makes room. The buttons drop their labels (their tooltips
-keep them), the setup chip drops the machine and then the orientation, and a long title or
-image name is cut short with *…*. The time estimate always stays.
+keep them), the setup chip drops the stroke count and the machine and then the
+orientation, and a long title or image name is cut short with *…*. The time estimate and
+the ⓘ always stay.
 
 ## The canvas
 
-The canvas shows the picture as it will come out on paper. Above it is a line of figures:
-the time estimate, the number of strokes, the metres drawn and the metres of pen-up travel.
+The canvas shows the picture as it will come out on paper. Its figures (time, strokes,
+metres) are in the setup chip and its ⓘ, not over the canvas.
 
-Beside the figures are these switches:
+Above it are these switches:
 
 - **Preview as exported**: show the page exactly as the downloaded file will look.
 - **Show pen-up travel**: draw the moves the pen makes while lifted.

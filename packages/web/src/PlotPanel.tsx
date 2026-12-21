@@ -3,7 +3,7 @@ import { FORMAT_LABEL, type ExportFormat, type Plot, type Recipe, type StepRegis
 import { builtinMachines, exportDevice, type PlotEstimate } from "@plotlab/machines";
 import { advance, frameLabel, movePass, orderedPasses, outputFormats, sendState, startPlay, timeRows, type PassBox } from "./plotmode.ts";
 import type { StepInfo } from "./protocol.ts";
-import { fmtTime } from "./setup.ts";
+import { estimateDetails, fmtTime } from "./setup.ts";
 import type { Live } from "./useLive.ts";
 import { Thumb } from "./Strip.tsx";
 import { ProgressButton } from "./Progress.tsx";
@@ -113,6 +113,14 @@ export function PlotPanel(props: {
                 </div>
               ))}
             </div>
+            {(() => {
+              const d = estimateDetails(r, plot, e);
+              return d && (
+                <p className="hint metres">
+                  Drawn {d.drawn} · pen-up travel {d.travel}
+                </p>
+              );
+            })()}
             {!plot.ordered && <p className="hint">Traced order: add Stroke order in Design for a shorter, more accurate time.</p>}
           </>
         ) : (
