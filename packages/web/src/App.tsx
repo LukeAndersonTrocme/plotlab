@@ -535,8 +535,8 @@ function Editor(props: { hidden: boolean }) {
   // ⌘S saves a checkpoint, S shows the checkpoints, ⌘O opens a file, ⌘Z / ⇧⌘Z go Back / Forward (keys.ts).
   // While the preset gallery or shortcuts dialog is open only ⌘S works (Escape closes it).
   const [shortcuts, setShortcuts] = useState(false);
-  const keys = useRef({ back, forward, open: openPicker, save: () => void saveCheckpoint(), checkpoints: () => setSidebar((o) => !o), help: () => setShortcuts(true), modal: false, hidden: props.hidden });
-  keys.current = { back, forward, open: openPicker, save: () => void saveCheckpoint(), checkpoints: () => setSidebar((o) => !o), help: () => setShortcuts(true), modal: gallery !== null || shortcuts, hidden: props.hidden };
+  const keys = useRef({ back, forward, open: openPicker, save: () => void saveCheckpoint(), checkpoints: () => setSidebar((o) => !o), bars: () => {}, help: () => setShortcuts(true), modal: false, hidden: props.hidden });
+  keys.current = { back, forward, open: openPicker, save: () => void saveCheckpoint(), checkpoints: () => setSidebar((o) => !o), bars: () => {}, help: () => setShortcuts(true), modal: gallery !== null || shortcuts, hidden: props.hidden };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (keys.current.hidden) return;

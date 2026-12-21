@@ -91,7 +91,7 @@ export function resizeThumbs(v: ViewState, px: number): ViewState {
 
 /** Where this device remembers the thumbnail size. */
 export const THUMB_KEY = "plotlab:thumb-size";
-type KeyValue = { getItem(k: string): string | null; setItem(k: string, v: string): void };
+export type KeyValue = { getItem(k: string): string | null; setItem(k: string, v: string): void };
 
 /** The remembered thumbnail size; the default when there is none, it can't be read, or storage is off. */
 export function readThumbSize(storage: KeyValue | null): number {
