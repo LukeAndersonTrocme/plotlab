@@ -26,17 +26,18 @@ see what each step does along the way.
 ## Turn a knob
 
 5. Click **Fill** and drag **Darkest spacing**. With **Live** ticked, the drawing updates as
-   you drag. Watch the time estimate above the canvas change too: tighter lines take longer
-   to plot.
+   you drag. Watch the time estimate in the setup chip, at the top, change too: tighter
+   lines take longer to plot.
 6. Click **?** on the Fill card to read its help. Then click **↺** on the card to put its
    settings back to the defaults.
 
 ## Look closer
 
-7. Click **Compare**, at the bottom left of the canvas. You see Fill and the step before it side by side, with a
-   divider to drag. Try **Lens** and **Boxes**, and **Every step** to see the whole chain at once.
-   Click **Done comparing** to leave.
-8. Turn on **Show source underneath** (the two-squares icon in the same row) to see how the lines sit on your picture.
+7. Click **Compare**, at the bottom left of the canvas. You see Fill and the step before it
+   side by side, with a divider to drag. Try **Lens** and **Boxes**, and **Every step** to
+   see the whole chain at once. Click **Done comparing** to leave.
+8. Turn on **Show source underneath** (the two-squares icon in the same row) to see how the
+   lines sit on your picture.
 
 ## Save it
 

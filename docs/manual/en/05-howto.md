@@ -94,8 +94,8 @@ After the split, every box shows four small pictures, one per ink. The strip's h
 
 **Look at the inks**
 
-- Above the canvas, switch **Stacked** to **Four panels** to see each ink on its own sheet.
-  Untick an ink's checkbox to hide it.
+- In the tool row at the bottom left of the canvas, on its second line, switch **Stacked**
+  to **Four panels** to see each ink on its own sheet. Untick an ink's checkbox to hide it.
 - Click the **Stack** box. In the sidebar, use the arrows to change the order the inks are
   printed in. Switch **See-through** to **Opaque** to see each ink cover the ones before it.
   This changes the preview only, not the files.

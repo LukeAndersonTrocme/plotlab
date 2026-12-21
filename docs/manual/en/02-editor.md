@@ -38,17 +38,22 @@ From left to right:
 
 In a narrower window the top bar makes room. The buttons drop their labels (their tooltips
 keep them), the setup chip drops the stroke count and the machine and then the
-orientation, and a long title or image name is cut short with *…*. The time estimate and
-the ⓘ always stay.
+orientation, and a long title or image name is cut short with *…*. In a window under about
+960 pixels wide the chip shows only the time estimate (click it for the rest in Page mode)
+and **Presets** is only in the main menu. The time estimate and the ⓘ always stay.
 
 ## The canvas
 
 The canvas shows the picture as it will come out on paper. Its figures (time, strokes,
 metres) are in the setup chip and its ⓘ, not over the canvas.
 
-A row of tools floats at the bottom left of the canvas. When you look at one step, the
-source or one pen, it starts with what you're viewing and a button back to the whole
-picture: **Show final**, or **All pens** in Plot mode. Then:
+Messages (a checkpoint saved, a warning about a step, a plot over its time budget) show as
+slim lines just above the canvas, one line each. Click a message to read its full text;
+click its **×**, where it has one, to close it.
+
+A row of tools floats at the bottom left of the canvas. When you look at one step or the
+source, it starts with what you're viewing and **Show final**, a button back to the whole
+picture. Then:
 
 - **Compare**: look at two or more steps at once (§5.2). It is only there in Design mode.
   While comparing, the row holds the comparison's controls; **Done comparing** leaves.
@@ -61,8 +66,10 @@ picture: **Show final**, or **All pens** in Plot mode. Then:
     check how they sit.
 - The zoom (below).
 
-After a CMYK split, a second line holds **Stacked** / **Four panels** and a chip per ink to
-show or hide it.
+A second line appears when there is more to show. When you look at one pen in Plot mode
+it says **Showing only** that pen, with **All pens** to show every pen again. After a CMYK
+split it holds **Stacked** / **Four panels**. Whenever the drawing has more than one layer
+(one per pen or ink), it has a chip per layer to show or hide it.
 
 **Zoom in** to check fine detail, for example whether hatching lines cross. Lines are drawn
 at the pen's real width, so what you see close up is what the pen will draw.
