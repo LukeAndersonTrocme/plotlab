@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Fill: Mixed by tone.** Pick a texture for each range of tones; the textures stay put when Levels changes the number of bands. The Mixed bands preset uses it.
+- **Fill: Mixed by tone.** Pick a texture for each range of tones; when Levels changes the number of bands, each range of tones keeps its texture (Cycle directions and the Per-band spacing and angle rows still follow band numbers). The Mixed bands preset uses it.
 
 ## 0.1.0 (2026-11-27)
 

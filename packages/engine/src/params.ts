@@ -259,7 +259,7 @@ export function resolveParams<D extends ParamDecls>(
       case "ranges": {
         const problem = rangesProblem(v, d);
         if (problem) {
-          issues.push({ param: k, message: problem });
+          issues.push({ param: k, message: `${problem}; using the default ranges` });
           values[k] = d.default;
         } else values[k] = v;
         break;

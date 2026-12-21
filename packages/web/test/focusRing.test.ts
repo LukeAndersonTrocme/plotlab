@@ -16,4 +16,8 @@ describe("focusPaths (#216)", () => {
     expect(focusPaths(layer, [5])).toEqual([]);
     expect(focusPaths({ ...layer, levels: undefined }, [1, 2])).toEqual([]);
   });
+  it("returns nothing when a later step changed the stroke count but kept levels", () => {
+    expect(focusPaths({ ...layer, paths: [p(0), p(1), p(2)] }, [1, 2])).toEqual([]);
+    expect(focusPaths({ ...layer, paths: [...layer.paths, p(4)] }, [1, 2])).toEqual([]);
+  });
 });

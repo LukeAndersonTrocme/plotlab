@@ -695,7 +695,8 @@ aside.side.pin-over { outline: 2px dashed var(--accent); outline-offset: -6px; }
 .ranges-strip .range svg { display: block; }
 .ranges-strip .range.sel { outline: 3px solid var(--accent); outline-offset: -3px; z-index: 1; }
 .ranges-strip .edge { position: absolute; top: -6px; width: 20px; height: 68px; margin-left: -10px; padding: 0; border: 0; border-radius: 0; background: transparent; cursor: ew-resize; touch-action: none; z-index: 2; }
-.ranges-strip .edge::before { content: ""; display: block; width: 4px; height: 100%; margin: 0 auto; border-radius: 2px; background: var(--ink); box-shadow: 0 0 0 2px var(--paper); }
+/* The strip is always paper-coloured, so its handles keep fixed colours in both themes. */
+.ranges-strip .edge::before { content: ""; display: block; width: 4px; height: 100%; margin: 0 auto; border-radius: 2px; background: #1d1d1b; box-shadow: 0 0 0 2px #fffdf8; }
 .ranges-strip .edge:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
 .ranges-ticks { position: relative; height: 8px; }
 .ranges-ticks span { position: absolute; top: 0; width: 1px; height: 8px; background: var(--muted); }

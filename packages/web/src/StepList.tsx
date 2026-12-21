@@ -21,7 +21,7 @@ import {
 import { LayerScope } from "./LayerScope.tsx";
 import { ParamControl } from "./ParamControl.tsx";
 import { splitSettings } from "./settings.ts";
-import { bandsForCard } from "./ranges.ts";
+import { bandsForCard, type RangeFocus } from "./ranges.ts";
 import { suggestTarget } from "./suggest.ts";
 import type { InspectTarget, StepInfo } from "./protocol.ts";
 import { bypassRule, removeCheck, STAGE_NAMES, toggleBypass } from "./strip.ts";
@@ -76,8 +76,8 @@ export function StepList(props: {
    */
   lane?: { layer: string; name: string } | null;
   onRemoveFromLane?: (index: number, layer: string) => void;
-  /** A Fill card's picked texture range, as band numbers to ring on the canvas (#216); null for none. */
-  onFocus?: (levels: number[] | null) => void;
+  /** A Fill card's picked texture range and its step's id, to ring on the canvas (#216); null for none. */
+  onFocus?: (focus: (RangeFocus & { step: string }) | null) => void;
 }) {
   const { recipe, registry } = props;
   const [dragFrom, setDragFrom] = useState<number | null>(null);
@@ -391,7 +391,7 @@ export function StepList(props: {
                 {...((def.params[name] as ParamDecl).type === "ranges" && {
                   bands: bandsForCard(inputLayers(index), layer ?? undefined),
                   onShowSettings: (texture: string) => showSettings(rs.id, def.params, values, texture),
-                  onFocus: props.onFocus,
+                  onFocus: props.onFocus && ((f: RangeFocus | null) => props.onFocus!(f && { ...f, step: rs.id })),
                 })}
                 {...(rs.step === "cell-dither" && name === "palette" && props.onSuggest && {
                   action: {

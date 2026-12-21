@@ -26,7 +26,9 @@ screens, Ben Day dots, the old R prototype's banded hatches…).
   the lightest tones, Stipple, then Lines, then Solid in the darkest. Each shape takes the
   texture of the range its own tone falls in (a band's tone is the middle of its range of
   tones; a Grid cell has its own tone). So the textures follow tone, not band numbers: change
-  the number of bands in **Levels** and every texture stays where it was. Click a range to pick
+  the number of bands in **Levels** and each range of tones keeps its texture. Settings that go
+  by band number still do: *Cycle directions* and the spacing and angle rows in **Per-band
+  settings** follow the bands, not the ranges. Click a range to pick
   its texture; **Split range** cuts it in two and **Merge with next** joins it to the darker
   one. Drag the edge between two ranges to move it: it snaps to the nearest band edge; hold
   **Alt (⌥)** while dragging to place it freely. With an edge focused, the arrow keys move it in

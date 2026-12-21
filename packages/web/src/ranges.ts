@@ -2,7 +2,10 @@ import { MAX_RANGES, MIN_RANGE, rangeIndexAt, type LayerInfo, type RangesValue }
 
 const SNAP_DISTANCE = 0.03;
 
-/** Move edge k (between range k and k + 1). Snap, then clamp, then round to 0.001. */
+/**
+ * Move edge k (between range k and k + 1). Snap, then round to 0.001, then clamp, so a
+ * neighbour off the 0.001 grid can't leave a range narrower than MIN_RANGE.
+ */
 export function moveEdge(r: RangesValue, k: number, to: number, snaps: number[] | null): RangesValue {
   if (k < 0 || k >= r.length - 1) return r.map((x) => ({ ...x }));
   let t = to;
@@ -18,7 +21,7 @@ export function moveEdge(r: RangesValue, k: number, to: number, snaps: number[] 
   }
   const lo = (k === 0 ? 0 : r[k - 1]!.to) + MIN_RANGE;
   const hi = r[k + 1]!.to - MIN_RANGE;
-  t = Math.round(Math.min(hi, Math.max(lo, t)) * 1000) / 1000;
+  t = Math.min(hi, Math.max(lo, Math.round(t * 1000) / 1000));
   return r.map((x, i) => (i === k ? { ...x, to: t } : { ...x }));
 }
 
@@ -74,4 +77,20 @@ export function bandsInRange(r: RangesValue, k: number, bands: Array<{ lo: numbe
  */
 export function bandsForCard(layers: LayerInfo[], editing: string | undefined): Array<{ lo: number; hi: number }> | undefined {
   return layers.find((l) => l.id === editing && l.bands)?.bands ?? layers.find((l) => l.bands)?.bands;
+}
+
+/** The picked texture range, for the canvas to ring (#216): which bands that is depends on each layer. */
+export type RangeFocus = { ranges: RangesValue; k: number };
+
+/**
+ * The band numbers to ring in each plot layer for a picked range: each layer's own bands (its
+ * Levels cuts), read from Fill's input layers by id. A layer with no bands (Grid cells) gets none.
+ */
+export function focusLevels(focus: RangeFocus, layerIds: readonly string[], inputs: readonly LayerInfo[]): Map<string, number[]> {
+  const out = new Map<string, number[]>();
+  for (const id of layerIds) {
+    const bands = inputs.find((l) => l.id === id)?.bands;
+    out.set(id, bands ? bandsInRange(focus.ranges, focus.k, bands) : []);
+  }
+  return out;
 }

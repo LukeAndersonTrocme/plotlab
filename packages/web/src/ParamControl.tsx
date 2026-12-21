@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { randomSeed, type NumberParam, type ParamDecl, type RangesValue, type TableColumn, type TableParam, type TableValue } from "@plotlab/engine";
 import { RangesControl } from "./RangesControl.tsx";
+import type { RangeFocus } from "./ranges.ts";
 import { fromSlider, SLIDER_STEPS, toSlider, typedValue } from "./sliderScale.ts";
 
 const UNIT: Record<string, string> = { mm: "mm", "%": "%", deg: "°", px: "px", s: "s", "": "" };
@@ -25,8 +26,8 @@ export function ParamControl(props: {
   bands?: Array<{ lo: number; hi: number }>;
   /** For a `ranges` param: jump to a texture's settings in the card. */
   onShowSettings?: (value: string) => void;
-  /** For a `ranges` param: the picked range's bands, for the canvas to ring (#216). */
-  onFocus?: (levels: number[] | null) => void;
+  /** For a `ranges` param: the picked range, for the canvas to ring (#216). */
+  onFocus?: (focus: RangeFocus | null) => void;
 }) {
   const { name, decl: d, value } = props;
   const id = `p-${name}-${Math.random().toString(36).slice(2, 7)}`;

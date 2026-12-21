@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { MAX_RANGES, MIN_RANGE, type RangesParam, type RangesValue } from "@plotlab/engine";
-import { bandEdges, bandsInRange, mergeWithNext, moveEdge, setValue, splitRange } from "./ranges.ts";
+import { bandEdges, bandsInRange, mergeWithNext, moveEdge, setValue, splitRange, type RangeFocus } from "./ranges.ts";
 import { TextureSwatch } from "./TextureSwatch.tsx";
 
 type Bands = Array<{ lo: number; hi: number }>;
@@ -24,8 +24,8 @@ export function RangesControl(props: {
   label: ReactNode;
   /** The param's name, for `data-param` on the root. */
   name?: string;
-  /** The picked range's band numbers, for the canvas to ring them; null when the strip goes away. */
-  onFocus?: (levels: number[] | null) => void;
+  /** The picked range, for the canvas to ring its strokes in every ink; null when the strip goes away. */
+  onFocus?: (focus: RangeFocus | null) => void;
 }) {
   const { decl: d, bands } = props;
   // A recipe's list is checked on load; this only keeps a bad value from breaking the card.
@@ -40,12 +40,20 @@ export function RangesControl(props: {
   const inPicked = bandsInRange(value, k, bands);
   const onFocus = useRef(props.onFocus);
   onFocus.current = props.onFocus;
-  const focusKey = inPicked.join(",");
+  // Ranges and pick, not band numbers: each ink's Levels has its own cuts, so the canvas works
+  // out each layer's bands itself.
+  const focusKey = JSON.stringify({ ranges: value, k });
   useEffect(() => {
-    onFocus.current?.(focusKey ? focusKey.split(",").map(Number) : null);
+    onFocus.current?.(JSON.parse(focusKey) as RangeFocus);
   }, [focusKey]);
   // Unmounting: the card closed, or Fill is no longer Mixed by tone.
   useEffect(() => () => onFocus.current?.(null), []);
+  /** The drag ended (pointer up, cancelled, or capture lost): keep what moved. */
+  const endDrag = () => {
+    const moved = drag.current?.now;
+    drag.current = null;
+    if (moved) props.onCommit(moved);
+  };
   const cur = value[k]!;
   const canSplit = value.length < MAX_RANGES && cur.to - from(k) >= 2 * MIN_RANGE - 1e-9;
   return (
@@ -84,26 +92,21 @@ export function RangesControl(props: {
             title="Drag to move this edge (hold Alt to place it freely, off the band edges); ←/→ move it by 1 %"
             style={{ left: `${r.to * 100}%` }}
             onPointerDown={(e) => {
+              // Main button only: a right- or Ctrl-click on macOS can swallow its pointerup.
+              if (e.button !== 0) return;
               e.currentTarget.setPointerCapture(e.pointerId);
               drag.current = { edge: i, now: null };
             }}
             onPointerMove={(e) => {
               const box = strip.current?.getBoundingClientRect();
-              if (drag.current?.edge !== i || !box?.width) return;
+              if (drag.current?.edge !== i || !(e.buttons & 1) || !box?.width) return;
               const next = moveEdge(value, i, (e.clientX - box.left) / box.width, e.altKey ? null : bandEdges(bands));
               drag.current.now = next;
               props.onDrag(next);
             }}
-            onPointerUp={() => {
-              const moved = drag.current?.now;
-              drag.current = null;
-              if (moved) props.onCommit(moved);
-            }}
-            onPointerCancel={() => {
-              const moved = drag.current?.now;
-              drag.current = null;
-              if (moved) props.onCommit(moved);
-            }}
+            onPointerUp={endDrag}
+            onPointerCancel={endDrag}
+            onLostPointerCapture={endDrag}
             onKeyDown={(e) => {
               const dir = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
               if (dir === undefined) return;

@@ -1,5 +1,5 @@
 // Texture by tone (#216): the strip in the Fill card. Applies the Mixed bands preset, opens Fill,
-// picks the middle range (its bands ringed on the picture) and gives it Stipple, nudges an edge with →, and checks the drawing changed.
+// picks the Lines range (its bands ringed on the picture) and gives it Stipple, nudges an edge with →, and checks the drawing changed.
 // Run after a build:
 //   BASE=/plotlab/ pnpm exec vite build && PORT=5299 node smoke/mixed-fill.smoke.mjs
 // SHOT=path.png also saves a picture of the Fill card; RING_SHOT=path.png one of the ringed picture.
@@ -51,14 +51,14 @@ try {
   await control.locator(".ranges-nums span").first().waitFor({ timeout: 15000 }).catch(() => {});
 
   const ranges = control.locator(".ranges-strip button.range");
-  check((await ranges.count()) === 3, `the strip shows 3 range buttons (${await ranges.count()})`);
+  check((await ranges.count()) === 4, `the strip shows 4 range buttons (${await ranges.count()})`);
   const nums = await control.locator(".ranges-nums span").count();
   check(nums === 6, `band numbers above the strip: ${nums} (Levels makes 6 bands)`);
   console.log("     ranges:", await ranges.evaluateAll((els) => els.map((e) => e.getAttribute("aria-label"))));
 
   const before = await strokes();
-  await ranges.nth(1).click();
-  check((await ranges.nth(1).getAttribute("aria-pressed")) === "true", "clicking the middle range picks it");
+  await ranges.nth(2).click();
+  check((await ranges.nth(2).getAttribute("aria-pressed")) === "true", "clicking the Lines range picks it");
   // The picked range's bands are ringed on the picture (the Fill stage's lines keep their band).
   // The preset opens comparing stages; the ring is on the single view of the Fill stage.
   const done = page.getByRole("button", { name: "Done comparing" });
@@ -71,11 +71,11 @@ try {
     console.log(`     saved ${process.env.RING_SHOT}`);
   }
   const head = await control.locator(".ranges-sel-head").textContent();
-  check(/^Range 2 · 20–80 % dark/.test(head ?? ""), `the picked range is described: "${head}"`);
+  check(/^Range 3 · 35–80 % dark/.test(head ?? ""), `the picked range is described: "${head}"`);
   await control.locator(".ranges-chips button", { hasText: "Stipple" }).click();
-  await page.waitForFunction(() => document.querySelectorAll('[data-param="textureRanges"] .ranges-strip button.range')[1]?.getAttribute("aria-label")?.endsWith("Stipple"), null, { timeout: 10000 }).catch(() => {});
-  const label2 = await ranges.nth(1).getAttribute("aria-label");
-  check(label2?.endsWith("Stipple") ?? false, `the middle range is now Stipple: "${label2}"`);
+  await page.waitForFunction(() => document.querySelectorAll('[data-param="textureRanges"] .ranges-strip button.range')[2]?.getAttribute("aria-label")?.endsWith("Stipple"), null, { timeout: 10000 }).catch(() => {});
+  const label2 = await ranges.nth(2).getAttribute("aria-label");
+  check(label2?.endsWith("Stipple") ?? false, `the Lines range is now Stipple: "${label2}"`);
   check((await control.locator(".ranges-settings").textContent()) === "Stipple settings ↓", "the settings link names the texture");
 
   // The line count changes once the run with stipple lands.

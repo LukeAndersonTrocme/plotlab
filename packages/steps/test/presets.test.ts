@@ -31,6 +31,13 @@ describe("presets", () => {
     expect(f.params.kind).toBe("mixed");
     expect(f.params.overrides).toEqual({});
     expect(f.params.cumulative).toBe(false);
+    // The highlights stay paper, as the band-number preset left them.
+    expect(f.params.textureRanges).toEqual([
+      { to: 0.15, value: "paper" },
+      { to: 0.35, value: "dots" },
+      { to: 0.8, value: "lines" },
+      { to: 1, value: "solid" },
+    ]);
     const { warnings } = loadRecipe(
       { schemaVersion: 3, paper: { widthMm: 210, heightMm: 297 }, inks: [{ id: "k", color: "#000" }], steps: presetSteps("mixed-bands") },
       createRegistry(),

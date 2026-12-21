@@ -117,22 +117,23 @@ export function StageLayers(props: { rasters: RasterView[]; plot: Plot | null; s
 
 /**
  * The strokes of `levels`' bands (`PlotLayer.levels`): what the canvas rings while a texture
- * range is picked (#216). None when the layer's strokes don't carry their band.
+ * range is picked (#216). None when the layer's strokes don't carry their band, or when a later
+ * step changed the stroke count but kept `levels` (so they no longer line up).
  */
 export function focusPaths(layer: PlotLayer, levels: readonly number[]): Position[][] {
   const lv = layer.levels;
-  if (!lv || !levels.length) return [];
+  if (!lv || lv.length !== layer.paths.length || !levels.length) return [];
   const want = new Set(levels);
   return layer.paths.filter((_, i) => want.has(lv[i]!));
 }
 
-/** The picked texture range's strokes, again on top: accent, twice the ink width, dashed. */
-const FocusRing = memo(function FocusRing(props: { plot: Plot; levels: readonly number[]; hidden: ReadonlySet<string> }) {
+/** The picked texture range's strokes, again on top: accent, twice the ink width, dashed. `levels`: each layer's own bands. */
+const FocusRing = memo(function FocusRing(props: { plot: Plot; levels: ReadonlyMap<string, readonly number[]>; hidden: ReadonlySet<string> }) {
   return (
     <g aria-hidden="true">
       {props.plot.layers.map((l) => {
         if (props.hidden.has(l.id)) return null;
-        const ps = focusPaths(l, props.levels);
+        const ps = focusPaths(l, props.levels.get(l.id) ?? []);
         return ps.length ? (
           <path
             key={l.id}
@@ -183,8 +184,8 @@ export function StageView(props: {
   onPick?: (at: Position) => void;
   /** The canvas zoom (#107); the whole page without one. */
   zoom?: Zoom;
-  /** Bands to ring (the Fill card's picked texture range, #216); null for none. */
-  focus?: readonly number[] | null;
+  /** Bands to ring per layer id (the Fill card's picked texture range, #216); null for none. */
+  focus?: ReadonlyMap<string, readonly number[]> | null;
 }) {
   const { paper, plot } = props;
   const { widthMm: w, heightMm: h } = paper;

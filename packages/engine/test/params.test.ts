@@ -189,6 +189,7 @@ describe("ranges param", () => {
       expect(r.values.r).toEqual(rangeDecls.r.default);
       expect(r.issues).toHaveLength(1);
       expect(r.issues[0]!.message).toMatch(msg);
+      expect(r.issues[0]!.message).toMatch(/; using the default ranges$/);
     });
   }
   it("orRanges: visible when a visible ranges param holds a matching value", () => {

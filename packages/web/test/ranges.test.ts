@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LayerInfo, RangesValue } from "@plotlab/engine";
-import { bandEdges, bandsForCard, bandsInRange, mergeWithNext, moveEdge, setValue, splitRange } from "../src/ranges.ts";
+import { bandEdges, bandsForCard, bandsInRange, focusLevels, mergeWithNext, moveEdge, setValue, splitRange } from "../src/ranges.ts";
 
 const r3: RangesValue = [
   { to: 0.2, value: "paper" },
@@ -10,6 +10,16 @@ const r3: RangesValue = [
 const edges = (r: RangesValue) => r.map((x) => x.to);
 
 describe("moveEdge", () => {
+  it("rounds before it clamps, so a neighbour off the 0.001 grid still leaves MIN_RANGE", () => {
+    // Edge 1 is dragged left past its neighbouring edge at 0.2004: it stops MIN_RANGE short.
+    const r: RangesValue = [
+      { to: 0.2004, value: "paper" },
+      { to: 0.5, value: "stipple" },
+      { to: 1, value: "solid" },
+    ];
+    const out = moveEdge(r, 1, 0.15, null);
+    expect(out[1]!.to - out[0]!.to).toBeGreaterThanOrEqual(0.02 - 1e-9);
+  });
   it("snaps to a nearby band edge, or not when snaps is null", () => {
     expect(moveEdge(r3, 1, 0.43, [0.42])[1]!.to).toBe(0.42);
     expect(moveEdge(r3, 1, 0.43, null)[1]!.to).toBe(0.43);
@@ -105,5 +115,29 @@ describe("bandsForCard", () => {
   it("is undefined when no layer has bands (Grid cells, before the first run)", () => {
     expect(bandsForCard([plain], undefined)).toBeUndefined();
     expect(bandsForCard([], "m")).toBeUndefined();
+  });
+});
+
+describe("focusLevels (#216)", () => {
+  const band = (cuts: number[]) => cuts.slice(0, -1).map((lo, i) => ({ lo, hi: cuts[i + 1]! }));
+  // Two inks whose Levels cut the tones differently: the same range holds different band numbers.
+  const c: LayerInfo = { id: "c", name: "Cyan", kind: "lines", bands: band([0, 0.1, 0.2, 0.5, 1]) };
+  const m: LayerInfo = { id: "m", name: "Magenta", kind: "lines", bands: band([0, 0.4, 0.6, 0.8, 1]) };
+  const grid: LayerInfo = { id: "g", name: "Cells", kind: "lines" };
+  const r: RangesValue = [
+    { to: 0.3, value: "paper" },
+    { to: 0.7, value: "lines" },
+    { to: 1, value: "solid" },
+  ];
+  it("gives each layer its own band numbers for the picked range", () => {
+    const out = focusLevels({ ranges: r, k: 1 }, ["c", "m"], [c, m]);
+    expect(out.get("c")).toEqual([3]);
+    expect(out.get("m")).toEqual([2]);
+    expect(focusLevels({ ranges: r, k: 0 }, ["c", "m"], [c, m]).get("c")).toEqual([1, 2]);
+  });
+  it("marks nothing for a layer with no bands or not among the inputs", () => {
+    const out = focusLevels({ ranges: r, k: 1 }, ["g", "x"], [c, grid]);
+    expect(out.get("g")).toEqual([]);
+    expect(out.get("x")).toEqual([]);
   });
 });
