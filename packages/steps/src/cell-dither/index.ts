@@ -116,7 +116,7 @@ export const cellDither = defineStep({
     squareKernel: {
       type: "enum",
       label: "How error is passed on",
-      help: "Floyd–Steinberg and Atkinson are the classic recipes for square pixels. 'By shape' works out the neighbours from the cells' touching edges, as the other shapes do.",
+      help: "Floyd–Steinberg and Atkinson are the classic recipes for square pixels; Jarvis–Judice–Ninke, Stucki, Burkes and the three Sierras spread the error wider, from soft to quick. 'By shape' works out the neighbours from the cells' touching edges, as the other shapes do. Ostromoukhov (its weights change with the tone, which a fixed recipe cannot see) and Riemersma (it walks a Hilbert curve) are not offered; for the nearest thing, set Visit order to Hilbert curve.",
       options: [
         { value: "floyd-steinberg", label: "Floyd–Steinberg" },
         { value: "atkinson", label: "Atkinson" },

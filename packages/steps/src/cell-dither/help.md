@@ -72,8 +72,14 @@ screens…)
   shapes and ripples), a different seed gives a different arrangement. For
   "Most certain first", it breaks ties. The same seed always gives the same result.
 - **How error is passed on (squares only):** Floyd–Steinberg gives fine organic grain;
-  Atkinson passes on only part of the error for cleaner highlights and shadows; "By shape"
-  works from the cells' shared edges, like the other shapes.
+  Atkinson passes on only part of the error for cleaner highlights and shadows;
+  Jarvis–Judice–Ninke, Stucki, Burkes, Sierra, Two-row Sierra and Sierra Lite are the same
+  idea as in Dither, from wide and soft to narrow and quick (see Dither's help for each);
+  "By shape" works from the cells' shared edges, like the other shapes. Dither's
+  Ostromoukhov and Riemersma are not offered here. Ostromoukhov changes its weights with
+  the tone of each pixel, and a cell recipe is a fixed set of weights that cannot see the
+  tone. Riemersma walks a Hilbert curve and keeps a short queue of errors. For the nearest
+  thing on cells, choose Visit order, Hilbert curve (below).
 - **Error passed on (every shape but squares):** how much of each cell's rounding error goes to its
   neighbours. 100% is the most faithful to the tones; less gives more contrast.
 - **Scan direction (every shape but squares):** the way the dither sweeps across the

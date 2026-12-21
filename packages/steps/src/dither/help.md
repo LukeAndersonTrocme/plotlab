@@ -19,16 +19,32 @@ Atkinson's variant on the original Macintosh (1984)… --> *To be written with b
     its neighbours. Fine, organic grain that keeps detail.
   - *Atkinson* passes on only part of the error, so highlights and shadows stay clean and
     contrast goes up. The look of early Mac pictures.
+  - *Jarvis–Judice–Ninke* and *Stucki* spread the error over twelve neighbours, three rows
+    deep, instead of Floyd–Steinberg's four. Smoother, softer grain and less wormy, with a
+    little less bite. Stucki is a touch crisper.
+  - *Burkes* is close to Stucki but looks only two rows deep, so it is a bit faster and
+    crisper.
+  - *Sierra*, *Two-row Sierra* and *Sierra Lite* are a family running from wide and soft
+    (Sierra, three rows) to narrow and quick. Sierra Lite hands the error to just three
+    neighbours and looks close to Floyd–Steinberg.
+  - *Ostromoukhov* changes how the error is shared out according to the tone, so the
+    mid-greys lose the regular textures and chains Floyd–Steinberg leaves. Even grain.
+  - *Riemersma (Hilbert curve)* passes the error along a winding curve that fills the
+    picture in small loops, remembering the last few dots. The grain has no rows or
+    diagonals.
   - *Ordered (Bayer)* compares each dot to a fixed repeating tile of levels. A regular
     cross-hatch texture, the same everywhere, with no grain.
+  - *Ordered (clustered dot)* is ordered too, but the tile grows dots outwards from centres,
+    like a newspaper halftone screen set at 45°. Round dots that swell with the tone.
   - *Random* gives each dot its own random threshold. Grainy like film, with clumps and
     gaps.
   - *Blue noise* is random too, but spreads the dots as evenly as it can: no clumps, no
     grid. Smooth light tones, and fine mazes in the mid-greys.
-- **Pattern size (Bayer only):** the tile is 2×2, 4×4 or 8×8 dots. Bigger tiles can show
-  more grey levels (5, 17 or 65) but the pattern is coarser.
-- **Serpentine scan (error diffusion only):** works along alternate rows in opposite
-  directions, which breaks up the diagonal "worms" a one-way scan leaves.
+- **Pattern size (Bayer and clustered dot):** the tile is 2×2, 4×4, 8×8 or 16×16 dots.
+  Bigger tiles can show more grey levels (5, 17, 65 or 257) but the pattern is coarser.
+- **Serpentine scan (row-by-row error diffusion):** works along alternate rows in opposite
+  directions, which breaks up the diagonal "worms" a one-way scan leaves. Not offered for
+  Riemersma, which follows its own curve, or for the ordered and random methods.
 - **Dot size:** the width of one dot on the paper, in mm. It stays the same whatever the
   preview resolution. Dots can't be smaller than one working pixel.
 - **Invert:** put ink on the light areas instead (light ink on dark paper).

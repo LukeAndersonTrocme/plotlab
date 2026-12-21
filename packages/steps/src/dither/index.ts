@@ -27,8 +27,9 @@ const clusteredCache = new Map<number, number[]>();
  * A clustered-dot index matrix (row-major, values 0..n²-1): a 45° screen with two dot centres
  * per tile, at (0,0) and (n/2, n/2), wrapping around the tile edges. Cells are ranked by
  * toroidal distance to the nearer centre, nearest first. Ties go by angle around that centre
- * (`Math.atan2(dy, dx)` of the wrapped signed offset, smallest first, i.e. starting from the
- * cell to the left of the centre and turning through "up" the image), then by cell index.
+ * (`Math.atan2(dy, dx)` of the wrapped signed offset, smallest first). The ring starts just
+ * above-left of the centre, near -π, and turns counter-clockwise as seen in the image (the
+ * cell directly left, at +π, sorts last), then by cell index.
  */
 export function clusteredDotMatrix(n: number): number[] {
   const cached = clusteredCache.get(n);
@@ -233,7 +234,7 @@ export const dither = defineStep({
     method: {
       type: "enum",
       label: "Method",
-      help: "Error diffusion (Floyd–Steinberg, Atkinson) gives organic grain; ordered (Bayer) gives a regular cross-hatch pattern; clustered dot grows round dots like a halftone screen; random and blue noise scatter the dots, with a seed.",
+      help: "Error diffusion passes each dot's rounding error on to its neighbours: Floyd–Steinberg gives fine grain, Atkinson cleaner highlights, the wider ones (Jarvis–Judice–Ninke, Stucki, Burkes, the Sierras) a softer grain, Ostromoukhov an even one, Riemersma follows a winding curve so there are no rows. Ordered (Bayer) gives a regular cross-hatch; clustered dot grows round dots like a newspaper halftone. Random and blue noise scatter the dots, with a seed.",
       options: [
         { value: "floyd-steinberg", label: "Floyd–Steinberg" },
         { value: "atkinson", label: "Atkinson" },
@@ -255,7 +256,7 @@ export const dither = defineStep({
     matrix: {
       type: "enum",
       label: "Pattern size",
-      help: "Size of the repeating Bayer or clustered-dot tile. Bigger tiles show more grey levels.",
+      help: "Size of the repeating Bayer or clustered-dot tile. Bigger tiles show more grey levels (up to 257 at 16 × 16) but a coarser pattern.",
       options: [
         { value: "2", label: "2 × 2" },
         { value: "4", label: "4 × 4" },
