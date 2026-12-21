@@ -103,7 +103,7 @@ export function useZoomGestures(zoom: Zoom, onZoom: (z: Zoom) => void) {
   return { frame, handlers, space, panning };
 }
 
-/** The zoom bar at the bottom of the canvas: −, a slider, +, and the zoom, which fits the page again. */
+/** The zoom bar, last in the canvas's tool row (`CanvasTools`): −, a slider, +, and the zoom, which fits the page again. */
 export function ZoomBar(props: { zoom: Zoom; onZoom: (z: Zoom) => void }) {
   const { zoom: z } = props;
   const pct = Math.round(z.scale * 100);

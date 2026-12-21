@@ -19,7 +19,7 @@ see what each step does along the way.
    checkpoint. The canvas shows every step side by side, each in its own strip of the
    picture: the source on the left, then each step in turn, the finished drawing on the
    right.
-4. Click **Compare stages** to leave the comparison. In the recipe strip, click each box in
+4. Click **Done comparing** to leave the comparison. In the recipe strip, click each box in
    turn: **Source**, then **Levels**, **Bands**, **Fill**, **Stroke order**. The canvas
    shows what that step makes, and the sidebar shows its settings.
 
@@ -33,10 +33,10 @@ see what each step does along the way.
 
 ## Look closer
 
-7. Click **Compare stages**. You see Fill and the step before it side by side, with a
+7. Click **Compare**, at the bottom left of the canvas. You see Fill and the step before it side by side, with a
    divider to drag. Try **Lens** and **Boxes**, and **Every step** to see the whole chain at once.
-   Click **Compare stages** again to leave.
-8. Tick **Show source underneath** to see how the lines sit on your picture.
+   Click **Done comparing** to leave.
+8. Turn on **Show source underneath** (the two-squares icon in the same row) to see how the lines sit on your picture.
 
 ## Save it
 

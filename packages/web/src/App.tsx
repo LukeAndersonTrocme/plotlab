@@ -22,6 +22,8 @@ import { laneProps } from "./laneProps.ts";
 import { StackPanel } from "./StackPanel.tsx";
 import { FourPanels, InkViewBar, panelsTitle } from "./InkViews.tsx";
 import { useZoomGestures, ZoomBar } from "./ZoomControls.tsx";
+import { CanvasTools } from "./CanvasTools.tsx";
+import { IconExported, IconSource, IconTravel } from "./icons.tsx";
 import { RunProgress, useAfter } from "./Progress.tsx";
 import { inkCanvas } from "./inkview.ts";
 import { bandView, shiftRefusal, shownBands } from "./compare.ts";
@@ -963,68 +965,6 @@ function Editor(props: { hidden: boolean }) {
             })}
             onDismiss={() => setNotice(null)}
           />
-          <div className="view-bar">
-            {view.mode === "design" && (
-              <button className="toggle-btn" aria-pressed={!!compare} onClick={() => changeView(toggleCompare(view, recipe))} title="Compare several steps on the same image: side by side, top to bottom, in a lens or in boxes">
-                Compare stages
-              </button>
-            )}
-            {compare ? (
-              <span>{selected >= 0 ? <>Sliders for <strong>{stepTitle(selected)}</strong></> : shiftHint(compare)}</span>
-            ) : solo !== null && shown ? (
-              <>
-                <span>
-                  Showing only <strong>{shown.layers[0]!.name}</strong>
-                </span>
-                <button onClick={() => changeView(toggleSolo(view, null))} title="Show every pen again">
-                  All pens
-                </button>
-              </>
-            ) : viewTitle ? (
-              <>
-                <span>
-                  Viewing: <strong>{inks?.panels ? panelsTitle(inks, stepTitle(selected)) : viewTitle}</strong>
-                </span>
-                <button onClick={() => changeView(select(view, RESULT))} title="Show the end result again">
-                  Show final
-                </button>
-              </>
-            ) : (
-              <span>{inks?.panels ? <>Viewing: <strong>{panelsTitle(inks, "")}</strong></> : "Result"}</span>
-            )}
-            {inks && <InkViewBar canvas={inks} view={view} onView={changeView} />}
-            {viewLayers.length > 1 &&
-              viewLayers.map((l) => (
-                <label key={l.id} className="chip" title="Show or hide this layer">
-                  <input
-                    type="checkbox"
-                    checked={!hidden.has(l.id)}
-                    onChange={() => {
-                      const h = new Set(hidden);
-                      if (h.has(l.id)) h.delete(l.id);
-                      else h.add(l.id);
-                      setHidden(h);
-                    }}
-                  />
-                  <span className="swatch" style={{ background: l.color }} /> {l.name}
-                </label>
-              ))}
-            {inspect !== "source" && !compare && (
-              <label className="toggle">
-                <input type="checkbox" checked={showSource} onChange={(e) => setShowSource(e.target.checked)} /> Show source underneath
-              </label>
-            )}
-            {/* For now: Task 4 turns these into the floating row's buttons. */}
-            <label className="toggle" title="Draw the page the way the exported file will look: at the target's resolution, with halftones, mirror and registration marks.">
-              <input type="checkbox" checked={asExported} onChange={(e) => showAsExported(e.target.checked)} /> Preview as exported
-            </label>
-            {recipe.target.kind === "plotter" && !asExported && (
-              <label className="toggle">
-                <input type="checkbox" checked={showTravel} onChange={(e) => setShowTravel(e.target.checked)} /> Show pen-up travel
-              </label>
-            )}
-            {compare && <CompareBar compare={compare} chain={recipe} selected={selected} options={boxes.map(bandOption)} looking={lookingBand(view, recipe)} aspect={recipe.paper.widthMm / recipe.paper.heightMm} onChange={(c) => changeView(setCompare(viewRef.current, c))} />}
-          </div>
           <div
             ref={zoomer.frame}
             className={`canvas-frame${failCue?.dim ? " failed" : ""}${staleCanvas ? " stale" : ""}${view.zoom.scale > 1 ? " zoomed" : ""}${zoomer.space ? " space-pan" : ""}${zoomer.panning ? " panning" : ""}`}
@@ -1089,7 +1029,92 @@ function Editor(props: { hidden: boolean }) {
           />
           )}
           </InkTips.Provider>
-          <ZoomBar zoom={view.zoom} onZoom={zoomTo} />
+          <CanvasTools
+            second={
+              !compare && (inks || viewLayers.length > 1) ? (
+                <>
+                  {inks && <InkViewBar canvas={inks} view={view} onView={changeView} />}
+                  {viewLayers.length > 1 &&
+                    viewLayers.map((l) => (
+                      <label key={l.id} className="chip" title="Show or hide this layer">
+                        <input
+                          type="checkbox"
+                          checked={!hidden.has(l.id)}
+                          onChange={() => {
+                            const h = new Set(hidden);
+                            if (h.has(l.id)) h.delete(l.id);
+                            else h.add(l.id);
+                            setHidden(h);
+                          }}
+                        />
+                        <span className="swatch" style={{ background: l.color }} /> {l.name}
+                      </label>
+                    ))}
+                </>
+              ) : null
+            }
+          >
+            {compare ? (
+              <>
+                <span className="tools-label">{selected >= 0 ? <>Sliders for <strong>{stepTitle(selected)}</strong></> : shiftHint(compare)}</span>
+                <CompareBar compare={compare} chain={recipe} selected={selected} options={boxes.map(bandOption)} looking={lookingBand(view, recipe)} aspect={recipe.paper.widthMm / recipe.paper.heightMm} onChange={(c) => changeView(setCompare(viewRef.current, c))} />
+                <button onClick={() => changeView(toggleCompare(view, recipe))} title="Leave the comparison and show one picture again">
+                  Done comparing
+                </button>
+              </>
+            ) : (
+              <>
+                {solo !== null && shown ? (
+                  <>
+                    <span className="tools-label">
+                      Showing only <strong>{shown.layers[0]!.name}</strong>
+                    </span>
+                    <button onClick={() => changeView(toggleSolo(view, null))} title="Show every pen again">
+                      All pens
+                    </button>
+                  </>
+                ) : viewTitle ? (
+                  <>
+                    <span className="tools-label">
+                      Viewing: <strong>{inks?.panels ? panelsTitle(inks, stepTitle(selected)) : viewTitle}</strong>
+                    </span>
+                    <button onClick={() => changeView(select(view, RESULT))} title="Show the end result again">
+                      Show final
+                    </button>
+                  </>
+                ) : inks?.panels ? (
+                  <span className="tools-label">
+                    Viewing: <strong>{panelsTitle(inks, "")}</strong>
+                  </span>
+                ) : null}
+                {view.mode === "design" && (
+                  <button className="toggle-btn" aria-pressed={false} onClick={() => changeView(toggleCompare(view, recipe))} title="Compare several steps on the same image: side by side, top to bottom, in a lens or in boxes">
+                    Compare
+                  </button>
+                )}
+                <button
+                  className="tool-toggle"
+                  aria-pressed={asExported}
+                  aria-label="Preview as exported"
+                  title="Preview as exported: draw the page the way the exported file will look, at the target's resolution, with halftones, mirror and registration marks."
+                  onClick={() => showAsExported(!asExported)}
+                >
+                  <IconExported />
+                </button>
+                {recipe.target.kind === "plotter" && !asExported && (
+                  <button className="tool-toggle" aria-pressed={showTravel} aria-label="Show pen-up travel" title="Show pen-up travel: draw the moves the pen makes while lifted." onClick={() => setShowTravel(!showTravel)}>
+                    <IconTravel />
+                  </button>
+                )}
+                {inspect !== "source" && (
+                  <button className="tool-toggle" aria-pressed={showSource} aria-label="Show source underneath" title="Show source underneath: put your image under the lines, to check how they sit." onClick={() => setShowSource(!showSource)}>
+                    <IconSource />
+                  </button>
+                )}
+              </>
+            )}
+            <ZoomBar zoom={view.zoom} onZoom={zoomTo} />
+          </CanvasTools>
           {working && exporting === null && (run.progress || slowRun) && (
             <RunProgress
               className="on-canvas"

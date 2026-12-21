@@ -46,13 +46,23 @@ the ⓘ always stay.
 The canvas shows the picture as it will come out on paper. Its figures (time, strokes,
 metres) are in the setup chip and its ⓘ, not over the canvas.
 
-Above it are these switches:
+A row of tools floats at the bottom left of the canvas. When you look at one step, the
+source or one pen, it starts with what you're viewing and a button back to the whole
+picture: **Show final**, or **All pens** in Plot mode. Then:
 
-- **Preview as exported**: show the page exactly as the downloaded file will look.
-- **Show pen-up travel**: draw the moves the pen makes while lifted.
-- **Show source underneath**: put your image under the lines, to check how they sit.
-- **Compare stages**: look at two or more steps at once (§5.2). This switch is only there
-  in Design mode.
+- **Compare**: look at two or more steps at once (§5.2). It is only there in Design mode.
+  While comparing, the row holds the comparison's controls; **Done comparing** leaves.
+- Three switches, drawn as icons. Point at one to see its name:
+  - **Preview as exported** (a page with a folded corner): show the page exactly as the
+    downloaded file will look.
+  - **Show pen-up travel** (a dashed curve): draw the moves the pen makes while lifted.
+    Only for a plotter, and not while previewing as exported.
+  - **Show source underneath** (two stacked squares): put your image under the lines, to
+    check how they sit.
+- The zoom (below).
+
+After a CMYK split, a second line holds **Stacked** / **Four panels** and a chip per ink to
+show or hide it.
 
 **Zoom in** to check fine detail, for example whether hatching lines cross. Lines are drawn
 at the pen's real width, so what you see close up is what the pen will draw.
@@ -60,7 +70,7 @@ at the pen's real width, so what you see close up is what the pen will draw.
 - Scroll, or pinch on a trackpad, over the picture. It zooms around the pointer.
 - Drag to move around while zoomed in. Where a drag already does something (moving the
   lens, drawing a box), hold Space while you drag, or drag with the middle mouse button.
-- The bar at the bottom right has **−**, a slider and **+**. The percentage shows how close
+- The end of the tool row has **−**, a slider and **+**. The percentage shows how close
   you are; click it to see the whole page again (100%).
 - When comparing stages, all the strips zoom together. Over the lens, scrolling still
   resizes the lens; hold ⌘ (Ctrl on Windows and Linux) or pinch to zoom there instead.

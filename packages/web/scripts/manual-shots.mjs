@@ -48,9 +48,9 @@ await shot(p, "plot");
 await mode("Design").click();
 
 // Labels only (no image): compare stages, the add menu, a step card, checkpoints.
-await p.getByRole("button", { name: "Compare stages" }).click();
+await p.getByRole("button", { name: "Compare", exact: true }).click();
 await snap(p, "x-compare");
-await p.getByRole("button", { name: "Compare stages" }).click();
+await p.getByRole("button", { name: "Done comparing" }).click();
 await p.getByRole("button", { name: /^Add a step after/ }).first().click();
 await snap(p, "x-addmenu");
 await p.keyboard.press("Escape");

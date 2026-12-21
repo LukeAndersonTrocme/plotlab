@@ -184,7 +184,15 @@ details.more > summary { cursor: pointer; color: var(--accent); font-size: 13px;
 .run-progress.on-card { margin-top: 8px; }
 .box-progress { display: block; height: 4px; margin: 4px 6px 0; border-radius: 2px; background: var(--chip); overflow: hidden; }
 .box-progress > span { display: block; height: 100%; background: var(--accent); transition: width 0.2s; }
-.zoom-bar { position: absolute; right: 8px; bottom: 8px; display: flex; align-items: center; gap: 4px; padding: 3px 6px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 1px 4px var(--shadow); font-size: 12px; z-index: 2; }
+.zoom-bar { display: flex; align-items: center; gap: 4px; padding: 3px 6px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); font-size: 12px; }
+/* The floating tool row (#202): what's shown, Compare, the view toggles and the zoom, at the canvas's bottom-left. */
+.canvas-tools { position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 16px); box-sizing: border-box; z-index: 2; display: flex; flex-direction: column; gap: 6px; padding: 5px 6px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 1px 4px var(--shadow); font-size: 13px; color: var(--muted); }
+.canvas-tools strong { color: var(--ink); }
+.tools-main, .tools-second { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; }
+.canvas-tools .tools-label { padding: 0 2px; }
+.tool-toggle { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; color: var(--muted); }
+.tool-toggle:hover { color: var(--ink); }
+.tool-toggle[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .zoom-bar button { min-width: 26px; padding: 2px 6px; }
 .zoom-bar input[type="range"] { width: 110px; }
 .zoom-bar .zoom-fit { min-width: 52px; font-variant-numeric: tabular-nums; }
@@ -258,9 +266,6 @@ button.link { border: none; background: none; padding: 0; color: inherit; font-w
 .run-row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
 .run-row button { flex: none; white-space: nowrap; }
 .num.seed { width: 90px; }
-.view-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; font-size: 13px; color: var(--muted); }
-.view-bar strong { color: var(--ink); }
-.view-bar .toggle { margin-left: auto; }
 .param input.text { width: 100%; }
 .ptable { border-collapse: collapse; font-size: 12px; margin: 4px 0; }
 .ptable th { text-align: left; font-weight: normal; color: var(--muted); padding: 0 4px 2px 0; }
