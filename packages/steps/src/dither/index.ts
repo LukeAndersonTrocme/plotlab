@@ -1,4 +1,4 @@
-import { createRng, defineStep, hilbertIndex, luminance, OFFSET_KERNELS, seedParam, type Layers, type OffsetKernelName } from "@plotlab/engine";
+import { createRng, defineStep, hilbertD2xy, luminance, OFFSET_KERNELS, seedParam, type Layers, type OffsetKernelName } from "@plotlab/engine";
 import { OSTROMOUKHOV } from "./ostromoukhov.ts";
 import { help } from "../help.generated.ts";
 
@@ -100,9 +100,13 @@ export function blueNoiseTile(seed: number, size = BLUE_SIZE): Uint16Array {
 export function hilbertWalk(w: number, h: number): Uint32Array {
   let k = 0;
   while (2 ** k < Math.max(w, h)) k++;
-  const n = w * h, key = new Float64Array(n);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) key[y * w + x] = hilbertIndex(k, x, y);
-  return Uint32Array.from({ length: n }, (_, i) => i).sort((a, b) => key[a]! - key[b]!);
+  const walk = new Uint32Array(w * h);
+  let n = 0;
+  for (let d = 0, total = 4 ** k; d < total; d++) {
+    const [x, y] = hilbertD2xy(k, d);
+    if (x < w && y < h) walk[n++] = y * w + x;
+  }
+  return walk;
 }
 
 const RIEMERSMA_WEIGHTS = Array.from({ length: 16 }, (_, i) => Math.round(16 ** (i / 15)));

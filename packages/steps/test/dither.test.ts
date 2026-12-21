@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { hilbertD2xy, hilbertIndex } from "@plotlab/engine";
 import { applyStep, defaultParams, type Image, type Ink, type Layers, type StepContext } from "@plotlab/engine";
 import { dither } from "../src/index.ts";
-import { bayerMatrix, blueNoiseTile, hilbertWalk } from "../src/dither/index.ts";
+import { bayerMatrix, blueNoiseTile, ditherTone, hilbertWalk } from "../src/dither/index.ts";
 import { OSTROMOUKHOV } from "../src/dither/ostromoukhov.ts";
 
 const ink: Ink = { id: "k", name: "k", color: "#000", mix: "multiply", widthMm: 0.5 };
@@ -185,5 +186,31 @@ describe("Riemersma", () => {
     const walk = hilbertWalk(13, 7);
     expect(walk).toHaveLength(13 * 7);
     expect(Array.from(walk).sort((a, b) => a - b)).toEqual(Array.from({ length: 13 * 7 }, (_, i) => i));
+  });
+
+  it("steps to a neighbouring cell each time on an 8x8 grid", () => {
+    const walk = hilbertWalk(8, 8);
+    for (let i = 1; i < walk.length; i++) {
+      const a = walk[i - 1]!, b = walk[i]!;
+      expect(Math.abs((a % 8) - (b % 8)) + Math.abs(Math.floor(a / 8) - Math.floor(b / 8))).toBe(1);
+    }
+  });
+
+  it("hilbertD2xy inverts hilbertIndex for k = 3", () => {
+    for (let d = 0; d < 64; d++) {
+      const [x, y] = hilbertD2xy(3, d);
+      expect(hilbertIndex(3, x, y)).toBe(d);
+    }
+  });
+
+  it("pushes the original tone minus the output onto the queue", () => {
+    // 2x2 at tone 0.75, walked (0,0) (0,1) (1,1) (1,0); weights newest-first 16, 13, 11 (round(16^(14/15)), round(16^(13/15))).
+    // cell 1: v = 0.75 -> on, push 0.75 - 1 = -0.25.
+    // cell 2: v = 0.75 + (-0.25 * 16) / 16 = 0.5 -> on, push -0.25 (pushing v - on would give -0.5).
+    // cell 3: v = 0.75 + (-0.25 * 16 + -0.25 * 13) / 16 = 0.297 -> off, push 0.75.
+    // cell 4: v = 0.75 + (0.75 * 16 - 0.25 * 13 - 0.25 * 11) / 16 = 1.125 -> on.
+    // (With v - on pushed, cell 4 would be 0.47 -> off.) Output by index y*2+x: [1, 1, 1, 0].
+    const out = ditherTone(new Float64Array(4).fill(0.75), 2, 2, "riemersma", 4, true);
+    expect(Array.from(out)).toEqual([1, 1, 1, 0]);
   });
 });
