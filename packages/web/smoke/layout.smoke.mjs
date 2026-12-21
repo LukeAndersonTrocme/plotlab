@@ -1271,6 +1271,33 @@ try {
     await page.close();
   }
 
+  // Slice 2 (#202): at 1200 × 750 the top bar is one line and nothing sits between it and the
+  // canvas, so the drawing gets the rows back. The preview height is logged to quote against main.
+  {
+    const page = await open(1200);
+    await page.setViewportSize({ width: 1200, height: 750 });
+    await page.waitForTimeout(300);
+    const m = await page.evaluate(() => {
+      const r = (sel) => document.querySelector(sel)?.getBoundingClientRect();
+      const header = r("header.top");
+      const frame = r(".canvas-frame");
+      const view = document.querySelector("section.view");
+      const pad = parseFloat(getComputedStyle(view).paddingTop);
+      return {
+        headerH: header.height,
+        gap: frame.top - (header.bottom + pad),
+        notices: document.querySelectorAll(".notice-line").length,
+        previewH: r("svg.preview")?.height ?? 0,
+        winH: window.innerHeight,
+      };
+    });
+    const share = Math.round((m.previewH / m.winH) * 100);
+    check(m.headerH <= 48, `1200 × 750: the top bar is one line (${m.headerH}px)`);
+    check(m.notices === 0 && Math.abs(m.gap) <= 4, `1200 × 750: nothing sits between the bar and the canvas (gap ${m.gap.toFixed(1)}px, ${m.notices} notices)`);
+    check(m.previewH > 0, `1200 × 750: the drawing gets ${Math.round(m.previewH)}px of ${m.winH}px (${share}% of the window height)`);
+    await page.close();
+  }
+
   // Dark mode: the chrome goes dark, the paper stays paper-coloured.
   {
     const page = await open(1280, "dark");
