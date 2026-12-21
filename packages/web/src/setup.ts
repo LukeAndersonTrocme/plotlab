@@ -1,5 +1,5 @@
-import type { Paper, Recipe, TargetKind } from "@plotlab/engine";
-import { builtinMachines } from "@plotlab/machines";
+import type { Paper, Plot, Recipe, TargetKind } from "@plotlab/engine";
+import { budgetCheck, builtinMachines, type PlotEstimate } from "@plotlab/machines";
 import { PAPERS } from "./defaults.ts";
 
 export const TARGETS: Array<{ kind: TargetKind; label: string; hint: string }> = [
@@ -60,13 +60,16 @@ export interface SetupSummary {
   machine: string;
   /** Null until there is a plot time estimate (plotters only). */
   time: string | null;
+  /** "2,345 strokes"; null when there is no plot. */
+  strokes: string | null;
 }
 
 /** What the setup chip says: paper · pens · machine · time estimate. */
-export function setupSummary(r: Recipe, estimate: { totalS: number } | null): SetupSummary {
+export function setupSummary(r: Recipe, estimate: { totalS: number } | null, plot: Plot | null = null): SetupSummary {
   const name = paperName(r.paper);
   const plotter = r.target.kind === "plotter";
   const n = r.inks.length;
+  const strokeCount = plot ? plot.layers.reduce((t, l) => t + l.paths.length, 0) : 0;
   return {
     paper: name ?? `${r.paper.widthMm} × ${r.paper.heightMm} mm`,
     orientation: name ? (r.paper.widthMm > r.paper.heightMm ? "landscape" : "portrait") : null,
@@ -74,5 +77,35 @@ export function setupSummary(r: Recipe, estimate: { totalS: number } | null): Se
     colors: r.inks.map((i) => i.color),
     machine: plotter ? (builtinMachines[r.machine]?.name ?? r.machine) : targetLabel(r.target.kind),
     time: plotter && estimate ? `~${fmtTime(estimate.totalS)}` : null,
+    strokes: plot ? `${strokeCount.toLocaleString("en")} stroke${strokeCount === 1 ? "" : "s"}` : null,
+  };
+}
+
+/** Metres to one decimal, from mm. */
+export const fmtMetres = (mm: number) => `${(mm / 1000).toFixed(1)} m`;
+
+export interface EstimateDetails {
+  time: string;
+  /** The plot isn't ordered yet, so the time is for traced order. */
+  traced: boolean;
+  penChanges: number;
+  drawn: string;
+  travel: string;
+  budget: { over: boolean; message: string } | null;
+}
+
+/** What the setup chip's info popover shows; null unless a plotter has a plot and an estimate. */
+export function estimateDetails(r: Recipe, plot: Plot | null, estimate: PlotEstimate | null): EstimateDetails | null {
+  if (r.target.kind !== "plotter" || !plot || !estimate) return null;
+  const sum = (k: "drawLengthMm" | "travelLengthMm") => estimate.passes.reduce((t, p) => t + p[k], 0);
+  const budgetMin = r.target.budgetMin;
+  const check = budgetMin ? budgetCheck(estimate, budgetMin) : null;
+  return {
+    time: `~${fmtTime(estimate.totalS)}`,
+    traced: !plot.ordered,
+    penChanges: estimate.penChanges,
+    drawn: fmtMetres(sum("drawLengthMm")),
+    travel: fmtMetres(sum("travelLengthMm")),
+    budget: check ? { over: check.over, message: check.message } : null,
   };
 }
