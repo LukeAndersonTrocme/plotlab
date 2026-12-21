@@ -1,4 +1,5 @@
-import { createRng, defineStep, luminance, OFFSET_KERNELS, seedParam, type Layers } from "@plotlab/engine";
+import { createRng, defineStep, luminance, OFFSET_KERNELS, seedParam, type Layers, type OffsetKernelName } from "@plotlab/engine";
+import { OSTROMOUKHOV } from "./ostromoukhov.ts";
 import { help } from "../help.generated.ts";
 
 /** Bayer's ordered-dither index matrix (row-major, values 0..n²-1), built recursively. */
@@ -20,7 +21,10 @@ export function bayerMatrix(n: number): number[] {
   return m;
 }
 
-export type DitherMethod = "floyd-steinberg" | "atkinson" | "jarvis-judice-ninke" | "stucki" | "burkes" | "sierra" | "sierra-2" | "sierra-lite" | "bayer" | "random" | "blue-noise";
+export type DitherMethod = OffsetKernelName | "ostromoukhov" | "bayer" | "random" | "blue-noise";
+
+/** Methods that scan the cells and push the error on, so the serpentine option applies. */
+const DIFFUSION_METHODS = [...Object.keys(OFFSET_KERNELS), "ostromoukhov"];
 
 const BLUE_SIZE = 64;
 const blueCache = new Map<number, Uint16Array>();
@@ -115,8 +119,31 @@ export function ditherTone(t: Float64Array, w: number, h: number, method: Dither
     }
     return out;
   }
-  const kernel = OFFSET_KERNELS[method];
   const v = Float64Array.from(t);
+  if (method === "ostromoukhov") {
+    // Variable coefficients (Ostromoukhov 2001): the split between right, down-left and down
+    // depends on the cell's original tone.
+    for (let y = 0; y < h; y++) {
+      const back = serpentine && y % 2 === 1;
+      for (let k = 0; k < w; k++) {
+        const x = back ? w - 1 - k : k;
+        const i = y * w + x;
+        const on = v[i]! >= 0.5 ? 1 : 0;
+        out[i] = on;
+        const err = v[i]! - on;
+        const [r, dl, , sum] = OSTROMOUKHOV[Math.min(255, Math.max(0, Math.round(t[i]! * 255)))]!;
+        const dir = back ? -1 : 1;
+        const right = err * r / sum, downLeft = err * dl / sum, down = err - right - downLeft;
+        if (x + dir >= 0 && x + dir < w) v[i + dir]! += right;
+        if (y + 1 < h) {
+          if (x - dir >= 0 && x - dir < w) v[i + w - dir]! += downLeft;
+          v[i + w]! += down;
+        }
+      }
+    }
+    return out;
+  }
+  const kernel = OFFSET_KERNELS[method];
   for (let y = 0; y < h; y++) {
     const back = serpentine && y % 2 === 1;
     for (let k = 0; k < w; k++) {
@@ -156,6 +183,7 @@ export const dither = defineStep({
         { value: "sierra", label: "Sierra" },
         { value: "sierra-2", label: "Two-row Sierra" },
         { value: "sierra-lite", label: "Sierra Lite" },
+        { value: "ostromoukhov", label: "Ostromoukhov" },
         { value: "bayer", label: "Ordered (Bayer)" },
         { value: "random", label: "Random" },
         { value: "blue-noise", label: "Blue noise" },
@@ -179,7 +207,7 @@ export const dither = defineStep({
       label: "Serpentine scan",
       help: "Scan alternate rows right to left, which breaks up diagonal worm patterns.",
       default: true,
-      visibleWhen: { param: "method", equals: ["floyd-steinberg", "atkinson", "jarvis-judice-ninke", "stucki", "burkes", "sierra", "sierra-2", "sierra-lite"] },
+      visibleWhen: { param: "method", equals: DIFFUSION_METHODS },
     },
     dotMm: { type: "number", label: "Dot size", help: "Width of one dither dot on the paper.", min: 0.1, max: 10, step: 0.1, default: 0.5, unit: "mm", scale: "log" },
     invert: { type: "boolean", label: "Invert", help: "Put ink on the light areas instead of the dark ones.", default: false },
