@@ -1,4 +1,4 @@
-import { createRng, defineStep, luminance, OFFSET_KERNELS, seedParam, type Layers, type OffsetKernelName } from "@plotlab/engine";
+import { createRng, defineStep, hilbertIndex, luminance, OFFSET_KERNELS, seedParam, type Layers, type OffsetKernelName } from "@plotlab/engine";
 import { OSTROMOUKHOV } from "./ostromoukhov.ts";
 import { help } from "../help.generated.ts";
 
@@ -21,10 +21,10 @@ export function bayerMatrix(n: number): number[] {
   return m;
 }
 
-export type DitherMethod = OffsetKernelName | "ostromoukhov" | "bayer" | "random" | "blue-noise";
+export type DitherMethod = OffsetKernelName | "ostromoukhov" | "riemersma" | "bayer" | "random" | "blue-noise";
 
 /** Methods that scan the cells and push the error on, so the serpentine option applies. */
-const DIFFUSION_METHODS = [...Object.keys(OFFSET_KERNELS), "ostromoukhov"];
+const DIFFUSION_METHODS: DitherMethod[] = [...(Object.keys(OFFSET_KERNELS) as OffsetKernelName[]), "ostromoukhov"];
 
 const BLUE_SIZE = 64;
 const blueCache = new Map<number, Uint16Array>();
@@ -96,6 +96,17 @@ export function blueNoiseTile(seed: number, size = BLUE_SIZE): Uint16Array {
   return rank;
 }
 
+/** Cell indices of a `w`×`h` grid in Hilbert-curve order, on the smallest 2^k square that covers the grid. */
+export function hilbertWalk(w: number, h: number): Uint32Array {
+  let k = 0;
+  while (2 ** k < Math.max(w, h)) k++;
+  const n = w * h, key = new Float64Array(n);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) key[y * w + x] = hilbertIndex(k, x, y);
+  return Uint32Array.from({ length: n }, (_, i) => i).sort((a, b) => key[a]! - key[b]!);
+}
+
+const RIEMERSMA_WEIGHTS = Array.from({ length: 16 }, (_, i) => Math.round(16 ** (i / 15)));
+
 /** Dither ink densities (0..1, w×h) to 0/1. Ink wherever the running value reaches one half. */
 export function ditherTone(t: Float64Array, w: number, h: number, method: DitherMethod, matrix: number, serpentine: boolean, seed = 1): Uint8Array {
   const out = new Uint8Array(w * h);
@@ -116,6 +127,20 @@ export function ditherTone(t: Float64Array, w: number, h: number, method: Dither
     const m = bayerMatrix(matrix), n2 = matrix * matrix;
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) out[y * w + x] = t[y * w + x]! > (m[(y % matrix) * matrix + (x % matrix)]! + 0.5) / n2 ? 1 : 0;
+    }
+    return out;
+  }
+  if (method === "riemersma") {
+    // Riemersma (1998): walk a Hilbert curve, carrying the last 16 errors with weights that
+    // fade from 1 (oldest) to 16 (newest). The error pushed is the original tone minus the output.
+    const err = new Float64Array(16);
+    for (const i of hilbertWalk(w, h)) {
+      let sum = 0;
+      for (let k = 0; k < 16; k++) sum += err[k]! * RIEMERSMA_WEIGHTS[k]!;
+      const on = t[i]! + sum / 16 >= 0.5 ? 1 : 0;
+      out[i] = on;
+      err.copyWithin(0, 1);
+      err[15] = t[i]! - on;
     }
     return out;
   }
@@ -184,6 +209,7 @@ export const dither = defineStep({
         { value: "sierra-2", label: "Two-row Sierra" },
         { value: "sierra-lite", label: "Sierra Lite" },
         { value: "ostromoukhov", label: "Ostromoukhov" },
+        { value: "riemersma", label: "Riemersma (Hilbert curve)" },
         { value: "bayer", label: "Ordered (Bayer)" },
         { value: "random", label: "Random" },
         { value: "blue-noise", label: "Blue noise" },

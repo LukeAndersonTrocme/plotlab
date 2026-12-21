@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { applyStep, defaultParams, type Image, type Ink, type Layers, type StepContext } from "@plotlab/engine";
 import { dither } from "../src/index.ts";
-import { bayerMatrix, blueNoiseTile } from "../src/dither/index.ts";
+import { bayerMatrix, blueNoiseTile, hilbertWalk } from "../src/dither/index.ts";
 import { OSTROMOUKHOV } from "../src/dither/ostromoukhov.ts";
 
 const ink: Ink = { id: "k", name: "k", color: "#000", mix: "multiply", widthMm: 0.5 };
 const ctx: StepContext = { paper: { widthMm: 100, heightMm: 100 }, target: { kind: "raster", dpi: 300 }, inks: [ink], inkFor: () => ink, passOrder: "light-to-dark" };
-const methods = ["floyd-steinberg", "atkinson", "jarvis-judice-ninke", "stucki", "burkes", "sierra", "sierra-2", "sierra-lite", "ostromoukhov", "bayer", "random", "blue-noise"] as const;
+const methods = ["floyd-steinberg", "atkinson", "jarvis-judice-ninke", "stucki", "burkes", "sierra", "sierra-2", "sierra-lite", "ostromoukhov", "riemersma", "bayer", "random", "blue-noise"] as const;
 
 /** A grey image where `ink(x, y)` is the ink density (1 = black). 1 mm per pixel. */
 function inkImage(w: number, h: number, inkAt: (x: number, y: number) => number): Image {
@@ -177,5 +177,13 @@ describe("Ostromoukhov table", () => {
   });
   it("is symmetric: row i equals row 255 - i", () => {
     for (let i = 0; i < 256; i++) expect(OSTROMOUKHOV[i], `row ${i}`).toEqual(OSTROMOUKHOV[255 - i]);
+  });
+});
+
+describe("Riemersma", () => {
+  it("visits every cell exactly once", () => {
+    const walk = hilbertWalk(13, 7);
+    expect(walk).toHaveLength(13 * 7);
+    expect(Array.from(walk).sort((a, b) => a - b)).toEqual(Array.from({ length: 13 * 7 }, (_, i) => i));
   });
 });
