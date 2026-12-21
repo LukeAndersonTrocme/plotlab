@@ -250,7 +250,12 @@ export function CompareBar(props: { compare: Compare; chain: Chain; selected: nu
               )}
             </span>
           ))}
-          <span className="muted hint">{c.boxes.length >= MAX_BOXES ? "Six boxes is the most." : "Drag on the image to draw a box. It shows the step you're looking at."}</span>
+          {/* The how-to only until a box is drawn: the row holding it has room for two lines. */}
+          {(c.boxes.length <= 1 || c.boxes.length >= MAX_BOXES) && (
+            <span className="muted hint" title={c.boxes.length >= MAX_BOXES ? undefined : "A box shows the step you're looking at."}>
+              {c.boxes.length >= MAX_BOXES ? "Six boxes is the most." : "Drag on the image to draw a box."}
+            </span>
+          )}
         </>
       )}
       <span className="quick">

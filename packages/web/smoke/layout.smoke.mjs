@@ -888,14 +888,13 @@ try {
     const lensKept = await lens();
 
     // Boxes: one to start with; draw one, click for a default one, move, resize, remove.
-    // Drawn in the upper half: the tool row, with the compare bar in it, covers the bottom-left.
     await page.click(".compare-bar button:has-text('Boxes')");
     await page.waitForSelector(".compare-canvas.boxes");
     check((await rects()).length === 1, `boxes: switching to boxes starts with one (${(await rects()).length})`);
     p = await paper();
-    await page.mouse.move(...at(p, 0.05, 0.4));
+    await page.mouse.move(...at(p, 0.05, 0.7));
     await page.mouse.down();
-    await page.mouse.move(...at(p, 0.25, 0.6), { steps: 6 });
+    await page.mouse.move(...at(p, 0.25, 0.9), { steps: 6 });
     await page.mouse.up();
     await page.waitForFunction(() => document.querySelectorAll(".compare-canvas .cmp-box-frame").length === 2);
     const drawnBox = (await rects())[1].split(",").map(Number);
@@ -907,9 +906,9 @@ try {
     const bands = await page.$$eval(".compare-canvas .cmp-box", (els) => els.map((e) => e.dataset.band));
     check(bands[1] === "threshold" && bands[2] === "threshold", `boxes: a drawn box shows the step being looked at (${bands.join(", ")})`);
     // Move box 2 by its middle, then resize it from its corner.
-    await page.mouse.move(...at(p, 0.15, 0.5));
+    await page.mouse.move(...at(p, 0.15, 0.8));
     await page.mouse.down();
-    await page.mouse.move(...at(p, 0.25, 0.45), { steps: 6 });
+    await page.mouse.move(...at(p, 0.25, 0.75), { steps: 6 });
     await page.mouse.up();
     const moved = (await rects())[1].split(",").map(Number);
     check(moved[0] > drawnBox[0] + 0.05 && moved[2] === drawnBox[2], `boxes: a box moves (${drawnBox.join(",")} → ${moved.join(",")})`);
@@ -919,6 +918,9 @@ try {
     await page.mouse.move(corner.x + corner.width / 2 + p.width * 0.1, corner.y + corner.height / 2, { steps: 6 });
     await page.mouse.up();
     const resized = (await rects())[1].split(",").map(Number);
+    // The tool row while comparing (#202): at most two lines, so the boxes above stay reachable.
+    const row = await page.$eval(".canvas-tools", (e) => e.getBoundingClientRect().height);
+    check(row <= 80, `compare: the tool row stays within two lines at 1280×800 with three boxes (${row.toFixed(0)} px ≤ 80)`);
     check(resized[2] > moved[2] + 0.05 && resized[0] === moved[0], `boxes: a box resizes from its corner (${moved.join(",")} → ${resized.join(",")})`);
     await page.click(".compare-bar button[aria-label='Remove box 3']");
     const removed = await page.waitForFunction(() => document.querySelectorAll(".compare-canvas .cmp-box-frame").length === 2, null, { timeout: 5_000 }).then(() => true, () => false);

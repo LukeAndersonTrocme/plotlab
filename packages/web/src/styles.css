@@ -193,6 +193,16 @@ details.more > summary { cursor: pointer; color: var(--accent); font-size: 13px;
 .tool-toggle { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; color: var(--muted); }
 .tool-toggle:hover { color: var(--ink); }
 .tool-toggle[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+/* Inside the row the compare controls are part of its line, not a panel of their own. */
+.canvas-tools .compare-bar { display: contents; }
+.canvas-tools .compare-bar .quick { margin-left: 0; display: contents; }
+.canvas-tools .compare-bar .hint { font-size: 12px; }
+.canvas-tools .compare-bar button, .canvas-tools .compare-bar select, .canvas-tools .tools-main > button, .canvas-tools .tools-second > button { font-size: 12px; padding: 3px 8px; }
+.canvas-tools .compare-bar .seg button { padding: 3px 6px; }
+.canvas-tools .compare-bar .band-chip select { max-width: 8em; padding: 2px 0; }
+.canvas-tools .compare-bar .band-chip button { padding: 0 4px; }
+.canvas-tools .zoom-bar input[type="range"] { width: 80px; }
+.canvas-tools .tools-main > .tool-toggle { padding: 0; }
 .zoom-bar button { min-width: 26px; padding: 2px 6px; }
 .zoom-bar input[type="range"] { width: 110px; }
 .zoom-bar .zoom-fit { min-width: 52px; font-variant-numeric: tabular-nums; }

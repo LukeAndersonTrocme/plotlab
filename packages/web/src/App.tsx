@@ -1031,8 +1031,18 @@ function Editor(props: { hidden: boolean }) {
           </InkTips.Provider>
           <CanvasTools
             second={
-              !compare && (inks || viewLayers.length > 1) ? (
+              !compare && ((solo !== null && shown) || inks || viewLayers.length > 1) ? (
                 <>
+                  {solo !== null && shown && (
+                    <>
+                      <span className="tools-label">
+                        Showing only <strong>{shown.layers[0]!.name}</strong>
+                      </span>
+                      <button onClick={() => changeView(toggleSolo(view, null))} title="Show every pen again">
+                        All pens
+                      </button>
+                    </>
+                  )}
                   {inks && <InkViewBar canvas={inks} view={view} onView={changeView} />}
                   {viewLayers.length > 1 &&
                     viewLayers.map((l) => (
@@ -1064,16 +1074,7 @@ function Editor(props: { hidden: boolean }) {
               </>
             ) : (
               <>
-                {solo !== null && shown ? (
-                  <>
-                    <span className="tools-label">
-                      Showing only <strong>{shown.layers[0]!.name}</strong>
-                    </span>
-                    <button onClick={() => changeView(toggleSolo(view, null))} title="Show every pen again">
-                      All pens
-                    </button>
-                  </>
-                ) : viewTitle ? (
+                {viewTitle ? (
                   <>
                     <span className="tools-label">
                       Viewing: <strong>{inks?.panels ? panelsTitle(inks, stepTitle(selected)) : viewTitle}</strong>
