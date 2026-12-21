@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { IconInfo } from "./icons.tsx";
 import { Popover } from "./Popover.tsx";
 import type { EstimateDetails, SetupSummary } from "./setup.ts";
@@ -31,6 +31,12 @@ export function SetupChip(props: { summary: SetupSummary; details: EstimateDetai
   const paper = s.orientation ? `${s.paper} ${s.orientation}` : s.paper;
   const [open, setOpen] = useState(false);
   const info = useRef<HTMLButtonElement>(null);
+  // With no estimate the ⓘ goes; it comes back closed, not with the popover open again.
+  const hasDetails = d !== null;
+  useEffect(() => {
+    if (!hasDetails) setOpen(false);
+  }, [hasDetails]);
+  const infoLabel = d?.traced ? "About the time estimate (traced order)" : "About the time estimate";
   return (
     <span className="setup">
       <button className="setup-chip" title={`${[paper, s.pens, s.machine, s.time, s.strokes].filter(Boolean).join(" · ")}. Click to change the paper, pens and machine.`} onClick={props.onOpen}>
@@ -66,10 +72,10 @@ export function SetupChip(props: { summary: SetupSummary; details: EstimateDetai
           <button
             ref={info}
             className={`setup-info${d.traced ? " attn" : ""}`}
-            aria-label="About the time estimate"
+            aria-label={infoLabel}
             aria-expanded={open}
             aria-haspopup="dialog"
-            title="About the time estimate"
+            title={infoLabel}
             onClick={() => setOpen((o) => !o)}
           >
             <IconInfo />

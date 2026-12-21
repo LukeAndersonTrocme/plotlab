@@ -218,7 +218,9 @@ details.more > summary { cursor: pointer; color: var(--accent); font-size: 13px;
 .notice { background: var(--notice-bg); color: var(--notice-ink); cursor: pointer; }
 .notice-line { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
 .notice-line .notice { margin-top: 0; display: flex; align-items: center; gap: 8px; padding: 4px 10px; min-height: 24px; box-sizing: border-box; }
-.notice-line .notice-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.notice-line .notice { cursor: default; }
+/* The text is a button (a click shows it in full) dressed as plain text. */
+.notice-line .notice-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: none; border: 0; border-radius: 3px; padding: 0; text-align: left; cursor: pointer; transition: none; }
 .notice-line .notice.open { align-items: flex-start; }
 .notice-line .notice.open .notice-text { white-space: pre-wrap; overflow: visible; text-overflow: clip; }
 .notice-line .notice-warning { background: var(--warning-bg); color: var(--warning-ink); }
@@ -330,7 +332,7 @@ header button.on { background: var(--accent); color: var(--accent-ink); border-c
 .starting { position: fixed; inset: 0; display: grid; place-items: center; background: color-mix(in srgb, var(--bg) 60%, transparent); color: var(--muted); z-index: 20; cursor: progress; }
 
 /* Responsive shell (#66): the sidebar narrows below ~1180 px; below ~960 px the project
-   name and setup chip leave the top bar (the chip's settings stay in Page mode). */
+   name leaves the top bar and the setup chip shrinks to its time (the rest is in Page mode). */
 /* As the top bar runs short, the chip drops parts (all are in Page mode, its tooltip or its ⓘ):
    the pen count (the ink dots still show it), then the strokes and the machine, then the
    orientation. The time estimate, the status mark and the ⓘ stay. */
@@ -361,9 +363,19 @@ header button.on { background: var(--accent); color: var(--accent-ink); border-c
   header.top .project-name { display: none; }
   .modes button { padding: 5px 7px; }
 }
+/* Down to the phone layout (700 px) the chip keeps only the time, the status mark and the ⓘ:
+   it is the only place they show. A click on it still opens Page mode. */
 @media (max-width: 960px) {
-  header.top .project-name, header.top .setup, header.top .setup-chip { display: none; }
-  header.top { gap: 8px; }
+  header.top .project-name { display: none; }
+  header.top { gap: 8px; padding: 6px 10px; }
+  /* Presets is in the main menu too; its room goes to the chip's time. */
+  header.top .presets-btn { display: none; }
+  .modes button { padding: 5px 5px; }
+  .setup-chip > :not(.time, .chip-status) { display: none; }
+  /* With no time to show (an export target), the paper stands in, so the chip isn't empty. */
+  .setup-chip:not(:has(> .time)) > .paper { display: inline; }
+  .setup-chip:not(:has(> .time)) .orientation { display: none; }
+  .setup-chip { padding: 5px 10px; }
 }
 @media (max-width: 700px) {
   main.work { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }

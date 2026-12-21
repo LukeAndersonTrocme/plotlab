@@ -792,6 +792,18 @@ function Editor(props: { hidden: boolean }) {
     : null;
   // Compare stages (Design): the canvas shows the strips, each from the same run as everything else.
   const compare = view.mode === "design" ? view.compare : null;
+  // "Compare" and "Done comparing" swap places when pressed, so the focus would fall to the page:
+  // hand it to the other one, but only when one of them was pressed (a preset opening compare
+  // leaves the focus alone).
+  const compareBtn = useRef<HTMLButtonElement>(null);
+  const doneCompareBtn = useRef<HTMLButtonElement>(null);
+  const compareFocus = useRef(false);
+  const comparing = !!compare;
+  useEffect(() => {
+    if (!compareFocus.current) return;
+    compareFocus.current = false;
+    (comparing ? doneCompareBtn : compareBtn).current?.focus();
+  }, [comparing]);
   const failCue = failedRunCue({ error: run.error, hasPicture: !!plot || run.rasterLayers.length > 0 });
   // The canvas dims once a run has lasted 250 ms (so a quick one doesn't flicker), unless the
   // picture on it is a proxy (the last result was a drag preview); a failed run has its own dim.
@@ -1068,7 +1080,14 @@ function Editor(props: { hidden: boolean }) {
               <>
                 <span className="tools-label">{selected >= 0 ? <>Sliders for <strong>{stepTitle(selected)}</strong></> : shiftHint(compare)}</span>
                 <CompareBar compare={compare} chain={recipe} selected={selected} options={boxes.map(bandOption)} looking={lookingBand(view, recipe)} aspect={recipe.paper.widthMm / recipe.paper.heightMm} onChange={(c) => changeView(setCompare(viewRef.current, c))} />
-                <button onClick={() => changeView(toggleCompare(view, recipe))} title="Leave the comparison and show one picture again">
+                <button
+                  ref={doneCompareBtn}
+                  onClick={() => {
+                    compareFocus.current = true;
+                    changeView(toggleCompare(view, recipe));
+                  }}
+                  title="Leave the comparison and show one picture again"
+                >
                   Done comparing
                 </button>
               </>
@@ -1089,7 +1108,14 @@ function Editor(props: { hidden: boolean }) {
                   </span>
                 ) : null}
                 {view.mode === "design" && (
-                  <button className="toggle-btn" aria-pressed={false} onClick={() => changeView(toggleCompare(view, recipe))} title="Compare several steps on the same image: side by side, top to bottom, in a lens or in boxes">
+                  <button
+                    ref={compareBtn}
+                    className="toggle-btn"
+                    onClick={() => {
+                      compareFocus.current = true;
+                      changeView(toggleCompare(view, recipe));
+                    }}
+                    title="Compare several steps on the same image: side by side, top to bottom, in a lens or in boxes">
                     Compare
                   </button>
                 )}

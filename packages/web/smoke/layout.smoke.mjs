@@ -62,6 +62,8 @@ try {
         scrollWidth: document.documentElement.scrollWidth,
         clientWidth: document.documentElement.clientWidth,
         chip: visible("header.top .setup-chip"),
+        // The chip's parts besides the time and the status mark (they go at ≤ 960 px).
+        chipExtras: [...(chipEl?.children ?? [])].filter((el) => !el.matches(".time, .chip-status") && getComputedStyle(el).display !== "none").map((el) => el.className),
         name: visible("header.top .project-name"),
         clipped,
       };
@@ -73,7 +75,8 @@ try {
     const l = await layout(page);
     check(l.sideLeft >= 0 && l.sideRight <= l.innerWidth && l.sideWidth >= 250, `960 px: sidebar fully visible (${l.sideLeft.toFixed(0)}–${l.sideRight.toFixed(0)} of ${l.innerWidth})`);
     check(l.scrollWidth <= l.clientWidth, `960 px: no sideways scroll (${l.scrollWidth} ≤ ${l.clientWidth})`);
-    check(!l.chip && !l.name, "960 px: project name and setup chip leave the top bar");
+    check(!l.name, "960 px: the project name leaves the top bar");
+    check(l.chip && l.timeShown && l.infoShown && l.chipExtras.length === 0, `960 px: the setup chip keeps just its time and its ⓘ ${l.chipExtras.join(", ")}`);
     check(l.clipped.length === 0, `960 px: nothing in the top bar is cut off ${l.clipped.join(", ")}`);
     await page.close();
   }
@@ -92,18 +95,19 @@ try {
     check(l.chip && l.timeShown && l.clipped.length === 0 && l.scrollWidth <= l.clientWidth, `${w} px: setup chip shows with its time, nothing cut off, no sideways scroll`);
     await page.close();
   }
-  // Every width from just above the phone layout to a wide screen, with the preset's title
-  // and with a long one: the title and the image name give way, never the chip's time.
+  // Every width from 781 px to a wide screen, with the preset's title and with a long one: the
+  // title and the image name give way, never the chip's time. (Below about 785 px the top bar
+  // is fuller than the window, down to the phone layout at 700 px; not yet handled.)
   {
     const page = await open(961);
     const sweep = async (label) => {
       const bad = [];
-      for (let w = 961; w <= 1900; w += 20) {
+      for (let w = 781; w <= 1900; w += 20) {
         await page.setViewportSize({ width: w, height: 800 });
         const l = await layout(page);
         if (!(l.chip && l.timeShown && l.infoShown && l.clipped.length === 0 && l.scrollWidth <= l.clientWidth)) bad.push(w);
       }
-      check(bad.length === 0, `961–1900 px, ${label}: setup chip shows with its time and its ⓘ, nothing cut off ${bad.join(", ")}`);
+      check(bad.length === 0, `781–1900 px, ${label}: setup chip shows with its time and its ⓘ, nothing cut off ${bad.join(", ")}`);
     };
     await sweep("the preset's title");
     await page.click("header.top .work-title");
@@ -536,9 +540,10 @@ try {
     const h0 = (await row.boundingBox()).height;
     const top0 = (await page.locator(".canvas-frame").first().boundingBox()).y;
     check(h0 <= 32, `the notice is one line before a click (${h0.toFixed(0)} px)`);
-    await row.click({ position: { x: 20, y: 8 } });
+    await page.locator(".notice-line .notice .notice-text").first().click();
     const h1 = (await row.boundingBox()).height;
-    check(h1 > h0, `clicking the notice opens its full text (${h0.toFixed(0)} → ${h1.toFixed(0)} px)`);
+    const expanded = await page.getAttribute(".notice-line .notice .notice-text", "aria-expanded");
+    check(h1 > h0 && expanded === "true", `clicking the notice opens its full text (${h0.toFixed(0)} → ${h1.toFixed(0)} px, aria-expanded ${expanded})`);
     await page.click(".notice-line .notice-x");
     await page.waitForFunction(() => !document.querySelector(".notice-line .notice-x"), null, { timeout: 5_000 });
     const top1 = (await page.locator(".canvas-frame").first().boundingBox()).y;
@@ -743,6 +748,8 @@ try {
     await page.click(".canvas-tools button:has-text('Compare')");
     await drawn(2);
     check((await bands()).join(",") === "source,threshold", `compare: turning it on shows the first step against the source (${(await bands()).join(", ")})`);
+    const focusedText = () => page.evaluate(() => document.activeElement?.textContent?.trim() ?? "");
+    check((await focusedText()) === "Done comparing", `compare: the focus moves to "Done comparing" (${await focusedText()})`);
 
     await page.click('.strip .box[data-key="order"] .pic', { modifiers: ["Shift"] });
     await drawn(3);
@@ -812,6 +819,7 @@ try {
     await page.click(".canvas-tools button:has-text('Done comparing')");
     await page.waitForSelector(".compare-canvas", { state: "detached" });
     check(!!(await page.$(".view svg.preview")), "compare: turning it off shows the single canvas again");
+    check((await focusedText()) === "Compare", `compare: the focus goes back to "Compare" (${await focusedText()})`);
     await page.close();
   }
 
