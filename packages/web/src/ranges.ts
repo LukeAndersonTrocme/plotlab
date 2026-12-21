@@ -1,0 +1,68 @@
+import { MAX_RANGES, MIN_RANGE, rangeIndexAt, type RangesValue } from "@plotlab/engine";
+
+const SNAP_DISTANCE = 0.03;
+
+/** Move edge k (between range k and k + 1). Snap, then clamp, then round to 0.001. */
+export function moveEdge(r: RangesValue, k: number, to: number, snaps: number[] | null): RangesValue {
+  if (k < 0 || k >= r.length - 1) return r.map((x) => ({ ...x }));
+  let t = to;
+  if (snaps) {
+    let best = SNAP_DISTANCE;
+    for (const s of snaps) {
+      const d = Math.abs(s - to);
+      if (d <= best) {
+        best = d;
+        t = s;
+      }
+    }
+  }
+  const lo = (k === 0 ? 0 : r[k - 1]!.to) + MIN_RANGE;
+  const hi = r[k + 1]!.to - MIN_RANGE;
+  t = Math.round(Math.min(hi, Math.max(lo, t)) * 1000) / 1000;
+  return r.map((x, i) => (i === k ? { ...x, to: t } : { ...x }));
+}
+
+/** Split range k at its middle (rounded to 0.01); both halves keep its value. */
+export function splitRange(r: RangesValue, k: number): RangesValue {
+  const copy = r.map((x) => ({ ...x }));
+  if (k < 0 || k >= r.length || r.length >= MAX_RANGES) return copy;
+  const from = k === 0 ? 0 : r[k - 1]!.to;
+  const end = r[k]!.to;
+  if (end - from < 2 * MIN_RANGE - 1e-9) return copy;
+  const mid = Math.round(((from + end) / 2) * 100) / 100;
+  copy.splice(k, 0, { to: mid, value: r[k]!.value });
+  return copy;
+}
+
+/** Range k takes over range k + 1's span and keeps its own value. */
+export function mergeWithNext(r: RangesValue, k: number): RangesValue {
+  if (k < 0 || k >= r.length - 1) return r.map((x) => ({ ...x }));
+  const out: RangesValue = [];
+  r.forEach((x, i) => {
+    if (i === k) out.push({ to: r[k + 1]!.to, value: x.value });
+    else if (i !== k + 1) out.push({ ...x });
+  });
+  return out;
+}
+
+export function setValue(r: RangesValue, k: number, value: string): RangesValue {
+  return r.map((x, i) => (i === k ? { ...x, value } : { ...x }));
+}
+
+/** Distinct finite inner band edges, sorted, without 0 and 1. */
+export function bandEdges(bands: Array<{ lo: number; hi: number }> | undefined): number[] {
+  const set = new Set<number>();
+  for (const b of bands ?? []) {
+    for (const e of [b.lo, b.hi]) if (Number.isFinite(e) && e > 0 && e < 1) set.add(e);
+  }
+  return [...set].sort((a, b) => a - b);
+}
+
+/** 1-based numbers of the bands whose midpoint falls in range k. */
+export function bandsInRange(r: RangesValue, k: number, bands: Array<{ lo: number; hi: number }> | undefined): number[] {
+  const out: number[] = [];
+  (bands ?? []).forEach((b, i) => {
+    if (rangeIndexAt(r, (b.lo + b.hi) / 2) === k) out.push(i + 1);
+  });
+  return out;
+}

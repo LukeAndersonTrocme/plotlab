@@ -1,0 +1,80 @@
+import { describe, expect, it } from "vitest";
+import type { RangesValue } from "@plotlab/engine";
+import { bandEdges, bandsInRange, mergeWithNext, moveEdge, setValue, splitRange } from "../src/ranges.ts";
+
+const r3: RangesValue = [
+  { to: 0.2, value: "paper" },
+  { to: 0.45, value: "stipple" },
+  { to: 1, value: "solid" },
+];
+const edges = (r: RangesValue) => r.map((x) => x.to);
+
+describe("moveEdge", () => {
+  it("snaps to a nearby band edge, or not when snaps is null", () => {
+    expect(moveEdge(r3, 1, 0.43, [0.42])[1]!.to).toBe(0.42);
+    expect(moveEdge(r3, 1, 0.43, null)[1]!.to).toBe(0.43);
+    expect(moveEdge(r3, 1, 0.3, [0.42])[1]!.to).toBe(0.3);
+  });
+  it("stops 0.02 short of the neighbours", () => {
+    const r: RangesValue = [{ to: 0.2, value: "a" }, { to: 0.45, value: "b" }, { to: 1, value: "c" }];
+    expect(moveEdge(r, 0, 0.99, null)[0]!.to).toBe(0.43);
+    expect(moveEdge(r, 0, -1, null)[0]!.to).toBe(0.02);
+    expect(moveEdge(r, 1, 0.1, null)[1]!.to).toBe(0.22);
+  });
+  it("clamp wins over snap", () => {
+    expect(moveEdge(r3, 1, 0.99, [0.995])[1]!.to).toBe(0.98);
+  });
+  it("does nothing for the last index and never mutates", () => {
+    const before = JSON.stringify(r3);
+    expect(moveEdge(r3, 2, 0.5, null)).toEqual(r3);
+    moveEdge(r3, 0, 0.3, null);
+    expect(JSON.stringify(r3)).toBe(before);
+  });
+});
+
+describe("splitRange", () => {
+  it("splits at the middle, keeping the value", () => {
+    const out = splitRange([{ to: 0.2, value: "a" }, { to: 0.5, value: "b" }, { to: 1, value: "c" }], 1);
+    expect(edges(out)).toEqual([0.2, 0.35, 0.5, 1]);
+    expect(out[1]!.value).toBe("b");
+    expect(out[2]!.value).toBe("b");
+  });
+  it("does nothing on a narrow range or at 12 ranges", () => {
+    const narrow: RangesValue = [{ to: 0.03, value: "a" }, { to: 1, value: "b" }];
+    expect(splitRange(narrow, 0)).toEqual(narrow);
+    const full: RangesValue = Array.from({ length: 12 }, (_, i) => ({ to: i === 11 ? 1 : (i + 1) / 12, value: "a" }));
+    expect(splitRange(full, 3)).toEqual(full);
+  });
+});
+
+describe("mergeWithNext", () => {
+  it("range k takes over k+1's span and keeps its value", () => {
+    expect(mergeWithNext([{ to: 0.2, value: "a" }, { to: 0.5, value: "b" }, { to: 1, value: "c" }], 0)).toEqual([
+      { to: 0.5, value: "a" },
+      { to: 1, value: "c" },
+    ]);
+  });
+  it("does nothing on the last range", () => {
+    expect(mergeWithNext(r3, 2)).toEqual(r3);
+  });
+});
+
+describe("setValue", () => {
+  it("changes one value without mutating", () => {
+    const out = setValue(r3, 1, "lines");
+    expect(out[1]!.value).toBe("lines");
+    expect(r3[1]!.value).toBe("stipple");
+  });
+});
+
+describe("bandEdges and bandsInRange", () => {
+  it("lists distinct inner edges", () => {
+    expect(bandEdges([{ lo: 0, hi: 0.3 }, { lo: 0.3, hi: 0.7 }, { lo: 0.7, hi: 1 }])).toEqual([0.3, 0.7]);
+    expect(bandEdges(undefined)).toEqual([]);
+  });
+  it("assigns bands to ranges by midpoint", () => {
+    const bands = Array.from({ length: 6 }, (_, i) => ({ lo: i / 6, hi: (i + 1) / 6 }));
+    const r: RangesValue = [0.18, 0.42, 0.78, 1].map((to) => ({ to, value: "x" }));
+    expect([0, 1, 2, 3].map((k) => bandsInRange(r, k, bands))).toEqual([[1], [2, 3], [4, 5], [6]]);
+  });
+});
