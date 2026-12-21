@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Fill: Mixed by tone.** Pick a texture for each range of tones; the textures stay put when Levels changes the number of bands. The Mixed bands preset uses it.
+
 ## 0.1.0 (2026-11-27)
 
 First version for testers. Runs in the browser at

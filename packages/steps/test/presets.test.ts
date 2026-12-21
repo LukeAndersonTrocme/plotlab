@@ -26,6 +26,17 @@ describe("presets", () => {
       expect(new Set(ids).size).toBe(ids.length);
     }
   });
+  it("Mixed bands uses Mixed by tone and resolves with no issues (#216)", () => {
+    const f = presetSteps("mixed-bands").find((s) => s.step === "fill")!;
+    expect(f.params.kind).toBe("mixed");
+    expect(f.params.overrides).toEqual({});
+    expect(f.params.cumulative).toBe(false);
+    const { warnings } = loadRecipe(
+      { schemaVersion: 3, paper: { widthMm: 210, heightMm: 297 }, inks: [{ id: "k", color: "#000" }], steps: presetSteps("mixed-bands") },
+      createRegistry(),
+    );
+    expect(warnings).toEqual([]);
+  });
   it("presetSteps returns a fresh copy", () => {
     const a = presetSteps("topo-hatch");
     a[0]!.params.contrast = 99;

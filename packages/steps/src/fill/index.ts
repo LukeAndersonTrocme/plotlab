@@ -1,4 +1,4 @@
-import { defineStep, seedParam, type GeoFeature, type TableValue, type Geometry, type Position } from "@plotlab/engine";
+import { defineStep, seedParam, valueAtTone, type GeoFeature, type RangesValue, type TableValue, type Geometry, type Position } from "@plotlab/engine";
 import { help } from "../help.generated.ts";
 import { dots, hatch } from "./lattice.ts";
 import { shapeBands, shapeCentre, shapeTone } from "./shapes.ts";
@@ -10,6 +10,7 @@ import type { DitherMethod } from "../dither/index.ts";
 
 export interface FillParams {
   kind: string;
+  textureRanges: RangesValue;
   mapping: string;
   minSpacing: number;
   maxSpacing: number;
@@ -65,6 +66,15 @@ export function bandTexture(level: number, p: FillParams): Texture {
   return (typeof t === "string" ? t : p.kind) as Texture;
 }
 
+/**
+ * The texture one shape uses. Mixed by tone: the texture of the range that holds the shape's
+ * own tone, so it doesn't depend on how many bands Levels makes (a row's Texture doesn't win).
+ * Otherwise as `bandTexture`.
+ */
+export function shapeTexture(level: number, tone: number, p: FillParams): Texture {
+  return p.kind === "mixed" ? (valueAtTone(p.textureRanges, tone) as Texture) : bandTexture(level, p);
+}
+
 /** Lines and dots stack in cross-hatch; the other textures draw only their own band. */
 const stacks = (t: Texture) => t === "lines" || t === "dots";
 
@@ -84,7 +94,8 @@ export const fill = defineStep({
   // v4: Solid stops half a pen inside each shape, so its ink no longer spreads past the edge.
   // v5: each band can have its own texture in "Per-band settings" (#119).
   // v6: dither and stipple textures (#120).
-  version: 6,
+  // v7: Mixed by tone, a texture per range of tones (#216).
+  version: 7,
   title: "Fill",
   summary: "Fill each band with lines or dots: darker bands get denser patterns.",
   input: "geometry",
@@ -97,8 +108,9 @@ export const fill = defineStep({
     kind: {
       type: "enum",
       label: "Fill with",
-      help: "Lines are hatching. Dots suit screen printing and letterpress. Single dot: one dot per shape, bigger where darker (a halftone on Grid cells). Solid: fills each shape with ink at your pen's width.",
+      help: "Mixed by tone: a texture per range of tones, set in Texture by tone. Lines are hatching. Dots suit screen printing and letterpress. Single dot: one dot per shape, bigger where darker (a halftone on Grid cells). Solid: fills each shape with ink at your pen's width.",
       options: [
+        { value: "mixed", label: "Mixed by tone" },
         { value: "lines", label: "Lines (hatching)" },
         { value: "dots", label: "Dots" },
         { value: "single", label: "Single dot (experimental)" },
@@ -107,6 +119,27 @@ export const fill = defineStep({
         { value: "stipple", label: "Stipple (experimental)" },
       ],
       default: "lines",
+    },
+    textureRanges: {
+      type: "ranges",
+      label: "Texture by tone",
+      help: "Which texture fills which range of tones, from Light to Dark. Each shape takes the texture of its own tone, so changing the bands in Levels keeps them.",
+      options: [
+        { value: "paper", label: "Paper" },
+        { value: "lines", label: "Lines" },
+        { value: "dots", label: "Dots" },
+        { value: "single", label: "Single dot" },
+        { value: "solid", label: "Solid" },
+        { value: "dither", label: "Dither" },
+        { value: "stipple", label: "Stipple" },
+      ],
+      default: [
+        { to: 0.15, value: "paper" },
+        { to: 0.45, value: "stipple" },
+        { to: 0.8, value: "lines" },
+        { to: 1, value: "solid" },
+      ],
+      visibleWhen: { param: "kind", equals: ["mixed"] },
     },
     mapping: {
       type: "enum",
@@ -117,11 +150,11 @@ export const fill = defineStep({
         { value: "cycle", label: "Cycle directions" },
       ],
       default: "continuous",
-      visibleWhen: { param: "kind", equals: ["lines", "dots"], orColumn: { param: "overrides", column: "texture" } },
+      visibleWhen: { param: "kind", equals: ["lines", "dots"], orColumn: { param: "overrides", column: "texture" }, orRanges: "textureRanges" },
     },
-    minSpacing: { type: "number", label: "Darkest spacing", help: "Distance between lines (or dots) in the darkest band.", min: 0.1, max: 10, step: 0.05, default: 0.6, unit: "mm", visibleWhen: { param: "kind", equals: ["lines", "dots"], orColumn: { param: "overrides", column: "texture" } } },
-    maxSpacing: { type: "number", label: "Lightest spacing", help: "Distance between lines (or dots) in the lightest inked band.", min: 0.1, max: 20, step: 0.1, default: 3, unit: "mm", visibleWhen: { param: "kind", equals: ["lines", "dots"], orColumn: { param: "overrides", column: "texture" } } },
-    angle: { type: "number", label: "Angle", help: "Direction of the lines.", min: 0, max: 180, step: 1, default: 45, unit: "deg", visibleWhen: { param: "kind", equals: ["lines", "dots", "solid"], orColumn: { param: "overrides", column: "texture" } } },
+    minSpacing: { type: "number", label: "Darkest spacing", help: "Distance between lines (or dots) in the darkest band.", min: 0.1, max: 10, step: 0.05, default: 0.6, unit: "mm", visibleWhen: { param: "kind", equals: ["lines", "dots"], orColumn: { param: "overrides", column: "texture" }, orRanges: "textureRanges" } },
+    maxSpacing: { type: "number", label: "Lightest spacing", help: "Distance between lines (or dots) in the lightest inked band.", min: 0.1, max: 20, step: 0.1, default: 3, unit: "mm", visibleWhen: { param: "kind", equals: ["lines", "dots"], orColumn: { param: "overrides", column: "texture" }, orRanges: "textureRanges" } },
+    angle: { type: "number", label: "Angle", help: "Direction of the lines.", min: 0, max: 180, step: 1, default: 45, unit: "deg", visibleWhen: { param: "kind", equals: ["lines", "dots", "solid"], orColumn: { param: "overrides", column: "texture" }, orRanges: "textureRanges" } },
     angleSpread: {
       type: "number",
       label: "Turn with darkness",
@@ -131,7 +164,7 @@ export const fill = defineStep({
       step: 1,
       default: 0,
       unit: "deg",
-      visibleWhen: { param: "kind", equals: ["lines", "dots"], orColumn: { param: "overrides", column: "texture" } },
+      visibleWhen: { param: "kind", equals: ["lines", "dots"], orColumn: { param: "overrides", column: "texture" }, orRanges: "textureRanges" },
     },
     turnCurve: {
       type: "number",
@@ -142,7 +175,7 @@ export const fill = defineStep({
       step: 0.05,
       default: 0,
       unit: "",
-      visibleWhen: { param: "kind", equals: ["lines", "dots"], orColumn: { param: "overrides", column: "texture" } },
+      visibleWhen: { param: "kind", equals: ["lines", "dots"], orColumn: { param: "overrides", column: "texture" }, orRanges: "textureRanges" },
     },
     overrides: {
       type: "table",
@@ -168,9 +201,9 @@ export const fill = defineStep({
       },
       default: {},
     },
-    dotSize: { type: "number", label: "Dot size", help: "Largest dot, in the darkest band. Lighter bands get smaller dots.", min: 0.1, max: 3, step: 0.05, default: 0.6, unit: "mm", visibleWhen: { param: "kind", equals: ["dots"], orColumn: { param: "overrides", column: "texture" } } },
+    dotSize: { type: "number", label: "Dot size", help: "Largest dot, in the darkest band. Lighter bands get smaller dots.", min: 0.1, max: 3, step: 0.05, default: 0.6, unit: "mm", visibleWhen: { param: "kind", equals: ["dots"], orColumn: { param: "overrides", column: "texture" }, orRanges: "textureRanges" } },
     cumulative: { type: "boolean", label: "Cross-hatch (cumulative)", help: "Darker bands also get the lighter bands' lines, so patterns build up like layered hatching.", default: false, visibleWhen: { param: "kind", equals: ["lines", "dots"], orColumn: { param: "overrides", column: "texture" } } },
-    skipLightest: { type: "boolean", label: "Leave the lightest band as paper", help: "No lines in band 1.", default: true },
+    skipLightest: { type: "boolean", label: "Leave the lightest band as paper", help: "No lines in band 1.", default: true, visibleWhen: { param: "kind", equals: ["lines", "dots", "single", "solid", "dither", "stipple"] } },
     outline: { type: "boolean", label: "Draw band outlines", help: "Also draw the border of each band.", default: false },
     largestDot: {
       type: "number",
@@ -181,7 +214,7 @@ export const fill = defineStep({
       step: 1,
       default: 100,
       unit: "%",
-      visibleWhen: { param: "kind", equals: ["single"], orColumn: { param: "overrides", column: "texture" } },
+      visibleWhen: { param: "kind", equals: ["single"], orColumn: { param: "overrides", column: "texture" }, orRanges: "textureRanges" },
     },
     alignToShape: {
       type: "boolean",
@@ -202,12 +235,12 @@ export const fill = defineStep({
         { value: "blue-noise", label: "Blue noise" },
       ],
       default: "bayer4",
-      visibleWhen: { param: "kind", equals: ["dither"], orColumn: { param: "overrides", column: "texture" } },
+      visibleWhen: { param: "kind", equals: ["dither"], orColumn: { param: "overrides", column: "texture" }, orRanges: "textureRanges" },
     },
-    ditherCell: { type: "number", label: "Dither cell", help: "Width of one dither dot on the paper.", min: 0.3, max: 5, step: 0.05, default: 1, unit: "mm", scale: "log", visibleWhen: { param: "kind", equals: ["dither"], orColumn: { param: "overrides", column: "texture" } } },
-    stippleSpacing: { type: "number", label: "Stipple spacing", help: "Distance between dots in the darkest shapes.", min: 0.3, max: 10, step: 0.05, default: 1, unit: "mm", scale: "log", visibleWhen: { param: "kind", equals: ["stipple"], orColumn: { param: "overrides", column: "texture" } } },
-    stippleRounds: { type: "number", label: "Even out", help: "Rounds of relaxation that spread the stipple dots evenly. 0 keeps the first even scatter (grainier).", min: 0, max: 20, step: 1, default: 5, unit: "", visibleWhen: { param: "kind", equals: ["stipple"], orColumn: { param: "overrides", column: "texture" } } },
-    seed: { ...seedParam(), visibleWhen: { param: "kind", equals: ["dither", "stipple"], orColumn: { param: "overrides", column: "texture" } } },
+    ditherCell: { type: "number", label: "Dither cell", help: "Width of one dither dot on the paper.", min: 0.3, max: 5, step: 0.05, default: 1, unit: "mm", scale: "log", visibleWhen: { param: "kind", equals: ["dither"], orColumn: { param: "overrides", column: "texture" }, orRanges: "textureRanges" } },
+    stippleSpacing: { type: "number", label: "Stipple spacing", help: "Distance between dots in the darkest shapes.", min: 0.3, max: 10, step: 0.05, default: 1, unit: "mm", scale: "log", visibleWhen: { param: "kind", equals: ["stipple"], orColumn: { param: "overrides", column: "texture" }, orRanges: "textureRanges" } },
+    stippleRounds: { type: "number", label: "Even out", help: "Rounds of relaxation that spread the stipple dots evenly. 0 keeps the first even scatter (grainier).", min: 0, max: 20, step: 1, default: 5, unit: "", visibleWhen: { param: "kind", equals: ["stipple"], orColumn: { param: "overrides", column: "texture" }, orRanges: "textureRanges" } },
+    seed: { ...seedParam(), visibleWhen: { param: "kind", equals: ["dither", "stipple"], orColumn: { param: "overrides", column: "texture" }, orRanges: "textureRanges" } },
   },
   help: help.fill ?? "",
   migrate(params, fromVersion) {
@@ -235,10 +268,13 @@ export const fill = defineStep({
       } else notes.push("Fill can now use a different texture per band; nothing changes for this recipe.");
     }
     if (fromVersion < 6) notes.push("Fill can now dither or stipple inside shapes; nothing changes for this recipe.");
+    if (fromVersion < 7) notes.push('Fill can now mix textures by tone ("Mixed by tone"); nothing changes for this recipe.');
     return { params, note: notes.join(" ") };
   },
   run(geo, p, ctx): Geometry {
-    const params = p as unknown as FillParams;
+    // Mixed by tone ignores cross-hatch and Leave the lightest band as paper (a Paper range does that job).
+    const given = p as unknown as FillParams;
+    const params: FillParams = given.kind === "mixed" ? { ...given, cumulative: false, skipLightest: false } : given;
     return {
       ...geo,
       layers: geo.layers.map((l, li) => {
@@ -258,7 +294,7 @@ export const fill = defineStep({
         // time when lined up), then each shape draws its own marks.
         const marks = new Map<GeoFeature, Position[][]>();
         for (const tex of ["dither", "stipple"] as const) {
-          const fs = polys.filter((f) => !skipped(levelOf(f)) && bandTexture(levelOf(f), params) === tex);
+          const fs = polys.filter((f) => !skipped(levelOf(f)) && shapeTexture(levelOf(f), toneOf(f), params) === tex);
           if (fs.length === 0) continue;
           const shapes: Shape[] = fs.map((f) => ({ rings: f.geometry.type === "Polygon" ? f.geometry.coordinates : [], tone: toneOf(f) }));
           // One dot budget for the whole layer, page-wide or lined up: past it, every shape's
@@ -300,7 +336,7 @@ export const fill = defineStep({
           const level = levelOf(f);
           if (params.outline) out.push(f);
           if (skipped(level)) continue;
-          const tex = bandTexture(level, params);
+          const tex = shapeTexture(level, toneOf(f), params);
           if (tex === "paper") continue;
           if (tex === "dither" || tex === "stipple") {
             for (const path of marks.get(f) ?? []) out.push(line(path, level));
@@ -320,7 +356,7 @@ export const fill = defineStep({
             const t = j === level ? toneOf(f) : (levelTone.get(j) ?? toneOf(f));
             const { spacing, angle: own } = bandPattern(j, t, count, params);
             const angle = own + turn;
-            const paths = bandTexture(j, params) === "dots" ? dots(rings, spacing, angle, (params.dotSize / 2) * Math.sqrt(t), origin) : hatch(rings, spacing, angle, origin);
+            const paths = (j === level ? tex : bandTexture(j, params)) === "dots" ? dots(rings, spacing, angle, (params.dotSize / 2) * Math.sqrt(t), origin) : hatch(rings, spacing, angle, origin);
             for (const path of paths) out.push(line(path, level));
           }
         }

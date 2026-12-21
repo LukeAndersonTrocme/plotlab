@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyStep, defaultParams, isVisible, type GeoFeature, type Geometry, type Ink, type Position, type StepContext } from "@plotlab/engine";
 import { fill } from "../src/index.ts";
-import { bandPattern, bandTexture } from "../src/fill/index.ts";
+import { bandPattern, bandTexture, shapeTexture } from "../src/fill/index.ts";
 import { FALLBACK_BANDS, shapeBands, shapeCentre, shapeTone } from "../src/fill/shapes.ts";
 
 const ink: Ink = { id: "k", name: "k", color: "#000", mix: "multiply", widthMm: 0.5 };
@@ -240,11 +240,10 @@ describe("dither and stipple textures (#120)", () => {
   const inSquare = (p: Position, x: number, size: number) => p[0] >= x && p[0] <= x + size && p[1] >= 0 && p[1] <= size;
   const at = (out: GeoFeature[], level: number) => out.filter((f) => f.properties.level === level);
   const coords = (f: GeoFeature) => (f.geometry as { coordinates: Position[] }).coordinates;
-  it("is version 6; v5 recipes migrate unchanged with the dither note", () => {
-    expect(fill.version).toBe(6);
+  it("v5 recipes migrate unchanged with the dither note", () => {
     const m = fill.migrate!(P, 5);
     expect(m.params).toEqual(P);
-    expect(m.note).toBe("Fill can now dither or stipple inside shapes; nothing changes for this recipe.");
+    expect(m.note).toMatch(/^Fill can now dither or stipple inside shapes; nothing changes for this recipe\./);
   });
   it("fill with dither: a flat 50% square inks half its cells as discs", async () => {
     const out = await run([square(0, 8, 0.5)], { kind: "dither", ditherMethod: "bayer4", ditherCell: 1 });
@@ -318,5 +317,77 @@ describe("dither and stipple textures (#120)", () => {
   });
   it("no warning for big squares", async () => {
     expect(await warnRun([square(0, 10, 0.5), square(12, 10, 0.5)], { kind: "dither", ditherCell: 1 })).toEqual([]);
+  });
+});
+
+describe("mixed by tone (#216)", () => {
+  const M = { ...P, kind: "mixed" };
+  const at = (out: GeoFeature[], level: number) => out.filter((f) => f.properties.level === level);
+  const coords = (f: GeoFeature) => (f.geometry as { coordinates: Position[] }).coordinates;
+  it("is version 7; v6 recipes migrate unchanged with a Mixed by tone note", () => {
+    expect(fill.version).toBe(7);
+    const m = fill.migrate!(P, 6);
+    expect(m.params).toEqual(P);
+    expect(m.note).toContain("Mixed by tone");
+  });
+  it("Mixed by tone is listed first, and Texture by tone comes right after Fill with", () => {
+    expect(fill.params.kind.options[0]).toEqual({ value: "mixed", label: "Mixed by tone" });
+    const names = Object.keys(fill.params);
+    expect(names.indexOf("textureRanges")).toBe(names.indexOf("kind") + 1);
+    expect(fill.params.textureRanges.label).toBe("Texture by tone");
+    expect(fill.params.textureRanges.default).toEqual([
+      { to: 0.15, value: "paper" },
+      { to: 0.45, value: "stipple" },
+      { to: 0.8, value: "lines" },
+      { to: 1, value: "solid" },
+    ]);
+  });
+  it("shapeTexture follows the shape's tone under mixed, and a table row does not win", () => {
+    expect([0.1, 0.3, 0.6, 0.95].map((t) => shapeTexture(2, t, M))).toEqual(["paper", "stipple", "lines", "solid"]);
+    const rows = { ...M, overrides: { "2": { texture: "dots" } } };
+    expect(shapeTexture(2, 0.6, rows)).toBe("lines");
+  });
+  it("shapeTexture outside mixed behaves as bandTexture", () => {
+    const p = { ...P, kind: "lines", overrides: { "2": { texture: "dots" } } };
+    expect(shapeTexture(2, 0.6, p)).toBe("dots");
+    expect(shapeTexture(3, 0.6, p)).toBe("lines");
+  });
+  it("the band count doesn't matter: textures stay with their tones", async () => {
+    const params = { ...M, textureRanges: [{ to: 0.5, value: "paper" }, { to: 1, value: "lines" }] };
+    const b = (level: number, count: number) => band(level, 12 * level, count);
+    const three = await run([1, 2, 3].map((l) => b(l, 3)), params);
+    expect([1, 2, 3].map((l) => at(three, l).length > 0)).toEqual([false, true, true]);
+    const six = await run([1, 2, 3, 4, 5, 6].map((l) => b(l, 6)), params);
+    expect([1, 2, 3, 4, 5, 6].map((l) => at(six, l).length > 0)).toEqual([false, false, false, true, true, true]);
+  });
+  it("Grid cells take the texture of their own tone", async () => {
+    const out = await run([cell(0.1, 0), cell(0.3, 20), cell(0.9, 40)], M);
+    const inCell = (x: number) => out.filter((f) => { const p = coords(f)[0]!; return p[0] >= x && p[0] <= x + 10; });
+    expect(inCell(0)).toEqual([]);
+    const stipple = inCell(20);
+    expect(stipple.length).toBeGreaterThan(0);
+    for (const f of stipple) expect(coords(f)[0]).toEqual(coords(f)[1]);
+    const solidPaths = inCell(40);
+    expect(solidPaths.length).toBeGreaterThan(0);
+    // Solid: its inset outline, then the dense zigzag.
+    expect(Math.max(...solidPaths.map((f) => coords(f).length))).toBeGreaterThan(20);
+  });
+  it("ignores Leave the lightest band as paper: a band 1 in a Lines range is drawn", async () => {
+    const out = await run([band(1, 0), band(2, 12)], { ...M, skipLightest: true, textureRanges: [{ to: 1, value: "lines" }] });
+    expect(at(out, 1).length).toBeGreaterThan(0);
+  });
+  it("ignores cross-hatch: no lighter bands' lines are added", async () => {
+    const params = { ...M, textureRanges: [{ to: 1, value: "lines" }] };
+    const shapes = [band(2, 0), band(3, 12)];
+    const cum = await run(shapes, { ...params, cumulative: true });
+    const plain = await run(shapes, { ...params, cumulative: false });
+    expect(at(cum, 3).length).toBe(at(plain, 3).length);
+  });
+  it("shows the settings of the textures in its ranges, and hides cross-hatch and leave-lightest", () => {
+    const vis = (name: string) => isVisible(fill.params, name, M);
+    expect(["textureRanges", "stippleSpacing", "minSpacing"].map(vis)).toEqual([true, true, true]);
+    expect(["ditherCell", "cumulative", "skipLightest", "largestDot"].map(vis)).toEqual([false, false, false, false]);
+    expect(isVisible(fill.params, "textureRanges", P)).toBe(false);
+    expect(isVisible(fill.params, "skipLightest", P)).toBe(true);
   });
 });

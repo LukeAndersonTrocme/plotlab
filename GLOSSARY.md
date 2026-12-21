@@ -17,6 +17,7 @@ still to be argued over with Nick. Change a term here first, then rename it ever
 | **Ink density** | A tone layer made from the image: 1 = full ink, 0 = bare paper | darkness | 1 − luminance |
 | **Lattice** | The grid of hatch lines or dots a Fill uses; one lattice per spacing/angle, anchored at the paper corner so bands line up | screen, ruling | regular grid |
 | **Cumulative** (cross-hatch) | Darker bands also get the lighter bands' lines | cross-hatching | nested fills |
+| **Texture range** (UI: **range**) | A span of ink density that Fill's Mixed by tone draws with one texture | zone | interval of a piecewise map |
 | **Contour line** | The border between two levels, drawn on its own | contour | isoline |
 | **Separation** (UI: **Split**) | Splitting an image into layers (CMYK, palette, split darks). The UI says "Split into CMYK" and "Undo the split"; the step is Separate CMYK | separating colors, splitting | decomposition |
 | **Color mosaic** | Discrete opaque color areas, relying on optical mixing | mosaic, color bitmap | palette reduction, clustering |

@@ -99,12 +99,22 @@ const chains: Array<Omit<Preset, "steps"> & { steps: Array<Omit<RecipeStep, "id"
   {
     id: "mixed-bands",
     title: "Mixed bands",
-    summary: "Topographic hatching with a different texture per band: the darkest solid, the lightest dots (experimental).",
+    summary: "Topographic hatching with a texture per range of tones: dots in the light tones, lines in the middle, solid in the darkest (experimental).",
     steps: [
       s(tone),
       s(levels, { count: 6, smoothing: 0.8 }),
       s(bands, { simplify: 0.2 }),
-      s(fill, { mapping: "cycle", cumulative: true, minSpacing: 0.7, maxSpacing: 2.4, overrides: { "6": { texture: "solid" }, "2": { texture: "dots" } } }),
+      s(fill, {
+        kind: "mixed",
+        mapping: "cycle",
+        minSpacing: 0.7,
+        maxSpacing: 2.4,
+        textureRanges: [
+          { to: 0.2, value: "dots" },
+          { to: 0.8, value: "lines" },
+          { to: 1, value: "solid" },
+        ],
+      }),
       s(order),
     ],
   },

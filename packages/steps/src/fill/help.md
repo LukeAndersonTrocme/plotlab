@@ -11,6 +11,8 @@ screens, Ben Day dots, the old R prototype's banded hatches…).
 
 **What the settings do physically:**
 - **Fill with:**
+  - *Mixed by tone*: a different texture for each range of tones, set in **Texture by tone**
+    (below).
   - *Lines* (hatching).
   - *Dots* on a grid (good for screen printing and letterpress).
   - *Single dot* (experimental): one filled dot in each shape, its area growing with darkness.
@@ -19,6 +21,19 @@ screens, Ben Day dots, the old R prototype's banded hatches…).
     enough to overlap. The pen runs half its width inside the shape's edge, so the ink stops
     at the edge instead of spreading past it; a shape thinner than the pen gets one tap. The
     pen width comes from the layer's ink (Inks panel), so set it to your real pen.
+- **Texture by tone** (with *Mixed by tone*): a strip from **Light** (bare paper, left) to
+  **Dark** (full ink, right), cut into ranges, each with its own texture: for example Paper in
+  the lightest tones, Stipple, then Lines, then Solid in the darkest. Each shape takes the
+  texture of the range its own tone falls in (a band's tone is the middle of its range of
+  tones; a Grid cell has its own tone). So the textures follow tone, not band numbers: change
+  the number of bands in **Levels** and every texture stays where it was. Click a range to pick
+  its texture; **Split range** cuts it in two and **Merge with next** joins it to the darker
+  one. Drag the edge between two ranges to move it: it snaps to the nearest band edge; hold
+  **Alt (⌥)** while dragging to place it freely. With an edge focused, the arrow keys move it in
+  small steps without snapping. A range is at least 2% wide, and the strip holds up to 12
+  ranges. Each texture's own settings (e.g. **Stipple settings ↓**) show below while a range
+  uses it. With Mixed by tone, *Cross-hatch* and *Leave the lightest band as paper* are hidden
+  and do nothing: a Paper range leaves the lightest tones blank.
 - **Pattern:** *Smooth with darkness* changes spacing (and optionally angle) gradually.
   *Cycle directions* switches each band between horizontal, vertical and the diagonals.
 - **Darkest / lightest spacing:** how tight the lines are in the darkest and lightest bands.
@@ -32,8 +47,10 @@ screens, Ben Day dots, the old R prototype's banded hatches…).
   100% touches the edge of a square; lower leaves paper between dots.
 - **Per-band settings:** give one band its own texture, spacing or angle (band 1 is the
   lightest). It sits right under the angle settings, so one band can point its own way.
-  **Texture** (experimental) lets bands mix: for example the darkest band *Solid*, the lightest
-  inked band *Dots* and the rest *Lines*. *Paper* leaves a band blank (its outline still draws
+  **Texture** (experimental) also lets bands mix: for example the darkest band *Solid*, the
+  lightest inked band *Dots* and the rest *Lines*. *Mixed by tone* is the main way to mix
+  textures, since it keeps them when the number of bands changes; with Mixed by tone a band's
+  Texture here is not used (its spacing and angle still are). *Paper* leaves a band blank (its outline still draws
   if you ask for outlines). A band with its own texture is drawn even when *Leave the lightest
   band as paper* is on. In cross-hatch, only Lines and Dots bands stack into darker bands, each
   in its own texture; the other textures stay in their own band. A band's spacing and angle
