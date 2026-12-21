@@ -1515,6 +1515,38 @@ try {
     await page.close();
   }
 
+  // The mode switch's highlight is a pill that glides under the pressed button.
+  {
+    const page = await open(1200);
+    const pill = () =>
+      page.evaluate(() => {
+        const r = (e) => e && e.getBoundingClientRect();
+        const p = r(document.querySelector(".modes-pill"));
+        const b = r(document.querySelector('.modes button[aria-pressed="true"]'));
+        return p && b ? Math.max(Math.abs(p.left - b.left), Math.abs(p.width - b.width), Math.abs(p.top - b.top), Math.abs(p.height - b.height)) : 99;
+      });
+    const wait = () => page.waitForTimeout(450);
+    await wait();
+    const a = await pill();
+    await page.click(".modes button:has-text('Page')");
+    await wait();
+    const b = await pill();
+    await page.setViewportSize({ width: 1000, height: 800 });
+    await wait();
+    const c = await pill();
+    check(a <= 1 && b <= 1 && c <= 1, `the mode pill sits under the pressed mode (off by ${a.toFixed(1)} / ${b.toFixed(1)} / ${c.toFixed(1)} px after load / Page / resize)`);
+    await page.click(".modes button:has-text('Plot')");
+    const t = await page.evaluate(() => {
+      const s = getComputedStyle(document.querySelector(".modes-pill"));
+      return { prop: s.transitionProperty, dur: parseFloat(s.transitionDuration) * 1000 };
+    });
+    check(/left|transform/.test(t.prop) && t.dur >= 150 && t.dur <= 300, `the pill glides (${t.prop} over ${t.dur} ms)`);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const still = await page.evaluate(() => getComputedStyle(document.querySelector(".modes-pill")).transitionDuration);
+    check(still === "0s", `reduced motion: the pill jumps (${still})`);
+    await page.close();
+  }
+
   // Dark mode: the chrome goes dark, the paper stays paper-coloured.
   {
     const page = await open(1280, "dark");

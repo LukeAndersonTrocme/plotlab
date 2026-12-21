@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type Ref } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type Ref } from "react";
 import type { Bar } from "./bars.ts";
 import { IconChevron, IconInfo } from "./icons.tsx";
 import { Popover } from "./Popover.tsx";
@@ -7,8 +7,27 @@ import { MODES, type Mode } from "./view.ts";
 
 /** Design / Page / Plot, in the top bar. */
 export function ModeSwitch(props: { mode: Mode; onMode: (m: Mode) => void }) {
+  const nav = useRef<HTMLElement>(null);
+  const pill = useRef<HTMLSpanElement>(null);
+  // The pill sits under the pressed button; it stays hidden until first measured, so it never slides in from 0.
+  useLayoutEffect(() => {
+    const place = () => {
+      const on = nav.current?.querySelector<HTMLElement>('button[aria-pressed="true"]');
+      const el = pill.current;
+      if (!on || !el || on.offsetWidth === 0) return;
+      el.style.width = `${on.offsetWidth}px`;
+      el.style.height = `${on.offsetHeight}px`;
+      el.style.transform = `translate(${on.offsetLeft}px, ${on.offsetTop}px)`;
+      el.style.visibility = "visible";
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    if (nav.current) ro.observe(nav.current);
+    return () => ro.disconnect();
+  }, [props.mode]);
   return (
-    <nav className="modes" aria-label="Mode">
+    <nav className="modes" aria-label="Mode" ref={nav}>
+      <span className="modes-pill" aria-hidden="true" ref={pill} />
       {MODES.map((m) => (
         <button key={m.mode} aria-pressed={props.mode === m.mode} title={m.hint} onClick={() => props.onMode(m.mode)}>
           {m.label}
