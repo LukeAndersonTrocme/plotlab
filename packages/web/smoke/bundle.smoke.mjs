@@ -94,8 +94,8 @@ try {
   await ed.waitForSelector(".stats .big", { timeout: 60_000 });
   await ed.click("header.top button:has-text('Checkpoints')");
   await ed.setInputFiles("input.open-bundle", full.path);
-  await ed.waitForFunction(() => document.querySelector(".notice")?.textContent?.startsWith("Opened"), null, { timeout: 30_000 });
-  const note = await ed.textContent(".notice");
+  await ed.waitForFunction(() => document.querySelector(".notice .notice-text")?.textContent?.startsWith("Opened"), null, { timeout: 30_000 });
+  const note = await ed.textContent(".notice .notice-text");
   check(/: 1 checkpoint added\./.test(note), `editor: opening the bundle says what was added ("${note}")`);
   await ed.waitForSelector(".ckpt-sidebar .ckpt", { timeout: 30_000 });
   check((await ed.$$(".ckpt-sidebar .ckpt")).length === 1, "editor: the bundle's checkpoint is in the list without a reload");

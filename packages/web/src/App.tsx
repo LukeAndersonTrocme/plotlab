@@ -9,7 +9,9 @@ import { PagePanel } from "./PagePanel.tsx";
 import { PassStrip, PlotPanel, usePlayback } from "./PlotPanel.tsx";
 import { useLive } from "./useLive.ts";
 import { fitSolo, framePlot, passBoxes, soloPlot } from "./plotmode.ts";
-import { fmtTime, setupSummary } from "./setup.ts";
+import { estimateDetails, fmtTime, setupSummary } from "./setup.ts";
+import { NoticeLine } from "./NoticeLine.tsx";
+import { canvasNotices } from "./notices.ts";
 import { ModeSwitch, SetupChip } from "./Shell.tsx";
 import { canvasTarget, clickBox, lookingBand, compareTargetsOf, fitView, fromViewBlock, initialView, isPinned, openSetup, pin, readThumbSize, resizeThumbs, RESULT, select, selectedIndex, setCompare, setZoom, pictureSpan, presetView, afterTravel, type PresetMark, setInkMix, setMode, sidebarSteps, SOURCE, stepSelection, toggleCompare, toggleSelect, togglePin, toggleSolo, toViewBlock, writeThumbSize, type ViewState } from "./view.ts";
 import { Strip } from "./Strip.tsx";
@@ -955,12 +957,9 @@ function Editor(props: { hidden: boolean }) {
             {run.estimate && (() => {
               const b = recipe.target.kind === "plotter" && recipe.target.budgetMin ? budgetCheck(run.estimate, recipe.target.budgetMin) : null;
               return (
-                <>
-                  <span className={`big${b?.over ? " over-budget" : ""}`} title="Estimated from the machine profile; includes pen changes.">
-                    ~{fmtTime(run.estimate.totalS)}
-                  </span>
-                  {b && <span className={b.over ? "budget over-budget" : "budget"} role={b.over ? "alert" : undefined}>{b.over ? `⚠ Over budget: ${b.message}` : b.message}</span>}
-                </>
+                <span className={`big${b?.over ? " over-budget" : ""}`} title="Estimated from the machine profile; includes pen changes.">
+                  ~{fmtTime(run.estimate.totalS)}
+                </span>
               );
             })()}
             {run.estimate && plot && !plot.ordered && <span className="caveat">traced order: add Stroke order for a better estimate</span>}
@@ -983,16 +982,15 @@ function Editor(props: { hidden: boolean }) {
               </label>
             )}
           </div>
-          {[...run.warnings, ...(recipe.target.kind === "plotter" && notLines.length ? [notLinesNotice(notLines)] : [])].map((w) => (
-            <div key={w} className="notice">
-              {w}
-            </div>
-          ))}
-          {notice && (
-            <div className="notice" onClick={() => setNotice(null)}>
-              {notice}
-            </div>
-          )}
+          <NoticeLine
+            items={canvasNotices({
+              budget: estimateDetails(recipe, plot, run.estimate)?.budget ?? null,
+              warnings: run.warnings,
+              notLines: recipe.target.kind === "plotter" && notLines.length ? notLinesNotice(notLines) : null,
+              notice,
+            })}
+            onDismiss={() => setNotice(null)}
+          />
           <div className="view-bar">
             {view.mode === "design" && (
               <button className="toggle-btn" aria-pressed={!!compare} onClick={() => changeView(toggleCompare(view, recipe))} title="Compare several steps on the same image: side by side, top to bottom, in a lens or in boxes">

@@ -183,6 +183,14 @@ details.more > summary { cursor: pointer; color: var(--accent); font-size: 13px;
 .error, .notice { white-space: pre-wrap; padding: 8px 10px; border-radius: 6px; margin-top: 8px; font-size: 13px; }
 .error { background: var(--error-bg); color: var(--error-ink); }
 .notice { background: var(--notice-bg); color: var(--notice-ink); cursor: pointer; }
+.notice-line { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.notice-line .notice { margin-top: 0; display: flex; align-items: center; gap: 8px; padding: 4px 10px; min-height: 24px; box-sizing: border-box; }
+.notice-line .notice-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.notice-line .notice.open { align-items: flex-start; }
+.notice-line .notice.open .notice-text { white-space: pre-wrap; overflow: visible; text-overflow: clip; }
+.notice-line .notice-warning { background: var(--warning-bg); color: var(--warning-ink); }
+.notice-line .notice-alert { background: var(--error-bg); color: var(--error-ink); font-weight: 600; }
+.notice-x { background: none; border: 0; color: inherit; cursor: pointer; padding: 0 4px; font-size: 16px; line-height: 1; }
 .warning { white-space: pre-wrap; padding: 6px 10px; border-radius: 6px; margin-top: 8px; font-size: 13px; background: var(--warning-bg); color: var(--warning-ink); border-left: 3px solid var(--warning-ink); }
 .help { position: fixed; right: 0; top: 0; bottom: 0; width: min(440px, 100vw); background: var(--panel); border-left: 1px solid var(--line); padding: 16px 20px; overflow-y: auto; box-shadow: -4px 0 16px rgba(0, 0, 0, 0.08); }
 .help .close { position: absolute; right: 12px; top: 10px; }

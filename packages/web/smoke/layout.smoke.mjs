@@ -477,9 +477,23 @@ try {
     const c1 = await count();
     await page.click(`.ckpt-sidebar .ckpt:has(.ckpt-name:text-is("Before “${title}”")) .ckpt-thumb`);
     await page.waitForFunction(() => document.querySelector(".notice")?.textContent?.includes("Restored"), null, { timeout: 10_000 });
-    const note = await page.textContent(".notice");
+    const note = await page.textContent(".notice .notice-text");
     // The current settings were just saved by ⌘S, so nothing new is needed.
     check(/already a checkpoint|saved as a checkpoint/.test(note) && (await count()) >= c1, `restoring says where you were is kept ("${note.split("\n")[0]}")`);
+    // The notice is one slim line; a click opens the full text; × removes it and the canvas moves back up.
+    // (The text is short enough to fit on a wide window, so narrow the text box to make it overflow.)
+    await page.addStyleTag({ content: ".notice-line .notice-text { max-width: 140px; }" });
+    const row = page.locator(".notice-line .notice").first();
+    const h0 = (await row.boundingBox()).height;
+    const top0 = (await page.locator(".canvas-frame").first().boundingBox()).y;
+    check(h0 <= 32, `the notice is one line before a click (${h0.toFixed(0)} px)`);
+    await row.click({ position: { x: 20, y: 8 } });
+    const h1 = (await row.boundingBox()).height;
+    check(h1 > h0, `clicking the notice opens its full text (${h0.toFixed(0)} → ${h1.toFixed(0)} px)`);
+    await page.click(".notice-line .notice-x");
+    await page.waitForFunction(() => !document.querySelector(".notice-line .notice-x"), null, { timeout: 5_000 });
+    const top1 = (await page.locator(".canvas-frame").first().boundingBox()).y;
+    check(Math.abs(top0 - top1 - (h0 + 8)) <= 2, `dismissing the notice moves the canvas up by the row (${top0.toFixed(0)} → ${top1.toFixed(0)}; row ${h0.toFixed(0)} px + 8 gap)`);
     await page.close();
   }
 
