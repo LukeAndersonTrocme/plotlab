@@ -21,7 +21,38 @@ export function bayerMatrix(n: number): number[] {
   return m;
 }
 
-export type DitherMethod = OffsetKernelName | "ostromoukhov" | "riemersma" | "bayer" | "random" | "blue-noise";
+const clusteredCache = new Map<number, number[]>();
+
+/**
+ * A clustered-dot index matrix (row-major, values 0..n²-1): a 45° screen with two dot centres
+ * per tile, at (0,0) and (n/2, n/2), wrapping around the tile edges. Cells are ranked by
+ * toroidal distance to the nearer centre, nearest first. Ties go by angle around that centre
+ * (`Math.atan2(dy, dx)` of the wrapped signed offset, smallest first, i.e. starting from the
+ * cell to the left of the centre and turning through "up" the image), then by cell index.
+ */
+export function clusteredDotMatrix(n: number): number[] {
+  const cached = clusteredCache.get(n);
+  if (cached) return cached;
+  const half = n / 2;
+  /** Offset from `c` to `v` on the torus, wrapped into [-n/2, n/2). */
+  const wrap = (v: number, c: number) => ((((v - c + half) % n) + n) % n) - half;
+  const cells = Array.from({ length: n * n }, (_, i) => {
+    const x = i % n, y = (i - x) / n;
+    let best = { d: Infinity, angle: 0 };
+    for (const c of [0, half]) {
+      const dx = wrap(x, c), dy = wrap(y, c), d = dx * dx + dy * dy;
+      if (d < best.d) best = { d, angle: Math.atan2(dy, dx) };
+    }
+    return { i, ...best };
+  });
+  cells.sort((a, b) => a.d - b.d || a.angle - b.angle || a.i - b.i);
+  const m = new Array<number>(n * n);
+  cells.forEach((cell, rank) => (m[cell.i] = rank));
+  clusteredCache.set(n, m);
+  return m;
+}
+
+export type DitherMethod = OffsetKernelName | "ostromoukhov" | "riemersma" | "bayer" | "clustered" | "random" | "blue-noise";
 
 /** Methods that scan the cells and push the error on, so the serpentine option applies. */
 const DIFFUSION_METHODS: DitherMethod[] = [...(Object.keys(OFFSET_KERNELS) as OffsetKernelName[]), "ostromoukhov"];
@@ -127,8 +158,8 @@ export function ditherTone(t: Float64Array, w: number, h: number, method: Dither
     }
     return out;
   }
-  if (method === "bayer") {
-    const m = bayerMatrix(matrix), n2 = matrix * matrix;
+  if (method === "bayer" || method === "clustered") {
+    const m = method === "bayer" ? bayerMatrix(matrix) : clusteredDotMatrix(matrix), n2 = matrix * matrix;
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) out[y * w + x] = t[y * w + x]! > (m[(y % matrix) * matrix + (x % matrix)]! + 0.5) / n2 ? 1 : 0;
     }
@@ -202,7 +233,7 @@ export const dither = defineStep({
     method: {
       type: "enum",
       label: "Method",
-      help: "Error diffusion (Floyd–Steinberg, Atkinson) gives organic grain; ordered (Bayer) gives a regular cross-hatch pattern; random and blue noise scatter the dots, with a seed.",
+      help: "Error diffusion (Floyd–Steinberg, Atkinson) gives organic grain; ordered (Bayer) gives a regular cross-hatch pattern; clustered dot grows round dots like a halftone screen; random and blue noise scatter the dots, with a seed.",
       options: [
         { value: "floyd-steinberg", label: "Floyd–Steinberg" },
         { value: "atkinson", label: "Atkinson" },
@@ -215,6 +246,7 @@ export const dither = defineStep({
         { value: "ostromoukhov", label: "Ostromoukhov" },
         { value: "riemersma", label: "Riemersma (Hilbert curve)" },
         { value: "bayer", label: "Ordered (Bayer)" },
+        { value: "clustered", label: "Ordered (clustered dot)" },
         { value: "random", label: "Random" },
         { value: "blue-noise", label: "Blue noise" },
       ],
@@ -223,14 +255,15 @@ export const dither = defineStep({
     matrix: {
       type: "enum",
       label: "Pattern size",
-      help: "Size of the repeating Bayer tile. Bigger tiles show more grey levels.",
+      help: "Size of the repeating Bayer or clustered-dot tile. Bigger tiles show more grey levels.",
       options: [
         { value: "2", label: "2 × 2" },
         { value: "4", label: "4 × 4" },
         { value: "8", label: "8 × 8" },
+        { value: "16", label: "16 × 16" },
       ],
       default: "4",
-      visibleWhen: { param: "method", equals: ["bayer"] },
+      visibleWhen: { param: "method", equals: ["bayer", "clustered"] },
     },
     serpentine: {
       type: "boolean",

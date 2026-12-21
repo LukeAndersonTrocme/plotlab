@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 import { hilbertD2xy, hilbertIndex } from "@plotlab/engine";
 import { applyStep, defaultParams, type Image, type Ink, type Layers, type StepContext } from "@plotlab/engine";
 import { dither } from "../src/index.ts";
-import { bayerMatrix, blueNoiseTile, ditherTone, hilbertWalk } from "../src/dither/index.ts";
+import { bayerMatrix, blueNoiseTile, clusteredDotMatrix, ditherTone, hilbertWalk } from "../src/dither/index.ts";
 import { OSTROMOUKHOV } from "../src/dither/ostromoukhov.ts";
 
 const ink: Ink = { id: "k", name: "k", color: "#000", mix: "multiply", widthMm: 0.5 };
 const ctx: StepContext = { paper: { widthMm: 100, heightMm: 100 }, target: { kind: "raster", dpi: 300 }, inks: [ink], inkFor: () => ink, passOrder: "light-to-dark" };
-const methods = ["floyd-steinberg", "atkinson", "jarvis-judice-ninke", "stucki", "burkes", "sierra", "sierra-2", "sierra-lite", "ostromoukhov", "riemersma", "bayer", "random", "blue-noise"] as const;
+const methods = ["floyd-steinberg", "atkinson", "jarvis-judice-ninke", "stucki", "burkes", "sierra", "sierra-2", "sierra-lite", "ostromoukhov", "riemersma", "bayer", "clustered", "random", "blue-noise"] as const;
 
 /** A grey image where `ink(x, y)` is the ink density (1 = black). 1 mm per pixel. */
 function inkImage(w: number, h: number, inkAt: (x: number, y: number) => number): Image {
@@ -132,6 +132,47 @@ describe("dither", () => {
   it("invert puts ink on the light areas", async () => {
     const d = await run(inkImage(8, 8, () => 0), { method: "atkinson", invert: true });
     expect([...d].every((v) => v === 1)).toBe(true);
+  });
+});
+
+describe("clustered dot and Bayer 16", () => {
+  const perm = (m: number[], n: number) => expect([...m].sort((a, b) => a - b)).toEqual(Array.from({ length: n * n }, (_, i) => i));
+  it("bayerMatrix(16) is a permutation of 0..255", () => perm(bayerMatrix(16), 16));
+  it("clusteredDotMatrix(n) is a permutation for n = 2, 4, 8, 16", () => {
+    for (const n of [2, 4, 8, 16]) perm(clusteredDotMatrix(n), n);
+  });
+  it("at 25% grey the inked cells of an 8 x 8 tile form two clumps on the torus", () => {
+    const n = 8, m = clusteredDotMatrix(n);
+    const inked = m.map((r) => r < (n * n) / 4);
+    const seen = new Array<boolean>(n * n).fill(false);
+    let clumps = 0;
+    for (let s = 0; s < n * n; s++) {
+      if (!inked[s] || seen[s]) continue;
+      clumps++;
+      const stack = [s];
+      seen[s] = true;
+      while (stack.length) {
+        const i = stack.pop()!, x = i % n, y = (i - x) / n;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+          const j = ((y + dy + n) % n) * n + ((x + dx + n) % n);
+          if (inked[j] && !seen[j]) (seen[j] = true), stack.push(j);
+        }
+      }
+    }
+    expect(clumps).toBe(2);
+  });
+  it("Bayer 16 gives about half ink at 50% grey", async () => {
+    const d = await run(inkImage(64, 64, () => 0.5), { method: "bayer", matrix: "16" });
+    expect(onFraction(d)).toBeGreaterThan(0.49);
+    expect(onFraction(d)).toBeLessThan(0.51);
+  });
+  it("shows the pattern size for clustered, not the serpentine option", () => {
+    const vis = (id: string, method: string) => {
+      const p = (dither.params as Record<string, unknown>)[id] as { visibleWhen?: { param: string; equals: string[] } };
+      return !p.visibleWhen || p.visibleWhen.equals.includes(method);
+    };
+    expect(vis("matrix", "clustered")).toBe(true);
+    expect(vis("serpentine", "clustered")).toBe(false);
   });
 });
 
