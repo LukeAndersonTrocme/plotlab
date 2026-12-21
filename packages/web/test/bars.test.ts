@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { barsOf, noneHidden, readBars, toggleAll, toggleBar, writeBars } from "../src/bars.ts";
+import { barsOf, noneHidden, readBars, showBar, toggleAll, toggleBar, writeBars } from "../src/bars.ts";
 
 describe("bars hidden per mode", () => {
   it("starts with every bar shown in every mode", () => {
@@ -49,5 +49,12 @@ describe("bars hidden per mode", () => {
     expect(readBars(null)).toEqual(noneHidden);
     expect(readBars({ getItem: () => { throw new Error("blocked"); }, setItem: () => {} })).toEqual(noneHidden);
     expect(() => writeBars({ getItem: () => null, setItem: () => { throw new Error("full"); } }, noneHidden)).not.toThrow();
+  });
+  it("showBar shows one hidden bar and leaves a shown one (and the other modes) alone", () => {
+    const hidden = toggleBar(toggleBar(noneHidden, "plot", "side"), "page", "side");
+    const s = showBar(hidden, "plot", "side");
+    expect(s.plot.side).toBe(false);
+    expect(s.page.side).toBe(true);
+    expect(showBar(s, "plot", "side")).toBe(s);
   });
 });

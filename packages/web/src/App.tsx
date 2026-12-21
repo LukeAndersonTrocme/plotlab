@@ -54,7 +54,7 @@ import { recentProjects } from "./menu.ts";
 import { presetFromUrl } from "./presetUrl.ts";
 import { PresetGallery, type GalleryThumb } from "./PresetGallery.tsx";
 import { openImage, readView, SAMPLE_NAME, saveView, startSession } from "./session.ts";
-import { barsOf, readBars, toggleAll, toggleBar, writeBars, type Bar, type BarsHidden } from "./bars.ts";
+import { barsOf, readBars, showBar, toggleAll, toggleBar, writeBars, type Bar, type BarsHidden } from "./bars.ts";
 import { defaultLocalStorage, openLibrary, type Checkpoint, type Library, type ProjectStore, type Source as StoredSource } from "./storage/index.ts";
 
 const registry = createRegistry();
@@ -767,6 +767,7 @@ function Editor(props: { hidden: boolean }) {
   /** The main menu's Export…: Plot mode, its Output section in view and the focus on its first button. */
   const goToExport = () => {
     changeView(setMode(viewRef.current, "plot"));
+    setBars((s) => showBar(s, "plot", "side"));
     requestAnimationFrame(() => {
       const out = document.getElementById("plot-output");
       out?.scrollIntoView({ block: "nearest" });
@@ -986,7 +987,10 @@ function Editor(props: { hidden: boolean }) {
         </button>
         <ModeSwitch mode={view.mode} onMode={(m) => changeView(setMode(view, m))} />
         <span className="spacer" />
-        <SetupChip summary={summary} details={details} status={run.refining ? "refining" : run.busy ? "working" : null} onOpen={() => changeView(openSetup(view))} />
+        <SetupChip summary={summary} details={details} status={run.refining ? "refining" : run.busy ? "working" : null} onOpen={() => {
+          changeView(openSetup(view));
+          setBars((s) => showBar(s, "page", "side"));
+        }} />
         <label className="toggle" title="Live: recompute while you drag. Manual: press Update.">
           <input type="checkbox" checked={live} onChange={(e) => setLive(e.target.checked)} /> Live
         </label>
@@ -1202,7 +1206,7 @@ function Editor(props: { hidden: boolean }) {
             <EdgeKnob
               key={b}
               bar={b}
-              label={b === "top" ? "Top bar" : b === "side" ? "Sidebar" : view.mode === "plot" ? "Passes" : "Step strip"}
+              label={b === "top" ? "Top bar" : b === "side" ? "Sidebar" : view.mode === "plot" ? "Passes" : "Recipe strip"}
               shown={!barHidden(b)}
               controls={BAR_IDS[b]}
               onToggle={() => setBars((s) => toggleBar(s, view.mode, b))}

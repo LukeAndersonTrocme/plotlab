@@ -22,6 +22,11 @@ export function toggleBar(s: BarsHidden, mode: Mode, bar: Bar): BarsHidden {
   return { ...s, [mode]: { ...s[mode], [bar]: !s[mode][bar] } };
 }
 
+/** Make sure one bar of one mode is shown (Export… and the setup chip land in a mode whose bar may be hidden). */
+export function showBar(s: BarsHidden, mode: Mode, bar: Bar): BarsHidden {
+  return s[mode][bar] ? toggleBar(s, mode, bar) : s;
+}
+
 /** Any bar showing: hide them all. None showing: show them all. Bars not in `present` stay as they are. */
 export function toggleAll(s: BarsHidden, mode: Mode, present: readonly Bar[]): BarsHidden {
   if (present.length === 0) return s;

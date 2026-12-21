@@ -73,6 +73,7 @@ header.top, aside.side, .app > .strip-wrap { transition: margin 0.25s ease, visi
    canvas column, so they follow its edges as the bars slide. The strip's is at the right end,
    clear of the floating tool row (bottom left) and the strip's resize grip (centre). */
 .edge-knob { position: absolute; z-index: 4; display: grid; place-items: center; padding: 0; border: 1px solid var(--line); background: var(--panel); color: var(--muted); }
+.edge-knob:focus-visible { outline-offset: -2px; }
 .edge-knob:hover { background: var(--chip); color: var(--ink); }
 .edge-knob[data-bar="top"] { top: 0; left: 50%; transform: translateX(-50%); width: 36px; height: 14px; border-top: 0; border-radius: 0 0 7px 7px; }
 .edge-knob[data-bar="side"] { right: 0; top: 50%; transform: translateY(-50%); width: 14px; height: 36px; border-right: 0; border-radius: 7px 0 0 7px; }
@@ -247,7 +248,7 @@ details.more > summary { cursor: pointer; color: var(--accent); font-size: 13px;
 .notice-line .notice-alert { background: var(--error-bg); color: var(--error-ink); font-weight: 600; }
 .notice-x { background: none; border: 0; color: inherit; cursor: pointer; padding: 0 4px; font-size: 16px; line-height: 1; }
 .warning { white-space: pre-wrap; padding: 6px 10px; border-radius: 6px; margin-top: 8px; font-size: 13px; background: var(--warning-bg); color: var(--warning-ink); border-left: 3px solid var(--warning-ink); }
-.help { position: fixed; right: 0; top: 0; bottom: 0; width: min(440px, 100vw); background: var(--panel); border-left: 1px solid var(--line); padding: 16px 20px; overflow-y: auto; box-shadow: -4px 0 16px rgba(0, 0, 0, 0.08); }
+.help { position: fixed; z-index: 8; right: 0; top: 0; bottom: 0; width: min(440px, 100vw); background: var(--panel); border-left: 1px solid var(--line); padding: 16px 20px; overflow-y: auto; box-shadow: -4px 0 16px rgba(0, 0, 0, 0.08); }
 .help .close { position: absolute; right: 12px; top: 10px; }
 .spacer { flex: 1; }
 .project details { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; margin-bottom: 8px; }

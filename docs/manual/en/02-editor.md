@@ -7,8 +7,8 @@ right, and the **recipe strip** along the bottom.
 
 To give the picture more room, each bar can slide out of the way. A small knob sits on the
 bar's inner edge, where it meets the canvas: the top bar's at the top middle of the
-canvas, the sidebar's halfway down its right edge, and the strip's at the right end of its
-bottom edge. Click a knob to hide its bar; the knob stays at the edge of the window, and a
+canvas, the sidebar's halfway down the canvas's right edge, and the strip's at the right end of
+the canvas's bottom edge. Click a knob to hide its bar; the knob stays at the edge of the window, and a
 click brings the bar back. **F** hides every bar at once, and shows them all again. plotlab
 remembers which bars you hid in each mode (Design, Page and Plot), so they stay hidden
 after a reload, a new image or **Start over**. Hiding the bars with **F** also closes the

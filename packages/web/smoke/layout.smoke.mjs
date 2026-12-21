@@ -1515,6 +1515,68 @@ try {
     await page.close();
   }
 
+  // Slice 3 review fixes: Export… and the setup chip show a hidden sidebar; Help paints above the knobs and Checkpoints.
+  {
+    const page = await open(1200);
+    await page.setViewportSize({ width: 1200, height: 750 });
+    const settle = () => page.waitForTimeout(350);
+    const sideHidden = () => page.evaluate(() => document.querySelector(".app").hasAttribute("data-hide-side"));
+    const strip = await page.getAttribute('.edge-knob[data-bar="strip"]', "aria-label");
+    check(strip === "Recipe strip", `Design: the strip's knob is labelled "Recipe strip" (${strip})`);
+
+    // Export… with Plot's sidebar hidden.
+    await page.click(".modes button:has-text('Plot')");
+    await page.click('.edge-knob[data-bar="side"]');
+    await settle();
+    const plotHidden = await sideHidden();
+    await page.click(".modes button:has-text('Design')");
+    await settle();
+    await page.click("header.top button.brand");
+    await page.click('.main-menu[role=menu]:not(.menu-sub) [role=menuitem]:has-text("Export…")');
+    await settle();
+    const ex = await page.evaluate(() => ({
+      hidden: document.querySelector(".app").hasAttribute("data-hide-side"),
+      focus: !!document.activeElement?.closest("#plot-output") && document.activeElement?.tagName === "BUTTON",
+      mode: document.querySelector('.modes button[aria-pressed="true"]')?.textContent?.trim(),
+    }));
+    check(plotHidden && ex.mode === "Plot" && !ex.hidden && ex.focus, `Export… with Plot's sidebar hidden shows it and focuses the Output button (was hidden ${plotHidden}; now mode ${ex.mode}, hidden ${ex.hidden}, focus in Output ${ex.focus})`);
+
+    // The setup chip with Page's sidebar hidden.
+    await page.click(".modes button:has-text('Page')");
+    await page.click('.edge-knob[data-bar="side"]');
+    await settle();
+    const pageHidden = await sideHidden();
+    await page.click(".modes button:has-text('Design')");
+    await settle();
+    await page.click("header.top .setup-chip");
+    await settle();
+    const chip = await page.evaluate(() => ({ hidden: document.querySelector(".app").hasAttribute("data-hide-side"), mode: document.querySelector('.modes button[aria-pressed="true"]')?.textContent?.trim() }));
+    check(pageHidden && chip.mode === "Page" && !chip.hidden, `the setup chip with Page's sidebar hidden shows it (was hidden ${pageHidden}; now mode ${chip.mode}, hidden ${chip.hidden})`);
+
+    // Help above the knobs, and above Checkpoints.
+    await page.click(".modes button:has-text('Design')");
+    await settle();
+    await page.click(".help-btn >> nth=0");
+    await page.waitForSelector("aside.help");
+    const knobHit = await page.evaluate(() => {
+      const r = document.querySelector('.edge-knob[data-bar="side"]').getBoundingClientRect();
+      return !!document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest(".help");
+    });
+    check(knobHit, "Help paints above the side knob (elementFromPoint at the knob's centre lands in .help)");
+    await page.keyboard.press("s");
+    await page.waitForSelector("aside.ckpt-sidebar");
+    await settle();
+    const ckptHit = await page.evaluate(() => {
+      const r = document.querySelector("aside.ckpt-sidebar").getBoundingClientRect();
+      const h = document.querySelector("aside.help").getBoundingClientRect();
+      const x = Math.max(r.left, h.left) + 20;
+      const y = r.top + r.height / 2;
+      return { inHelp: !!document.elementFromPoint(x, y)?.closest(".help"), overlap: x < r.right };
+    });
+    check(ckptHit.overlap && ckptHit.inHelp, `Help still paints above the Checkpoints panel (${JSON.stringify(ckptHit)})`);
+    await page.close();
+  }
+
   // The mode switch's highlight is a pill that glides under the pressed button.
   {
     const page = await open(1200);
