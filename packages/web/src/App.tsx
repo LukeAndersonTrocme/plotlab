@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { budgetOnlyChange, describeEntry, enterAt, exportFormats, loadRecipe, sourceLabel, sourceStage, type AnyStep, type ExportFormat, type Recipe, type Source, type StageKind } from "@plotlab/engine";
+import { budgetOnlyChange, describeEntry, enterAt, exportFormats, loadRecipe, removeStep, sourceLabel, sourceStage, type AnyStep, type ExportFormat, type Recipe, type Source, type StageKind } from "@plotlab/engine";
 import { budgetCheck, builtinMachines, exportDevice, getMachine } from "@plotlab/machines";
 import { createRegistry, presets } from "@plotlab/steps";
 import { defaultRecipe } from "./defaults.ts";
@@ -1279,6 +1279,11 @@ function Editor(props: { hidden: boolean }) {
           }}
           onBypass={(index) => {
             const res = toggleBypass(recipe, index, registry);
+            if ("reason" in res) setNotice(res.reason);
+            else apply(res.recipe, false);
+          }}
+          onRemove={(index) => {
+            const res = removeStep(recipe, index, registry);
             if ("reason" in res) setNotice(res.reason);
             else apply(res.recipe, false);
           }}

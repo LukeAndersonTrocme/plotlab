@@ -183,6 +183,37 @@ try {
     await page.waitForSelector('.strip .box[data-key="pixelate"]:not(.off)', { timeout: 10_000 });
     check(true, "bypass switches a same-stage step off and on again");
 
+    // Remove (#211): the × shows on hover, takes the step out, and Back puts it back.
+    const rmOpacity = () => page.$eval('.strip .box[data-key="pixelate"] .rm', (e) => +getComputedStyle(e).opacity);
+    await page.mouse.move(0, 0);
+    await page.evaluate(() => document.activeElement?.blur());
+    const hiddenRm = await rmOpacity();
+    await page.hover('.strip .box[data-key="pixelate"] .pic');
+    check(hiddenRm === 0 && (await rmOpacity()) === 1, `the × is hidden until the box is hovered (${hiddenRm} → ${await rmOpacity()})`);
+    check((await page.getAttribute('.strip .box[data-key="pixelate"] .rm', "aria-label")) === "Remove Pixelate", "the × is labelled Remove Pixelate");
+    await page.click('.strip .box[data-key="pixelate"] .rm');
+    await page.waitForSelector('.strip .box[data-key="pixelate"]', { state: "detached", timeout: 10_000 });
+    await page.click("header.top button[aria-label='Back']");
+    await page.waitForSelector('.strip .box[data-key="pixelate"]', { timeout: 10_000 });
+    check(true, "the × removes the step and Back brings it back");
+    // Keyboard: Tab reaches the ×, Enter removes.
+    await page.focus('.strip .box[data-key="pixelate"] .rm');
+    check((await rmOpacity()) === 1, "the × shows while it has keyboard focus");
+    await page.keyboard.press("Enter");
+    await page.waitForSelector('.strip .box[data-key="pixelate"]', { state: "detached", timeout: 10_000 });
+    await page.click("header.top button[aria-label='Back']");
+    await page.waitForSelector('.strip .box[data-key="pixelate"]', { timeout: 10_000 });
+    check(true, "Enter on the focused × removes the step");
+    // A step that can't go: the first one turns the image into layers. Disabled, with the reason.
+    const rmFirst = await page.$eval('.strip .box[data-key="threshold"] .rm', (e) => ({ disabled: e.getAttribute("aria-disabled"), title: e.title }));
+    check(rmFirst.disabled === "true" && rmFirst.title.length > 0 && !/^Remove/.test(rmFirst.title), `the × on a step that can't be removed is disabled, with the reason ("${rmFirst.title}")`);
+    await page.focus('.strip .box[data-key="threshold"] .rm');
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => [...document.querySelectorAll(".notice")].some((n) => /Removing Threshold/.test(n.textContent)), null, { timeout: 5_000 }).catch(() => {});
+    const saidWhy = await page.$$eval(".notice", (els) => els.some((n) => /Removing Threshold/.test(n.textContent)));
+    check(!!(await page.$('.strip .box[data-key="threshold"]')) && saidWhy, "pressing a disabled × leaves the step in place and says why");
+    check(!(await page.$('.strip .box[data-key="source"] .rm')), "the source has no ×");
+
     // The strip size is remembered by this browser.
     const size0 = await page.$eval(".strip .box .pic", (e) => e.getBoundingClientRect().width);
     await page.click("button[aria-label='Bigger thumbnails']");

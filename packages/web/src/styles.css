@@ -368,6 +368,12 @@ header button.on { background: var(--accent); color: var(--accent-ink); border-c
 .box .byp { position: absolute; top: 22px; right: 4px; width: 24px; height: 24px; padding: 0; border-radius: 50%; font-size: 12px; line-height: 1; opacity: 0.55; background: var(--panel); }
 .box:hover .byp, .box.off .byp, .box .byp:focus-visible { opacity: 1; }
 .box .byp[aria-disabled="true"] { opacity: 0.25; cursor: not-allowed; }
+/* Remove (#211): top-left, opposite the bypass toggle; shows while the box is hovered or has focus. */
+.box .rm { position: absolute; top: 22px; left: 4px; width: 24px; height: 24px; padding: 0; border-radius: 50%; font-size: 15px; line-height: 1; background: var(--panel); opacity: 0; pointer-events: none; }
+.box:hover .rm, .box:focus-within .rm { opacity: 1; pointer-events: auto; }
+.box .rm:not([aria-disabled="true"]):hover { background: var(--error-bg); color: var(--error-ink); border-color: var(--error-ink); }
+.box .rm[aria-disabled="true"] { cursor: not-allowed; color: var(--muted); }
+.box:hover .rm[aria-disabled="true"], .box:focus-within .rm[aria-disabled="true"] { opacity: 0.45; }
 .box:hover .byp[aria-disabled="true"] { opacity: 0.45; }
 .box.lane::after { content: ""; position: absolute; left: 6px; right: 6px; bottom: -4px; height: 3px; border-radius: 2px; background: linear-gradient(90deg, #00a0d6 0 25%, #d6127a 25% 50%, #f0c400 50% 75%, #1d1d1b 75%); }
 .box.stack { border-style: dashed; margin-right: 12px; }
