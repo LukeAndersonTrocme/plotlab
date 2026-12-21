@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defineStep, leftoverRasters, loadRecipe, Pipeline, StepError, StepRegistry, type Layer, type Layers, type RawImage } from "../src/index.ts";
+import { describeLayers, defineStep, leftoverRasters, loadRecipe, Pipeline, StepError, StepRegistry, type GeoFeature, type Geometry, type Layer, type Layers, type Position, type RawImage } from "../src/index.ts";
 import { centerline, threshold } from "../../steps/src/index.ts";
 
 /** Test-only: splits the image into two identical tone layers "a" and "b". */
@@ -165,3 +165,51 @@ describe("leftoverRasters (what the result view composites besides lines)", () =
   });
 });
 
+
+describe("band tone ranges on LayerInfo (for the Mixed by tone strip)", () => {
+  const paper = { widthMm: 40, heightMm: 40 };
+  const square: Position[][] = [[[0, 0], [1, 0], [1, 1], [0, 1]]];
+  const polygon = (properties: Record<string, unknown>): GeoFeature => ({ type: "Feature", geometry: { type: "Polygon", coordinates: square }, properties });
+  const line = (properties: Record<string, unknown>): GeoFeature => ({ type: "Feature", geometry: { type: "LineString", coordinates: [[0, 0], [1, 1]] }, properties });
+  const geometry = (features: GeoFeature[]): Geometry => ({ kind: "geometry", paper, layers: [{ id: "g", name: "G", features: { type: "FeatureCollection", features } }] });
+
+  it("a band layer's info carries each band's tone range, index i for band i + 1", () => {
+    const info = describeLayers(geometry([
+      polygon({ level: 1, toneLo: 0, toneHi: 0.3 }),
+      polygon({ level: 2, toneLo: 0.3, toneHi: 0.7 }),
+      polygon({ level: 3, toneLo: 0.7, toneHi: 1 }),
+    ]));
+    expect(info[0]!.bands).toEqual([{ lo: 0, hi: 0.3 }, { lo: 0.3, hi: 0.7 }, { lo: 0.7, hi: 1 }]);
+  });
+
+  it("takes the first range seen for each level", () => {
+    const info = describeLayers(geometry([
+      polygon({ level: 1, toneLo: 0, toneHi: 0.4 }),
+      polygon({ level: 1, toneLo: 0.1, toneHi: 0.5 }),
+    ]));
+    expect(info[0]!.bands).toEqual([{ lo: 0, hi: 0.4 }]);
+  });
+
+  it("a level with no polygon gets NaN ends, and the list runs to the highest level", () => {
+    const info = describeLayers(geometry([
+      polygon({ level: 1, toneLo: 0, toneHi: 0.5 }),
+      polygon({ level: 3, toneLo: 0.5, toneHi: 1 }),
+    ]));
+    const bands = info[0]!.bands!;
+    expect(bands).toHaveLength(3);
+    expect(bands[0]).toEqual({ lo: 0, hi: 0.5 });
+    expect(bands[1]!.lo).toBeNaN();
+    expect(bands[1]!.hi).toBeNaN();
+    expect(bands[2]).toEqual({ lo: 0.5, hi: 1 });
+  });
+
+  it("a layer of LineStrings (Fill output) has no bands key", () => {
+    const info = describeLayers(geometry([line({ level: 1 }), line({ level: 2 })]));
+    expect("bands" in info[0]!).toBe(false);
+  });
+
+  it("a layer of polygons without toneLo (Grid cells) has no bands key", () => {
+    const info = describeLayers(geometry([polygon({ tone: 0.2 }), polygon({ tone: 0.9 })]));
+    expect("bands" in info[0]!).toBe(false);
+  });
+});
