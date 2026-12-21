@@ -1306,6 +1306,315 @@ try {
     await page.close();
   }
 
+  // Slice 3 (#203): edge knobs at 1200 × 750, from cleared storage (a fresh page). Each bar has a
+  // knob on its inner edge that hides or shows it; F hides or shows them all; per mode.
+  {
+    const page = await open(1200);
+    await page.setViewportSize({ width: 1200, height: 750 });
+    // The slide takes about 250 ms.
+    const settle = () => page.waitForTimeout(350);
+    const knobs = () =>
+      page.$$eval(".edge-knob", (els) => els.map((e) => ({ bar: e.dataset.bar, tag: e.tagName, label: e.getAttribute("aria-label"), expanded: e.getAttribute("aria-expanded") })));
+    const frame = () => page.locator(".canvas-frame").first().boundingBox();
+    const drawingH = () => page.evaluate(() => document.querySelector("svg.preview")?.getBoundingClientRect().height ?? 0);
+    const hides = () => page.evaluate(() => ["top", "side", "strip"].filter((b) => document.querySelector(".app").hasAttribute(`data-hide-${b}`)).join(","));
+    const knobOk = (k) => k.tag === "BUTTON" && !!k.label && k.expanded === "true";
+
+    const k0 = await knobs();
+    check(k0.length === 3 && k0.every(knobOk) && k0.map((k) => k.bar).join(",") === "top,side,strip", `knobs: three knobs in Design, each a button with an aria-label and aria-expanded="true" (${JSON.stringify(k0)})`);
+    const shownH = await drawingH();
+    const f0 = await frame();
+
+    await page.click('.edge-knob[data-bar="side"]');
+    await settle();
+    const f1 = await frame();
+    const s1 = await page.evaluate(() => ({ expanded: document.querySelector('.edge-knob[data-bar="side"]')?.getAttribute("aria-expanded"), inert: document.querySelector("aside.side").inert }));
+    check(s1.expanded === "false" && s1.inert && f1.width - f0.width >= 250, `the sidebar knob hides the sidebar: aria-expanded="false", aside.side is inert, the canvas gets wider (${f0.width.toFixed(0)} → ${f1.width.toFixed(0)} px, ${JSON.stringify(s1)})`);
+
+    await page.click('.edge-knob[data-bar="top"]');
+    await settle();
+    const f2 = await frame();
+    const topKnob = await page.locator('.edge-knob[data-bar="top"]').boundingBox();
+    const t2 = await page.evaluate(() => ({ expanded: document.querySelector('.edge-knob[data-bar="top"]')?.getAttribute("aria-expanded"), inert: document.querySelector("header.top").inert }));
+    check(t2.expanded === "false" && t2.inert && topKnob.y <= 2 && f2.height > f1.height, `the top bar knob hides the top bar; its knob stays at the top edge (top ${topKnob.y.toFixed(1)} px) and the canvas gets taller (${f1.height.toFixed(0)} → ${f2.height.toFixed(0)} px)`);
+    await page.click('.edge-knob[data-bar="top"]');
+    await page.click('.edge-knob[data-bar="side"]');
+    await settle();
+    check((await hides()) === "", `the knobs show their bars again (${await hides()})`);
+
+    // F with the focus on nothing in particular.
+    await page.evaluate(() => document.activeElement?.blur());
+    await page.keyboard.press("f");
+    await settle();
+    const allH = await drawingH();
+    const kAll = await knobs();
+    const hidAll = (await hides()) === "top,side,strip" && kAll.every((k) => k.expanded === "false");
+    await page.keyboard.press("f");
+    await settle();
+    const kBack = await knobs();
+    check(hidAll && (await hides()) === "" && kBack.every((k) => k.expanded === "true"), `F hides every bar in Design; F again shows them all (${JSON.stringify(kAll.map((k) => k.expanded))})`);
+    // At 1200 × 750 a landscape paper is capped by the canvas width, so the drawing may stop short
+    // of 600 px: then it must grow by at least 30%.
+    check(allH >= 600 || allH >= shownH * 1.3, `with every bar hidden the drawing is ${Math.round(allH)} px tall (${Math.round(shownH)} px with the bars)`);
+
+    // A slider in the sidebar has the focus, then F: the focus goes to the sidebar's knob, and
+    // Tab can't reach anything in a hidden bar.
+    await page.locator("aside.side input[type=range]").first().focus();
+    await page.keyboard.press("f");
+    await settle();
+    const onKnob = await page.evaluate(() => document.activeElement?.matches('.edge-knob[data-bar="side"]') ?? false);
+    const landed = [];
+    for (let i = 0; i < 12; i++) {
+      await page.keyboard.press("Tab");
+      landed.push(await page.evaluate(() => !!document.activeElement?.closest("aside.side, header.top, #bottom-strip")));
+    }
+    check(onKnob && !landed.some(Boolean), `focus in a hidden bar goes to its knob, and Tab never lands in a hidden bar (on knob: ${onKnob}, ${landed.filter(Boolean).length} of 12 Tabs inside)`);
+
+    // Remembered per mode: hidden in Design, and after a reload. Then show the top bar (its knob)
+    // to reach the modes: Page has its own state (all shown); back in Design, the rest stay hidden.
+    check((await hides()) === "top,side,strip", `the bars stay hidden (${await hides()})`);
+    await page.reload();
+    await page.waitForSelector(".setup-chip .time", { state: "attached", timeout: 60_000 });
+    const reloaded = await hides();
+    await page.click('.edge-knob[data-bar="top"]');
+    await page.click(".modes button:has-text('Page')");
+    await settle();
+    const inPage = await hides();
+    const pageKnobs = await knobs();
+    check(pageKnobs.length === 2 && pageKnobs.every(knobOk) && pageKnobs.map((k) => k.bar).join(",") === "top,side", `two knobs in Page (${JSON.stringify(pageKnobs)})`);
+    await page.click(".modes button:has-text('Design')");
+    await settle();
+    const backInDesign = await hides();
+    check(reloaded === "top,side,strip" && inPage === "" && backInDesign === "side,strip", `bars are remembered per mode (after reload: ${reloaded}; Page: "${inPage}"; Design again: ${backInDesign})`);
+    await page.click('.edge-knob[data-bar="side"]');
+    await page.click('.edge-knob[data-bar="strip"]');
+    await settle();
+
+    // F does nothing while the preset gallery is open, and types an "f" in the title.
+    await page.click("header.top .presets-btn");
+    await page.waitForSelector("[role=dialog][aria-modal=true] .gallery .look");
+    await page.keyboard.press("f");
+    await settle();
+    const inGallery = await hides();
+    await page.keyboard.press("Escape");
+    check(inGallery === "", `F does nothing while the preset gallery is open (${inGallery})`);
+    await page.click("header.top .work-title");
+    await page.fill("input.work-title-edit", "");
+    await page.keyboard.type("f");
+    const typed = await page.inputValue("input.work-title-edit");
+    const whileTyping = await hides();
+    await page.keyboard.press("Escape");
+    check(typed === "f" && whileTyping === "", `typing "f" in the title types it (${JSON.stringify(typed)}, hidden: "${whileTyping}")`);
+
+    // F closes the Checkpoints panel when it hides the bars; showing them leaves it closed.
+    await page.evaluate(() => document.activeElement?.blur());
+    await page.keyboard.press("s");
+    await page.waitForSelector("aside.ckpt-sidebar");
+    await page.keyboard.press("f");
+    await settle();
+    const panelGone = !(await page.$("aside.ckpt-sidebar"));
+    await page.keyboard.press("f");
+    await settle();
+    check(panelGone && (await hides()) === "" && !(await page.$("aside.ckpt-sidebar")), `F closes the Checkpoints panel when it hides the bars (closed: ${panelGone})`);
+
+    // Plot mode: the passes strip has the strip's knob.
+    await page.click(".modes button:has-text('Plot')");
+    await page.waitForSelector(".pass-strip", { timeout: 60_000 }).catch(() => {});
+    const plotKnobs = await knobs();
+    const passes = plotKnobs.find((k) => k.bar === "strip");
+    check(plotKnobs.length === 3 && passes?.label === "Passes", `Plot mode: with the passes strip, its knob is "Passes" (${JSON.stringify(plotKnobs)})`);
+    // A digital image target: whatever strip is on screen, F hides every bar on its first press.
+    await page.click(".modes button:has-text('Page')");
+    await page.click("aside.side .target-grid button:has-text('Digital image')");
+    await page.click(".modes button:has-text('Plot')");
+    await page.waitForTimeout(1_000);
+    const digitalKnobs = (await knobs()).map((k) => k.bar).join(",");
+    await page.evaluate(() => document.activeElement?.blur());
+    await page.keyboard.press("f");
+    await settle();
+    const digitalHidden = await hides();
+    check(digitalHidden.startsWith("top,side") && (await knobs()).every((k) => k.expanded === "false"), `Digital image in Plot mode: F hides every bar on the first press (knobs ${digitalKnobs}; hidden ${digitalHidden})`);
+    await page.keyboard.press("f");
+    await settle();
+    // A recipe that ends in a raster, for a raster export: Plot mode has no strip, so no strip
+    // knob, and F counts only the top bar and the sidebar (its first press hides them).
+    const raster = { schemaVersion: 3, input: "image", target: { kind: "raster", dpi: 150 }, paper: { widthMm: 297, heightMm: 210 }, inks: [{ id: "black", name: "Black", color: "#1d1d1b", mix: "multiply", widthMm: 0.3 }], machine: "generic", steps: [{ step: "threshold", params: {} }] };
+    await page.setInputFiles("input.open-file", { name: "raster.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(raster)) });
+    await page.waitForFunction(() => !document.querySelector(".pass-strip"), null, { timeout: 60_000 }).catch(() => {});
+    await settle();
+    const rasterKnobs = (await knobs()).map((k) => k.bar).join(",");
+    await page.evaluate(() => document.activeElement?.blur());
+    await page.keyboard.press("f");
+    await settle();
+    const rasterHidden = await hides();
+    await page.keyboard.press("f");
+    await settle();
+    check(rasterKnobs === "top,side" && rasterHidden === "top,side" && (await hides()) === "", `Plot mode with no layers: no strip knob, F hides the top bar and sidebar on the first press, and shows them on the second (knobs ${rasterKnobs}; hidden ${rasterHidden})`);
+
+    // The 1200 × 750 floors still hold with every bar shown.
+    const floors = await page.evaluate(() => ({ headerH: document.querySelector("header.top").getBoundingClientRect().height }));
+    check(floors.headerH <= 48, `with the knobs, the top bar is still one line (${floors.headerH}px)`);
+    await page.click(".modes button:has-text('Design')");
+    await settle();
+    check(shownH >= 419, `with every bar shown the drawing is at least 419 px tall (${Math.round(shownH)} px)`);
+
+    // The slide, and none with reduced motion.
+    const moving = await page.evaluate(() => getComputedStyle(document.querySelector("aside.side")).transitionDuration);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const still = await page.evaluate(() => getComputedStyle(document.querySelector("aside.side")).transitionDuration.split(",").map((s) => s.trim()));
+    check(/[1-9]/.test(moving) && still.every((d) => d === "0s"), `reduced motion: no transition on the bars (${moving} → ${still.join(", ")})`);
+    // The knobs stay clear of the floating tool row.
+    const overlap = await page.evaluate(() => {
+      const row = document.querySelector(".canvas-tools")?.getBoundingClientRect();
+      if (!row) return [];
+      return [...document.querySelectorAll(".edge-knob")]
+        .map((k) => [k.dataset.bar, k.getBoundingClientRect()])
+        .filter(([, r]) => r.left < row.right && r.right > row.left && r.top < row.bottom && r.bottom > row.top)
+        .map(([b]) => b);
+    });
+    check(overlap.length === 0, `no knob overlaps the floating tool row (${overlap.join(", ")})`);
+
+    // The Checkpoints panel overlays from the right, over the sidebar and the knobs.
+    const settle2 = () => page.waitForTimeout(350);
+    const geo = () =>
+      page.evaluate(() => {
+        const r = (el) => (el ? el.getBoundingClientRect() : null);
+        const knob = r(document.querySelector('.edge-knob[data-bar="side"]'));
+        const panel = document.querySelector("aside.ckpt-sidebar");
+        const hit = knob ? document.elementFromPoint(knob.left + knob.width / 2, knob.top + knob.height / 2) : null;
+        return { canvas: r(document.querySelector("section.view"))?.width ?? 0, panelRight: r(panel)?.right ?? null, panelLeft: r(panel)?.left ?? null, win: innerWidth, knobUnderPanel: !!(hit && hit.closest(".ckpt-sidebar")) };
+      });
+    // Back to the bars as the first part of this block left them: show the sidebar if hidden.
+    if ((await page.getAttribute('.edge-knob[data-bar="side"]', "aria-expanded")) === "false") await page.click('.edge-knob[data-bar="side"]');
+    await settle2();
+    const g0 = await geo();
+    await page.keyboard.press("s");
+    await settle2();
+    const g1 = await geo();
+    check(g1.panelRight !== null && Math.abs(g1.canvas - g0.canvas) <= 1 && Math.abs(g1.panelRight - g1.win) <= 1, `the Checkpoints panel overlays the sidebar (canvas ${g0.canvas} → ${g1.canvas}, panel right ${g1.panelRight} of ${g1.win})`);
+    await page.click('aside.ckpt-sidebar button[aria-label="Close checkpoints"]');
+    await settle2();
+    await page.click('.edge-knob[data-bar="side"]');
+    await settle2();
+    await page.keyboard.press("s");
+    await settle2();
+    const g2 = await geo();
+    const covered = g2.knobUnderPanel;
+    check(g2.panelRight !== null && Math.abs(g2.panelRight - g2.win) <= 1 && g2.panelLeft < g2.win - 100, `with the sidebar hidden, the Checkpoints panel still opens at the right edge, over the canvas (${g2.panelLeft}–${g2.panelRight} of ${g2.win})`);
+    // The sidebar is hidden, so its knob sits at the window edge, under the open panel.
+    check(covered, "the Checkpoints panel sits above the knobs");
+    await page.keyboard.press("s");
+    await settle2();
+    await page.click('.edge-knob[data-bar="side"]');
+    await settle2();
+    await page.keyboard.press("s");
+    await settle2();
+    await page.keyboard.press("s");
+    await settle2();
+    check((await geo()).panelRight === null, "S closes the Checkpoints panel");
+    await page.close();
+  }
+
+  // Slice 3 review fixes: Export… and the setup chip show a hidden sidebar; Help paints above the knobs and Checkpoints.
+  {
+    const page = await open(1200);
+    await page.setViewportSize({ width: 1200, height: 750 });
+    const settle = () => page.waitForTimeout(350);
+    const sideHidden = () => page.evaluate(() => document.querySelector(".app").hasAttribute("data-hide-side"));
+    const strip = await page.getAttribute('.edge-knob[data-bar="strip"]', "aria-label");
+    check(strip === "Recipe strip", `Design: the strip's knob is labelled "Recipe strip" (${strip})`);
+
+    // Export… with Plot's sidebar hidden.
+    await page.click(".modes button:has-text('Plot')");
+    await page.click('.edge-knob[data-bar="side"]');
+    await settle();
+    const plotHidden = await sideHidden();
+    await page.click(".modes button:has-text('Design')");
+    await settle();
+    await page.click("header.top button.brand");
+    await page.click('.main-menu[role=menu]:not(.menu-sub) [role=menuitem]:has-text("Export…")');
+    await settle();
+    const ex = await page.evaluate(() => ({
+      hidden: document.querySelector(".app").hasAttribute("data-hide-side"),
+      focus: !!document.activeElement?.closest("#plot-output") && document.activeElement?.tagName === "BUTTON",
+      mode: document.querySelector('.modes button[aria-pressed="true"]')?.textContent?.trim(),
+    }));
+    check(plotHidden && ex.mode === "Plot" && !ex.hidden && ex.focus, `Export… with Plot's sidebar hidden shows it and focuses the Output button (was hidden ${plotHidden}; now mode ${ex.mode}, hidden ${ex.hidden}, focus in Output ${ex.focus})`);
+
+    // The setup chip with Page's sidebar hidden.
+    await page.click(".modes button:has-text('Page')");
+    await page.click('.edge-knob[data-bar="side"]');
+    await settle();
+    const pageHidden = await sideHidden();
+    await page.click(".modes button:has-text('Design')");
+    await settle();
+    await page.click("header.top .setup-chip");
+    await settle();
+    const chip = await page.evaluate(() => ({ hidden: document.querySelector(".app").hasAttribute("data-hide-side"), mode: document.querySelector('.modes button[aria-pressed="true"]')?.textContent?.trim() }));
+    check(pageHidden && chip.mode === "Page" && !chip.hidden, `the setup chip with Page's sidebar hidden shows it (was hidden ${pageHidden}; now mode ${chip.mode}, hidden ${chip.hidden})`);
+
+    // Help above the knobs, and above Checkpoints.
+    await page.click(".modes button:has-text('Design')");
+    await settle();
+    await page.click(".help-btn >> nth=0");
+    await page.waitForSelector("aside.help");
+    const knobHit = await page.evaluate(() => {
+      const r = document.querySelector('.edge-knob[data-bar="side"]').getBoundingClientRect();
+      return !!document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest(".help");
+    });
+    check(knobHit, "Help paints above the side knob (elementFromPoint at the knob's centre lands in .help)");
+    await page.keyboard.press("s");
+    await page.waitForSelector("aside.ckpt-sidebar");
+    await settle();
+    const ckptHit = await page.evaluate(() => {
+      const r = document.querySelector("aside.ckpt-sidebar").getBoundingClientRect();
+      const h = document.querySelector("aside.help").getBoundingClientRect();
+      const x = Math.max(r.left, h.left) + 20;
+      const y = r.top + r.height / 2;
+      return { inHelp: !!document.elementFromPoint(x, y)?.closest(".help"), overlap: x < r.right };
+    });
+    check(ckptHit.overlap && ckptHit.inHelp, `Help still paints above the Checkpoints panel (${JSON.stringify(ckptHit)})`);
+    await page.close();
+  }
+
+  // The mode switch's highlight is a pill that glides under the pressed button.
+  {
+    const page = await open(1200);
+    const pill = () =>
+      page.evaluate(() => {
+        const r = (e) => e && e.getBoundingClientRect();
+        const p = r(document.querySelector(".modes-pill"));
+        const b = r(document.querySelector('.modes button[aria-pressed="true"]'));
+        return p && b ? Math.max(Math.abs(p.left - b.left), Math.abs(p.width - b.width), Math.abs(p.top - b.top), Math.abs(p.height - b.height)) : 99;
+      });
+    const wait = () => page.waitForTimeout(450);
+    await wait();
+    const a = await pill();
+    await page.click(".modes button:has-text('Page')");
+    await wait();
+    const b = await pill();
+    await page.setViewportSize({ width: 1000, height: 800 });
+    await wait();
+    const c = await pill();
+    check(a <= 1 && b <= 1 && c <= 1, `the mode pill sits under the pressed mode (off by ${a.toFixed(1)} / ${b.toFixed(1)} / ${c.toFixed(1)} px after load / Page / resize)`);
+    await page.click('.edge-knob[data-bar="top"]');
+    await wait();
+    await page.click('.edge-knob[data-bar="top"]');
+    await wait();
+    const d = await pill();
+    check(d <= 1, `the mode pill still sits under the pressed mode after the top bar is hidden and shown (off by ${d.toFixed(1)} px)`);
+    await page.click(".modes button:has-text('Plot')");
+    const t = await page.evaluate(() => {
+      const s = getComputedStyle(document.querySelector(".modes-pill"));
+      return { prop: s.transitionProperty, dur: parseFloat(s.transitionDuration) * 1000 };
+    });
+    check(/left|transform/.test(t.prop) && t.dur >= 150 && t.dur <= 300, `the pill glides (${t.prop} over ${t.dur} ms)`);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const still = await page.evaluate(() => getComputedStyle(document.querySelector(".modes-pill")).transitionDuration);
+    check(still === "0s", `reduced motion: the pill jumps (${still})`);
+    await page.close();
+  }
+
   // Dark mode: the chrome goes dark, the paper stays paper-coloured.
   {
     const page = await open(1280, "dark");

@@ -20,7 +20,7 @@ export interface KeyPress {
 }
 
 /** "ignore": swallow the key (stop the browser's own action) and do nothing. */
-export type Shortcut = "save" | "checkpoints" | "back" | "forward" | "open" | "help" | "ignore";
+export type Shortcut = "save" | "checkpoints" | "bars" | "back" | "forward" | "open" | "help" | "ignore";
 
 export function shortcut(e: KeyPress): Shortcut | null {
   const k = e.key.toLowerCase();
@@ -34,6 +34,7 @@ export function shortcut(e: KeyPress): Shortcut | null {
     return null;
   }
   if (k === "s" && !e.shiftKey && !e.repeat && !e.typing && !e.menu) return "checkpoints";
+  if (k === "f" && !e.shiftKey && !e.repeat && !e.typing && !e.menu) return "bars";
   // "?" is typed with Shift, so Shift must not block it.
   if (e.key === "?" && !e.repeat && !e.typing && !e.menu) return "help";
   return null;
@@ -55,6 +56,7 @@ export function shortcutList(mod: string): ShortcutRow[] {
     { keys: `${mod}O`, what: "Open an image, SVG, recipe or bundle" },
     { keys: `${mod}S`, what: "Save a checkpoint" },
     { keys: "S", what: "Show or hide the checkpoints" },
+    { keys: "F", what: "Hide or show the bars around the picture" },
     { keys: `${mod}Z`, what: "Back (undo)" },
     { keys: `⇧${mod}Z / ${mod}Y`, what: "Forward (redo)" },
     { keys: "←  →", what: "In the strip: the step before / after" },

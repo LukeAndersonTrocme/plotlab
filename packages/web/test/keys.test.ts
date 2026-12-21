@@ -27,6 +27,18 @@ describe("keyboard shortcuts", () => {
     expect(shortcut(press("s", { menu: true }))).toBeNull();
   });
 
+  it("F alone shows or hides the bars, but not while typing, in a menu, held, or with a modifier", () => {
+    expect(shortcut(press("f"))).toBe("bars");
+    expect(shortcut(press("F"))).toBe("bars");
+    for (const mods of [{ typing: true }, { menu: true }, { repeat: true }, { metaKey: true }, { ctrlKey: true }, { altKey: true }, { shiftKey: true }]) {
+      expect(shortcut(press("f", mods))).toBeNull();
+    }
+  });
+
+  it("lists F in the shortcuts", () => {
+    expect(shortcutList("⌘")).toContainEqual({ keys: "F", what: "Hide or show the bars around the picture" });
+  });
+
   it("⌘Z is Back, ⇧⌘Z and ⌘Y are Forward; text boxes keep their own undo", () => {
     expect(shortcut(press("z", { metaKey: true }))).toBe("back");
     expect(shortcut(press("z", { ctrlKey: true, shiftKey: true }))).toBe("forward");
@@ -82,6 +94,6 @@ describe("menu and help shortcuts", () => {
   });
   it("shortcutList names every shortcut keys.ts and the strip handle", () => {
     const keys = shortcutList("⌘").map((r) => r.keys);
-    expect(keys).toEqual(["⌘O", "⌘S", "S", "⌘Z", "⇧⌘Z / ⌘Y", "←  →", "Alt+←  Alt+→", "?"]);
+    expect(keys).toEqual(["⌘O", "⌘S", "S", "F", "⌘Z", "⇧⌘Z / ⌘Y", "←  →", "Alt+←  Alt+→", "?"]);
   });
 });

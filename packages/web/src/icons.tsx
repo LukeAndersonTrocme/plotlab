@@ -46,3 +46,14 @@ export function IconSource(props: { size?: number }) {
     </svg>
   );
 }
+
+/** A chevron pointing `dir`: an edge knob's glyph, pointing the way its bar will go. */
+export function IconChevron(props: { dir: "up" | "down" | "left" | "right"; size?: number }) {
+  const s = props.size ?? 16;
+  const turn = { up: 0, right: 90, down: 180, left: 270 }[props.dir];
+  return (
+    <svg {...base} width={s} height={s} className="icon-svg" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 10l4-4 4 4" transform={`rotate(${turn} 8 8)`} />
+    </svg>
+  );
+}
