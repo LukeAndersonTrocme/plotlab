@@ -83,6 +83,15 @@ describe("cell-dither", () => {
     expect(a).toEqual(b);
   });
 
+  for (const squareKernel of ["jarvis-judice-ninke", "stucki", "burkes", "sierra", "sierra-2", "sierra-lite"]) {
+    it(`square + ${squareKernel} on 50% grey gives 47-53% ink`, async () => {
+      const d = await run(inkImage(48, 48, () => 0.5, { xMm: 0, yMm: 0, widthMm: 48, heightMm: 48 }), { family: "square", cellMm: 1, squareKernel, weights: "shape" });
+      const ratio = d.reduce((a, v) => a + (1 - v), 0) / d.length;
+      expect(ratio).toBeGreaterThan(0.47);
+      expect(ratio).toBeLessThan(0.53);
+    });
+  }
+
   it("too many cells: a clear error", async () => {
     await expect(run(inkImage(200, 200, () => 0.5), { cellMm: 0.2 })).rejects.toThrow(/cell size/i);
   });

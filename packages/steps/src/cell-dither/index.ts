@@ -120,6 +120,12 @@ export const cellDither = defineStep({
       options: [
         { value: "floyd-steinberg", label: "Floyd–Steinberg" },
         { value: "atkinson", label: "Atkinson" },
+        { value: "jarvis-judice-ninke", label: "Jarvis–Judice–Ninke" },
+        { value: "stucki", label: "Stucki" },
+        { value: "burkes", label: "Burkes" },
+        { value: "sierra", label: "Sierra" },
+        { value: "sierra-2", label: "Two-row Sierra" },
+        { value: "sierra-lite", label: "Sierra Lite" },
         { value: "geometric", label: "By shape" },
       ],
       default: "floyd-steinberg",

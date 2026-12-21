@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Frame, Position } from "../src/index.ts";
+import { OFFSET_KERNELS } from "../src/cellmap/kernels.ts";
 import { buildCellMap, diffuse, GEOMETRIC_DEFAULTS, geometricKernel, hexGrid, monoQuantise, scanOrder, squareGrid, triangleGrid } from "../src/cellmap/index.ts";
 import type { CellMap } from "../src/cellmap/index.ts";
 
@@ -98,4 +99,18 @@ describe("tone is kept on flat greys, every family", () => {
         if (t === 0 || t === 1) expect(ink / 3600).toBeCloseTo(t, 9);
         else expect(Math.abs(ink / 3600 - t)).toBeLessThan(0.02);
       });
+});
+
+describe("OFFSET_KERNELS", () => {
+  for (const [name, taps] of Object.entries(OFFSET_KERNELS)) {
+    it(`${name}: weights sum to ${name === "atkinson" ? "6/8" : "1"}`, () => {
+      expect(taps.reduce((a, t) => a + t[2], 0)).toBeCloseTo(name === "atkinson" ? 6 / 8 : 1, 12);
+    });
+    it(`${name}: only passes error to cells not yet visited`, () => {
+      for (const [dx, dy] of taps) expect(dy > 0 || (dy === 0 && dx > 0)).toBe(true);
+    });
+  }
+  it("has the six fixed-weight kernels", () => {
+    for (const n of ["jarvis-judice-ninke", "stucki", "burkes", "sierra", "sierra-2", "sierra-lite"]) expect(OFFSET_KERNELS).toHaveProperty(n);
+  });
 });

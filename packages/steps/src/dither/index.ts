@@ -20,7 +20,7 @@ export function bayerMatrix(n: number): number[] {
   return m;
 }
 
-export type DitherMethod = "floyd-steinberg" | "atkinson" | "bayer" | "random" | "blue-noise";
+export type DitherMethod = "floyd-steinberg" | "atkinson" | "jarvis-judice-ninke" | "stucki" | "burkes" | "sierra" | "sierra-2" | "sierra-lite" | "bayer" | "random" | "blue-noise";
 
 const BLUE_SIZE = 64;
 const blueCache = new Map<number, Uint16Array>();
@@ -150,6 +150,12 @@ export const dither = defineStep({
       options: [
         { value: "floyd-steinberg", label: "Floyd–Steinberg" },
         { value: "atkinson", label: "Atkinson" },
+        { value: "jarvis-judice-ninke", label: "Jarvis–Judice–Ninke" },
+        { value: "stucki", label: "Stucki" },
+        { value: "burkes", label: "Burkes" },
+        { value: "sierra", label: "Sierra" },
+        { value: "sierra-2", label: "Two-row Sierra" },
+        { value: "sierra-lite", label: "Sierra Lite" },
         { value: "bayer", label: "Ordered (Bayer)" },
         { value: "random", label: "Random" },
         { value: "blue-noise", label: "Blue noise" },
@@ -173,7 +179,7 @@ export const dither = defineStep({
       label: "Serpentine scan",
       help: "Scan alternate rows right to left, which breaks up diagonal worm patterns.",
       default: true,
-      visibleWhen: { param: "method", equals: ["floyd-steinberg", "atkinson"] },
+      visibleWhen: { param: "method", equals: ["floyd-steinberg", "atkinson", "jarvis-judice-ninke", "stucki", "burkes", "sierra", "sierra-2", "sierra-lite"] },
     },
     dotMm: { type: "number", label: "Dot size", help: "Width of one dither dot on the paper.", min: 0.1, max: 10, step: 0.1, default: 0.5, unit: "mm", scale: "log" },
     invert: { type: "boolean", label: "Invert", help: "Put ink on the light areas instead of the dark ones.", default: false },

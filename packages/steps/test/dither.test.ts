@@ -5,7 +5,7 @@ import { bayerMatrix, blueNoiseTile } from "../src/dither/index.ts";
 
 const ink: Ink = { id: "k", name: "k", color: "#000", mix: "multiply", widthMm: 0.5 };
 const ctx: StepContext = { paper: { widthMm: 100, heightMm: 100 }, target: { kind: "raster", dpi: 300 }, inks: [ink], inkFor: () => ink, passOrder: "light-to-dark" };
-const methods = ["floyd-steinberg", "atkinson", "bayer", "random", "blue-noise"] as const;
+const methods = ["floyd-steinberg", "atkinson", "jarvis-judice-ninke", "stucki", "burkes", "sierra", "sierra-2", "sierra-lite", "bayer", "random", "blue-noise"] as const;
 
 /** A grey image where `ink(x, y)` is the ink density (1 = black). 1 mm per pixel. */
 function inkImage(w: number, h: number, inkAt: (x: number, y: number) => number): Image {
