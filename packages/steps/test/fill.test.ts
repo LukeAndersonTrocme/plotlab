@@ -390,4 +390,8 @@ describe("mixed by tone (#216)", () => {
     expect(isVisible(fill.params, "textureRanges", P)).toBe(false);
     expect(isVisible(fill.params, "skipLightest", P)).toBe(true);
   });
+  it("a leftover Per-band Texture row doesn't reveal settings Mixed ignores", () => {
+    const stale = { ...M, overrides: { "2": { texture: "lines" }, "3": { texture: "dither" } } };
+    expect(["cumulative", "ditherCell", "ditherMethod"].map((n) => isVisible(fill.params, n, stale))).toEqual([false, false, false]);
+  });
 });

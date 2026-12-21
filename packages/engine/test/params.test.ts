@@ -126,6 +126,28 @@ describe("isVisible via a table column", () => {
   });
 });
 
+describe("isVisible via a table column, ignored for some values", () => {
+  const decls = {
+    kind: { type: "enum", label: "Kind", help: "", options: [{ value: "x", label: "X" }, { value: "y", label: "Y" }, { value: "dots", label: "Dots" }], default: "y" },
+    dotSize: { type: "number", label: "Dot size", help: "", min: 0, max: 1, default: 0.5, visibleWhen: { param: "kind", equals: ["dots"], orColumn: { param: "overrides", column: "texture", ignoredWhen: ["x"] } } },
+    overrides: {
+      type: "table",
+      label: "Overrides",
+      help: "",
+      rowLabel: "Band",
+      columns: { texture: { type: "choice", label: "Texture", options: [{ value: "dots", label: "Dots" }] } },
+      default: {},
+    },
+  } satisfies ParamDecls;
+  const rows = { "2": { texture: "dots" } };
+  it("a matching row doesn't count while the param is an ignored value", () => {
+    expect(isVisible(decls, "dotSize", { kind: "x", overrides: rows })).toBe(false);
+  });
+  it("a matching row counts for other values", () => {
+    expect(isVisible(decls, "dotSize", { kind: "y", overrides: rows })).toBe(true);
+  });
+});
+
 const rangeDecls = {
   kind: { type: "enum", label: "Kind", help: "", options: [{ value: "mixed", label: "Mixed" }, { value: "lines", label: "Lines" }, { value: "dots", label: "Dots" }], default: "lines" },
   r: {

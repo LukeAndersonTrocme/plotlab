@@ -50,11 +50,12 @@ screens, Ben Day dots, the old R prototype's banded hatches…).
   **Texture** (experimental) also lets bands mix: for example the darkest band *Solid*, the
   lightest inked band *Dots* and the rest *Lines*. *Mixed by tone* is the main way to mix
   textures, since it keeps them when the number of bands changes; with Mixed by tone a band's
-  Texture here is not used (its spacing and angle still are). *Paper* leaves a band blank (its outline still draws
-  if you ask for outlines). A band with its own texture is drawn even when *Leave the lightest
-  band as paper* is on. In cross-hatch, only Lines and Dots bands stack into darker bands, each
-  in its own texture; the other textures stay in their own band. A band's spacing and angle
-  apply to Lines, Dots and Solid (its zigzag); Dither and Stipple use their own settings.
+  Texture here is not used (its spacing and angle still are). *Paper* leaves a band blank (its
+  outline still draws if you ask for outlines). A band with its own texture is drawn even when
+  *Leave the lightest band as paper* is on. In cross-hatch, only Lines and Dots bands stack
+  into darker bands, each in its own texture; the other textures stay in their own band. A
+  band's spacing and angle apply to Lines, Dots and Solid (its zigzag); Dither and Stipple use
+  their own settings.
 - **Cross-hatch (cumulative):** darker bands also get the lighter bands' lines, so the
   hatching builds up in layers.
 - **Leave the lightest band as paper / Draw band outlines.** Grid cells have no bands of their

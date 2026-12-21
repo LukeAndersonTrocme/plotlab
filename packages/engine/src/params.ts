@@ -9,10 +9,11 @@ interface ParamBase {
   help: string;
   /**
    * Show (and validate) this param only when another param has one of these values and is itself shown,
-   * or (with `orColumn`) when any row of a table has one of them in that column,
+   * or (with `orColumn`) when any row of a table has one of them in that column, unless `param`'s
+   * value is in `orColumn.ignoredWhen` (the table's column doesn't count then),
    * or (with `orRanges`) when the named `ranges` param is shown and any of its ranges has one of them.
    */
-  visibleWhen?: { param: string; equals: Array<string | number | boolean>; orColumn?: { param: string; column: string }; orRanges?: string };
+  visibleWhen?: { param: string; equals: Array<string | number | boolean>; orColumn?: { param: string; column: string; ignoredWhen?: Array<string | number | boolean> }; orRanges?: string };
 }
 
 export interface NumberParam extends ParamBase {
@@ -149,7 +150,7 @@ export function isVisible(decls: ParamDecls, name: string, values: Record<string
     const list = values[orRanges];
     if (Array.isArray(list) && list.some((r) => equals.includes((r as { value?: unknown } | null)?.value as never))) return isVisible(decls, orRanges, values, seen);
   }
-  if (!orColumn) return false;
+  if (!orColumn || orColumn.ignoredWhen?.includes(values[param] as never)) return false;
   const table = values[orColumn.param];
   if (typeof table !== "object" || table === null) return false;
   return Object.values(table as Record<string, Record<string, unknown> | null>).some((row) => equals.includes(row?.[orColumn.column] as never));
