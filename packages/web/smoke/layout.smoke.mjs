@@ -1535,6 +1535,12 @@ try {
     await wait();
     const c = await pill();
     check(a <= 1 && b <= 1 && c <= 1, `the mode pill sits under the pressed mode (off by ${a.toFixed(1)} / ${b.toFixed(1)} / ${c.toFixed(1)} px after load / Page / resize)`);
+    await page.click('.edge-knob[data-bar="top"]');
+    await wait();
+    await page.click('.edge-knob[data-bar="top"]');
+    await wait();
+    const d = await pill();
+    check(d <= 1, `the mode pill still sits under the pressed mode after the top bar is hidden and shown (off by ${d.toFixed(1)} px)`);
     await page.click(".modes button:has-text('Plot')");
     const t = await page.evaluate(() => {
       const s = getComputedStyle(document.querySelector(".modes-pill"));

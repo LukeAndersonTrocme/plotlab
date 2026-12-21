@@ -23,6 +23,7 @@ export function ModeSwitch(props: { mode: Mode; onMode: (m: Mode) => void }) {
     place();
     const ro = new ResizeObserver(place);
     if (nav.current) ro.observe(nav.current);
+    nav.current?.querySelectorAll("button").forEach((b) => ro.observe(b));
     return () => ro.disconnect();
   }, [props.mode]);
   return (
