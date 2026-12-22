@@ -169,7 +169,7 @@ const chains: Array<Omit<Preset, "steps"> & { steps: Array<Omit<RecipeStep, "id"
     id: "turing",
     title: "Turing pattern",
     summary: "Grow spots, mazes and holes that follow the picture's tones, then trace each one with a single pen line. Experimental and slow.",
-    steps: [s(reaction), s(threshold), s(centerline, { minLength: 0, smoothing: 0.1 }), s(order)],
+    steps: [s(reaction), s(threshold), s(centerline, { minLength: 0, smoothing: 0.05 }), s(order)],
   },
   {
     id: "turing-print",
