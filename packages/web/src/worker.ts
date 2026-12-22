@@ -1,10 +1,11 @@
 /// <reference lib="webworker" />
 import { LruMap } from "./lru.ts";
-import { exportOutput, exportProof, imageToRGBA, inkFor, lanesOf, layerToRGBA, leftoverRasters, Pipeline, StepError, toPlot, zipFiles, type Image, type Layers, type Plot, type PlotLayer, type Recipe, type Source, type StageData, type StepResult } from "@plotlab/engine";
-import { builtinMachines, estimatePlot, exportDevice, getMachine } from "@plotlab/machines";
+import { exportProof, imageToRGBA, inkFor, lanesOf, layerToRGBA, leftoverRasters, Pipeline, StepError, toPlot, zipFiles, type Image, type Layers, type Plot, type PlotLayer, type Recipe, type Source, type StageData, type StepResult } from "@plotlab/engine";
+import { estimatePlot, getMachine } from "@plotlab/machines";
 import { createRegistry } from "@plotlab/steps";
 import type { FromWorker, InspectTarget, InspectView, RasterView, ToWorker } from "./protocol.ts";
 import { shownAt, STACK_KEY, stripBoxes, stripLanes } from "./strip.ts";
+import { exportRun } from "./exportRun.ts";
 import { Jobs } from "./jobs.ts";
 import { drawResult, laneOf } from "./pictures.ts";
 import { laneKey } from "./lanes.ts";
@@ -219,8 +220,7 @@ async function handle(msg: Exclude<ToWorker, { type: "gallery" | "thumbnail" }>)
   if (!src) return;
   if (msg.type === "export") {
     try {
-      const { output, plot } = await full.run(src.source, msg.recipe, { sourceKey: src.key, runOnDemand: true, onProgress: progressOf(msg.id) });
-      const { files, notes } = exportOutput(output, plot, msg.recipe, msg.format, msg.stem, exportDevice(builtinMachines[msg.recipe.machine]));
+      const { files, notes } = await exportRun(full, src.source, src.key, msg.recipe, msg.format, msg.stem, progressOf(msg.id));
       const bundle = msg.format === "hpgl" ? "pens" : "plates";
       const one = files.length === 1 ? files[0]! : { name: `${msg.stem}-${bundle}.zip`, type: "application/zip", data: zipFiles(files) };
       post({ type: "exported", id: msg.id, name: one.name, mime: one.type, data: one.data, notes });
