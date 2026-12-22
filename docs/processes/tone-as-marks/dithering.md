@@ -41,7 +41,7 @@ earliest and still among the most used, passes the error to four neighbours and 
 fine, organic grain. Atkinson's version, from Apple, passes on only three quarters of the
 error. It keeps detail and contrast, but very light and very dark areas can blow out to
 pure white or black. Other variants spread the error wider (Jarvis, Judice and Ninke;
-Stucki; Burkes; Sierra), which gives a smoother, softer grain. Ostromoukhov's version
+Stucki), which gives a smoother, softer grain. Ostromoukhov's version
 changes how the error is shared according to the tone. Riemersma's passes the error along
 a winding space-filling curve instead of along rows.
 
