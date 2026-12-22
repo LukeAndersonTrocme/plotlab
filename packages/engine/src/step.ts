@@ -26,6 +26,11 @@ export interface StepContext {
    * Only steps that set `usesScreenAngles` may depend on it (the pipeline keys their cache on it).
    */
   screenAngle?(layerId: string, index: number): number;
+  /**
+   * Set on a drag preview running at a lower resolution than the real run: leave out warnings
+   * about the working detail, since the real run may be fine.
+   */
+  preview?: true;
   /** Report progress 0..1 for slow steps. */
   progress?: (fraction: number) => void;
   /**

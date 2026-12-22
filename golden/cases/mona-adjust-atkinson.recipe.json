@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 2,
+  "input": "image",
+  "target": { "kind": "raster", "dpi": 50 },
+  "paper": { "widthMm": 70, "heightMm": 100 },
+  "layout": { "fit": "fit", "marginMm": 5, "position": [0.5, 0.5] },
+  "inks": [{ "id": "black", "name": "Black", "color": "#111111", "mix": "multiply", "widthMm": 0.4 }],
+  "machine": "generic",
+  "steps": [
+    { "step": "adjust", "version": 1, "params": { "brightness": 5, "contrast": 25, "gamma": 1.2, "localContrast": 50, "sharpen": 120, "sharpenRadius": 0.8, "smooth": 0.6 } },
+    { "step": "dither", "version": 1, "params": { "method": "atkinson", "dotMm": 0.8 } }
+  ],
+  "export": "png",
+  "fixture": "mona-lisa-600.jpg"
+}

@@ -78,16 +78,20 @@ export class Pipeline {
     this.placed = null;
   }
 
-  private place(source: Source, recipe: Recipe, opts: RunOptions): { data: Placed; key: string; warnings: string[] } {
+  private place(source: Source, recipe: Recipe, opts: RunOptions): { data: Placed; key: string; warnings: string[]; preview?: true } {
     if (sourceStage(source) === "geometry") return this.placeGeometry(source as RawGeometry, recipe, opts);
     const src = source as Exclude<Source, RawGeometry>;
     const { frame, crop } = placeOnPaper(src, recipe.paper, recipe.layout);
     const mmpp = workingMmPerPx(recipe);
     const full = workingSize(frame, crop, mmpp);
     let size = full;
+    let preview: { preview?: true } = {};
     if (opts.maxSidePx) {
       const proxy = workingSize(frame, crop, mmpp, Math.min(opts.maxSidePx, MAX_WORKING_SIDE));
-      if (proxy.width < size.width) size = proxy;
+      if (proxy.width < size.width) {
+        size = proxy;
+        preview = { preview: true };
+      }
     }
     const key = JSON.stringify([opts.sourceKey ?? "source", frame, crop, size.width, size.height]);
     if (this.placed?.key !== key) {
@@ -113,7 +117,7 @@ export class Pipeline {
       }
       this.placed = { key, data };
     }
-    return { data: this.placed.data, key, warnings: full.warnings };
+    return { data: this.placed.data, key, warnings: full.warnings, ...preview };
   }
 
   /** Lines are scaled into the frame like an image would be (ADR 0005); there is no working resolution. */
@@ -141,6 +145,7 @@ export class Pipeline {
     }
     // Print screen angles only mean something once the picture is split into inks.
     const angles = recipe.screenAngles === true && lanesOf(recipe, this.registry).split !== null;
+    const placed = this.place(source, recipe, opts);
     const ctx: StepContext = {
       paper: recipe.paper,
       target: recipe.target,
@@ -148,8 +153,8 @@ export class Pipeline {
       inkFor: (id) => inkFor(recipe, id),
       passOrder: recipe.passOrder,
       screenAngle: (id, i) => (angles ? printScreenAngle(id, i) : 0),
+      ...(placed.preview && { preview: true as const }),
     };
-    const placed = this.place(source, recipe, opts);
     // A pen's chisel tip is only the preview (#122): leaving it out keeps a slow plot step done.
     const inkKey = JSON.stringify([recipe.inks.map(({ tip: _tip, ...ink }) => ink), recipe.layerInks, recipe.passOrder]);
     const widthKey = JSON.stringify([recipe.inks.map((i) => [i.id, i.widthMm]), recipe.layerInks]);

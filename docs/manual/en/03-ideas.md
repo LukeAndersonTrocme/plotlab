@@ -17,7 +17,7 @@ kinds of thing, shown by the colour band on its box in the strip:
 
 | Kind | What it is | Steps that make it |
 |---|---|---|
-| **Image** | A picture made of pixels, like a photo | the Source, Reaction–diffusion |
+| **Image** | A picture made of pixels, like a photo | the Source, Adjust, Reaction–diffusion |
 | **Layers** | One or more maps of where ink goes, one per ink or per band | Threshold, Ink density, Separate CMYK, Levels, Pixelate, Dither, Cell dither (experimental: dither over hexagons, triangles or irregular tiles) |
 | **Lines** | Strokes and shapes, measured in millimetres on the paper | Centerline, Bands, Fill, Grid cells, Stipple |
 | **Plot** | The lines in the order the pen will draw them | Stroke order |

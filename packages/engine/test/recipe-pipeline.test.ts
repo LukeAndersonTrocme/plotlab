@@ -182,3 +182,15 @@ describe("progress from slow steps (#114)", () => {
     expect(recoloured.results.map((r) => r.cached)).toEqual([true, true]);
   });
 });
+
+describe("StepContext.preview", () => {
+  it("is set only when a drag preview really runs at a lower resolution", async () => {
+    const seen: Array<boolean | undefined> = [];
+    const spy = defineStep({ id: "spy", version: 1, title: "Spy", summary: "Records the context.", input: "image", output: "image", cost: "live", params: {}, help: "", run: (img, _p, ctx) => (seen.push(ctx.preview), img) });
+    const reg = new StepRegistry([spy]);
+    const { recipe } = loadRecipe({ schemaVersion: 3, paper: { widthMm: 100, heightMm: 100 }, inks: [{ id: "k", color: "#000" }], steps: [{ step: "spy" }] }, reg);
+    const img: RawImage = { width: 50, height: 50, channels: 1, data: new Float32Array(2500) };
+    for (const maxSidePx of [undefined, 20, 4000]) await new Pipeline(reg).run(img, recipe, { maxSidePx });
+    expect(seen).toEqual([undefined, true, undefined]);
+  });
+});
