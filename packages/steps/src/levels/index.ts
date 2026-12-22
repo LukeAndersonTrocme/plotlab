@@ -1,4 +1,4 @@
-import { defineStep, type Layer } from "@plotlab/engine";
+import { blurPlane, defineStep, type Layer } from "@plotlab/engine";
 import { help } from "../help.generated.ts";
 
 /**
@@ -24,33 +24,6 @@ export function cutPoints(values: Float32Array, count: number, method: "quantile
     start = end;
   }
   return cuts;
-}
-
-/** Approximate Gaussian blur: three box passes per axis, edges repeated. */
-export function blurTone(data: Float32Array, w: number, h: number, sigmaPx: number): Float32Array {
-  const r = Math.round((Math.sqrt(4 * sigmaPx * sigmaPx + 1) - 1) / 2);
-  if (r < 1) return data;
-  let a = Float32Array.from(data);
-  let b = new Float32Array(data.length);
-  const pass = (src: Float32Array, dst: Float32Array, n: number, lines: number, stride: number, step: number) => {
-    for (let l = 0; l < lines; l++) {
-      const base = l * stride;
-      let sum = 0;
-      const at = (i: number) => src[base + Math.min(n - 1, Math.max(0, i)) * step]!;
-      for (let i = -r; i <= r; i++) sum += at(i);
-      for (let i = 0; i < n; i++) {
-        dst[base + i * step] = sum / (2 * r + 1);
-        sum += at(i + r + 1) - at(i - r);
-      }
-    }
-  };
-  for (let k = 0; k < 3; k++) {
-    pass(a, b, w, h, w, 1);
-    [a, b] = [b, a];
-    pass(a, b, h, w, 1, w);
-    [a, b] = [b, a];
-  }
-  return a;
 }
 
 export const levels = defineStep({
@@ -89,7 +62,7 @@ export const levels = defineStep({
   runLayer(layer, p, _ctx, grid): Layer {
     if (layer.values.kind !== "tone") throw new Error("unreachable: levels accepts tone");
     const mmPerPx = grid.frame.widthMm / grid.width;
-    const t = blurTone(layer.values.data, grid.width, grid.height, p.smoothing / mmPerPx);
+    const t = blurPlane(layer.values.data, grid.width, grid.height, p.smoothing / mmPerPx);
     const custom = p.cuts.split(/[,;\s]+/).filter(Boolean).map(Number).filter((x) => Number.isFinite(x));
     const cuts = cutPoints(t, p.count, p.method as "quantile" | "equal" | "custom", custom);
     const data = new Uint16Array(t.length);

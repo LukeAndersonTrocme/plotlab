@@ -16,7 +16,8 @@
     "smoke:turing": "BASE=/plotlab/ vite build && node smoke/turing-cancel.smoke.mjs",
     "smoke:mixed": "BASE=/plotlab/ vite build && node smoke/mixed-fill.smoke.mjs",
     "smoke:batch": "BASE=/plotlab/ vite build && node smoke/batch.smoke.mjs",
-    "smoke:batch-parity": "BASE=/plotlab/ vite build && node smoke/batch-parity.smoke.mjs"
+    "smoke:batch-parity": "BASE=/plotlab/ vite build && node smoke/batch-parity.smoke.mjs",
+    "smoke:adjust": "BASE=/plotlab/ vite build && node smoke/adjust.smoke.mjs"
   },
   "dependencies": {
     "@plotlab/engine": "workspace:*",

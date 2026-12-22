@@ -41,7 +41,7 @@ describe("addMenu: the steps a '+' offers", () => {
   const offered = (r: Recipe, gap: number) => addMenu(r, reg, gap).options.map((o) => o.id).sort();
 
   it("after the source, only steps that keep it an image (the next step needs one), and Separate CMYK, which splits", () => {
-    expect(offered(base, 0)).toEqual(["cmyk", "reaction"]);
+    expect(offered(base, 0)).toEqual(["adjust", "cmyk", "reaction"]);
   });
 
   it("between Threshold and Centerline, the steps that work on layers and keep them layers", () => {
@@ -62,7 +62,7 @@ describe("addMenu: the steps a '+' offers", () => {
   it("with no steps after it, anything that takes what the chain has", () => {
     const r = recipe(["tone"]);
     expect(offered(r, 1)).toEqual(["bands", "cells", "centerline", "levels", "pixelate", "stipple"]);
-    expect(offered(recipe([]), 0)).toEqual(["cell-dither", "cmyk", "dither", "reaction", "threshold", "tone"]);
+    expect(offered(recipe([]), 0)).toEqual(["adjust", "cell-dither", "cmyk", "dither", "reaction", "threshold", "tone"]);
   });
 
   it("offers exactly the steps insertStep accepts at that gap, and every one keeps the chain valid", () => {

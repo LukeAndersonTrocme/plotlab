@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyStep, defaultParams, type Image, type Ink, type Layers, type StepContext } from "@plotlab/engine";
 import { levels, tone } from "../src/index.ts";
-import { blurTone, cutPoints } from "../src/levels/index.ts";
+import { cutPoints } from "../src/levels/index.ts";
 
 const ink: Ink = { id: "k", name: "k", color: "#000", mix: "multiply", widthMm: 0.5 };
 const ctx: StepContext = { paper: { widthMm: 10, heightMm: 10 }, target: { kind: "plotter" }, inks: [ink], inkFor: () => ink, passOrder: "light-to-dark" };
@@ -39,15 +39,6 @@ describe("cutPoints", () => {
     for (const c of q) expect(c > 0 && c < 1 && !Number.isNaN(c)).toBe(true);
   });
   it("custom cuts are sorted, in 0..1", () => expect(cutPoints(uniform, 0, "custom", [70, 20])).toEqual([0.2, 0.7]));
-});
-
-describe("blurTone", () => {
-  it("keeps the mean", () => {
-    const d = Float32Array.from({ length: 100 }, (_, i) => (i % 10 < 5 ? 1 : 0));
-    const b = blurTone(d, 10, 10, 2);
-    const mean = (a: Float32Array) => a.reduce((s, x) => s + x, 0) / a.length;
-    expect(mean(b)).toBeCloseTo(mean(d), 2);
-  });
 });
 
 describe("levels", () => {
