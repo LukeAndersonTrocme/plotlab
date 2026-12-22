@@ -42,8 +42,6 @@ const STRIDE = 1024;
 const BLOCK = 16;
 /** Cells with their centroid within this distance of the centre (unit lengths) give the unit area, as the paper's `_sampled_unit`. */
 const SAMPLE_NEAR = 40;
-/** How far a cut line runs on past the outline that cut it, unit lengths: a hundred snap steps. */
-const OVERSHOOT = 1e-7;
 /** Snap grid of the region finder, unit lengths. */
 const SNAP = 1e-9;
 
@@ -300,15 +298,13 @@ function emit(points: Position[], closed: boolean, own: Target | null, hiders: T
       }
       if (!visible.length) close();
       const at = (t: number): Position => (t === 0 ? a : t === 1 ? b : [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]);
-      // A cut end runs on a little past the outline that cut it, so the region finder sees a crossing (a stub it then
-      // prunes) rather than an end point lying on the outline, which snapping to its grid can move off it.
-      const past = OVERSHOOT / Math.hypot(b[0] - a[0], b[1] - a[1]);
+      // A cut end lies on the outline that cut it; the region finder joins it there (#178).
       for (const [t0, t1] of visible) {
-        const end = at(t1 === 1 ? 1 : t1 + past);
+        const end = at(t1);
         if (run && t0 === 0) run.push(end);
         else {
           close();
-          run = [at(t0 === 0 ? 0 : t0 - past), end];
+          run = [at(t0), end];
         }
         if (t1 !== 1) close();
       }
