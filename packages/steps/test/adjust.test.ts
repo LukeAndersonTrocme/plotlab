@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { applyStep, createRng, defaultParams, type Image, type Ink, type StepContext } from "@plotlab/engine";
-import { adjust } from "../src/index.ts";
+import { applyStep, createRng, defaultParams, loadRecipe, Pipeline, type Image, type Ink, type StepContext } from "@plotlab/engine";
+import { adjust, createRegistry } from "../src/index.ts";
 
 const ink: Ink = { id: "k", name: "k", color: "#000", mix: "multiply", widthMm: 0.5 };
 const ctx: StepContext = { paper: { widthMm: 100, heightMm: 100 }, target: { kind: "plotter" }, inks: [ink], inkFor: () => ink, passOrder: "light-to-dark" };
@@ -29,8 +29,8 @@ const std = (a: Float32Array) => {
 const everything = { brightness: 20, contrast: 30, gamma: 1.5, localContrast: 50, sharpen: 100, sharpenRadius: 0.5, smooth: 0.5 };
 
 describe("adjust", () => {
-  it("is an on-demand picture-to-picture step; only Brightness and Contrast up front", () => {
-    expect([adjust.input, adjust.output, adjust.cost]).toEqual(["image", "image", "on-demand"]);
+  it("is a live picture-to-picture step; only Brightness and Contrast up front", () => {
+    expect([adjust.input, adjust.output, adjust.cost]).toEqual(["image", "image", "live"]);
     const advanced = Object.entries(adjust.params).filter(([, d]) => "advanced" in d && d.advanced).map(([k]) => k);
     expect(advanced).toEqual(["gamma", "localContrast", "sharpen", "sharpenRadius", "smooth"]);
     expect(Object.keys(adjust.params).slice(0, 2)).toEqual(["brightness", "contrast"]);
@@ -124,20 +124,61 @@ describe("adjust", () => {
     expect(diff / fine.length).toBeLessThan(0.02);
   });
 
+  it("a drag preview too coarse for the sizes still shows most of Sharpen and Smooth", async () => {
+    // 0.25 mm/px against 0.75 mm/px, where 0.5 mm is under one pixel.
+    const thirds = (d: Float32Array) => {
+      const out = new Float32Array(60 * 60);
+      for (let y = 0; y < 180; y++) for (let x = 0; x < 180; x++) out[Math.floor(y / 3) * 60 + Math.floor(x / 3)]! += d[y * 180 + x]! / 9;
+      return out;
+    };
+    const fineImg = picture(180, 180, 1, (x, y) => 0.5 + 0.1 * Math.sin(x / 2.5) * Math.cos(y / 2.5), 0.25);
+    const small = thirds(fineImg.data);
+    const coarseImg = picture(60, 60, 1, (x, y) => small[y * 60 + x]!, 0.75);
+    for (const params of [{ sharpen: 200, sharpenRadius: 0.5 }, { smooth: 0.5 }]) {
+      const fine = std(thirds((await run(fineImg, params)).data)) - std(small);
+      const coarse = std((await run(coarseImg, params)).data) - std(small);
+      expect(coarse / fine, JSON.stringify(params)).toBeGreaterThan(0.5);
+      expect(coarse / fine, JSON.stringify(params)).toBeLessThan(1.5);
+    }
+  });
+
+  it("changes nothing after it in the chain at its defaults, without a Run, on drag previews too", async () => {
+    const reg = createRegistry();
+    const recipe = (steps: string[]) => loadRecipe({ schemaVersion: 3, paper: { widthMm: 100, heightMm: 100 }, inks: [{ id: "k", color: "#000" }], steps: steps.map((step) => ({ step })) }, reg).recipe;
+    const img = picture(60, 60, 3, (x, y, c) => ((x + y + c) % 60) / 60);
+    for (const maxSidePx of [undefined, 40]) {
+      const opts = { runOnDemand: false, maxSidePx };
+      const plain = await new Pipeline(reg).run(img, recipe(["threshold"]), opts);
+      const adjusted = await new Pipeline(reg).run(img, recipe(["adjust", "threshold"]), opts);
+      expect(adjusted.stale).toEqual([]);
+      expect(adjusted.output).toEqual(plain.output);
+    }
+  });
+
   describe("sizes finer than the working detail", () => {
     const img = picture(20, 20, 1, (x) => x / 20);
 
-    it("Sharpen says it does nothing and what radius would work", async () => {
+    it("Sharpen says it does very little and what radius would work", async () => {
       const w = await warningsOf(img, { sharpen: 100, sharpenRadius: 0.1 });
       expect(w).toHaveLength(1);
-      expect(w[0]).toContain("Sharpen does nothing");
-      expect(w[0]).toContain("0.22 mm");
+      expect(w[0]).toContain("Sharpen does very little");
+      expect(w[0]).toContain("0.13 mm");
     });
 
-    it("Smooth says it does nothing", async () => {
+    it("Smooth says it does very little", async () => {
       const w = await warningsOf(img, { smooth: 0.1 });
       expect(w).toHaveLength(1);
-      expect(w[0]).toContain("Smooth does nothing");
+      expect(w[0]).toContain("Smooth does very little");
+    });
+
+    it("following the advice clears the warning", async () => {
+      expect(await warningsOf(img, { sharpen: 100, sharpenRadius: 0.13 })).toEqual([]);
+    });
+
+    it("drag previews, coarser than the real run, don't warn", async () => {
+      const w: string[] = [];
+      await run(img, { sharpen: 100, sharpenRadius: 0.1, smooth: 0.1 }, { ...ctx, preview: true, warn: (m) => w.push(m) });
+      expect(w).toEqual([]);
     });
 
     it("no warning while Sharpen is off, or when the sizes work", async () => {

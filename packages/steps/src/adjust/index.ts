@@ -1,9 +1,12 @@
-import { defineStep, luminance, MIN_BLUR_SIGMA_PX, type Image } from "@plotlab/engine";
+import { defineStep, luminance, type Image } from "@plotlab/engine";
 import { help } from "../help.generated.ts";
 import { applyLightness, guidedFilter, localContrast, toneCurve, unsharp } from "./filters.ts";
 
 /** Local contrast works on areas this fraction of the picture's shorter side. */
 const LOCAL_AREA = 1 / 25;
+
+/** Below this many working pixels, Smooth and Sharpen hardly show: say so. */
+const MIN_USEFUL_PX = 0.5;
 
 /** Runs `f` on each colour channel as its own plane; alpha is copied. */
 function eachColour(data: Float32Array, channels: 1 | 3 | 4, f: (plane: Float32Array) => Float32Array): Float32Array {
@@ -25,8 +28,9 @@ export const adjust = defineStep({
   summary: "Brighten, darken, sharpen or smooth the picture before it turns into ink. Colours are kept.",
   input: "image",
   output: "image",
-  // 1.3 s with every setting on for a 2-megapixel colour picture; the plan (#223) allowed 0.5 s for live.
-  cost: "on-demand",
+  // Live although every setting at once takes about 1.3 s at 2 megapixels: this step comes first,
+  // and an on-demand step holds back every step after it, drag previews included.
+  cost: "live",
   params: {
     brightness: { type: "number", label: "Brightness", help: "Lighter or darker overall. 0 leaves the picture as it is.", min: -100, max: 100, step: 1, default: 0, unit: "%" },
     contrast: { type: "number", label: "Contrast", help: "Above 0 pushes tones apart (darks darker, lights lighter); below 0 makes everything greyer.", min: -100, max: 100, step: 1, default: 0, unit: "%" },
@@ -44,9 +48,9 @@ export const adjust = defineStep({
     const { width: w, height: h, channels, frame } = img;
     const mmPerPx = frame.widthMm / w;
     const warnIfTooFine = (name: string, setting: string, mm: number) => {
-      if (mm / mmPerPx >= MIN_BLUR_SIGMA_PX) return;
-      const need = Math.ceil(MIN_BLUR_SIGMA_PX * mmPerPx * 100) / 100;
-      ctx.warn?.(`${setting} (${mm} mm) is finer than the working detail (${Number(mmPerPx.toFixed(3))} mm per pixel), so ${name} does nothing. Set ${setting} to ${need} mm or more, or a finer Working detail in Page.`);
+      if (ctx.preview || mm / mmPerPx >= MIN_USEFUL_PX) return;
+      const need = Math.ceil(MIN_USEFUL_PX * mmPerPx * 100) / 100;
+      ctx.warn?.(`${setting} (${mm} mm) is too fine for the working detail (${Number(mmPerPx.toFixed(3))} mm per pixel), so ${name} does very little. Set ${setting} to ${need} mm or more or, if the picture has enough pixels, a finer Working detail in Page.`);
     };
 
     // Smooth first, so nothing after it amplifies grain; Sharpen last, so edges are crispest

@@ -1,6 +1,6 @@
 // The Adjust step's card (#223): adds Adjust right after the source from the strip's "+", checks which
-// settings are up front and which fold under More settings, then runs Brightness 40 and back to 0
-// and checks the canvas changes and comes back.
+// settings are up front and which fold under More settings, that adding it leaves Threshold's result
+// alone and its slider still previews, and that Brightness 40 changes the canvas and 0 brings it back.
 // Run after a build:
 //   BASE=/plotlab/ pnpm exec vite build && PORT=5299 node smoke/adjust.smoke.mjs
 // SHOT=path.png also saves a picture of the window.
@@ -33,6 +33,22 @@ try {
   await page.goto(APP_URL);
   await page.waitForSelector(".setup-chip .time", { state: "attached", timeout: 60000 });
 
+  const canvas = page.locator(".canvas-frame");
+  const shot = () => canvas.screenshot();
+  const settled = async () => {
+    await page.waitForTimeout(400);
+    await page.waitForFunction(() => !document.querySelector(".box.stale") && !document.querySelector(".canvas-frame.stale"), null, { timeout: 60000 });
+    await page.waitForTimeout(1000);
+  };
+  const look = async (key) => {
+    await page.locator(`.strip .box[data-key="${key}"] .pic`).first().click();
+    await settled();
+  };
+  /** Boxes that wait for a Run. Stroke order, on-demand itself, always does while a slider moves. */
+  const waiting = (key) => page.locator(`.strip .box[data-key="${key}"] .box-note`, { hasText: "Not run yet" }).count();
+  await look("threshold");
+  const before = await shot();
+
   await page.click('.strip .gap[data-gap="0"] .plus');
   const offer = page.locator('.add-menu [role=menuitem][data-step="adjust"]');
   await offer.waitFor({ timeout: 10000 }).catch(() => {});
@@ -53,38 +69,38 @@ try {
     check((await p.locator("input[type=range]").count()) === 1 && (await p.locator("input.num").count()) === 1, `${name} has a slider and a number field`);
   }
 
-  // Adjust is on-demand: press its Run, wait for the button to go and the canvas to settle.
-  const runButton = card.getByRole("button", { name: "Run adjust" });
-  const runAdjust = async () => {
-    await runButton.waitFor({ timeout: 15000 });
-    await runButton.click();
-    await card.locator(".run-row").waitFor({ state: "detached", timeout: 60000 });
-    await page.waitForFunction(() => !document.querySelector(".box.stale") && !document.querySelector(".canvas-frame.stale"), null, { timeout: 60000 });
-    await page.waitForTimeout(1000);
-  };
-  const shot = () => page.locator(".canvas-frame").screenshot();
   const setBrightness = async (v) => {
     const field = card.locator('[data-param="brightness"] input.num');
     await field.fill(v);
     await field.press("Enter");
     await field.blur();
+    await settled();
   };
-
-  await runAdjust();
+  await settled();
   const plain = await shot();
   await setBrightness("40");
-  await runAdjust();
-  const bright = await shot();
-  check(!bright.equals(plain), "Brightness 40 changes the canvas");
+  check(!(await shot()).equals(plain), "Brightness 40 changes the canvas, with no Run to press");
   if (process.env.SHOT) {
     await page.screenshot({ path: process.env.SHOT });
     console.log(`     saved ${process.env.SHOT}`);
   }
   await setBrightness("0");
-  // Back at settings it has run before, it may come straight from the cache, with no Run to press.
-  await page.waitForTimeout(1000);
-  if (await runButton.count()) await runAdjust();
   check((await shot()).equals(plain), "Brightness back at 0 gives the first picture again");
+
+  await look("threshold");
+  check((await shot()).equals(before), "Adjust at its defaults leaves Threshold's result as it was");
+
+  // While Threshold's own slider is dragged, its box still shows its result, not the traced photo.
+  await page.locator('aside.side [data-param="mode"] select').selectOption("fixed").catch(() => {});
+  await settled();
+  const box = await page.locator('aside.side [data-param="level"] input[type=range]').first().boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.6, box.y + box.height / 2, { steps: 5 });
+  await page.waitForTimeout(1500);
+  check((await waiting("threshold")) + (await waiting("centerline")) === 0, "dragging Threshold's Level still previews Threshold and Centerline");
+  if (process.env.DRAG_SHOT) await page.screenshot({ path: process.env.DRAG_SHOT });
+  await page.mouse.up();
 } finally {
   await browser?.close();
   server.kill();

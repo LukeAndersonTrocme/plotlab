@@ -107,7 +107,7 @@ What the sidebar shows depends on the mode:
   small values more room. Turing's feature size gives most of its slider to 2–4 mm.
   When a step can't give you quite what you asked for (too many dots, features too fine
   for the page), its card says so in an amber note, with what to change.
-  Slow steps (Adjust, Reaction–diffusion, Stipple, Stroke order) wait for their **Run** button.
+  Slow steps (Reaction–diffusion, Stipple, Stroke order) wait for their **Run** button.
   While one runs, its **Run** button fills from the left to show how far it has got, and
   so does its box in the recipe strip. Click the busy button to stop it; the canvas stays
   as it was. Any other run that takes more than a second shows a bar over the canvas with

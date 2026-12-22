@@ -1,4 +1,4 @@
-import { blurPlane } from "@plotlab/engine";
+import { blurPlane, MIN_BLUR_SIGMA_PX } from "@plotlab/engine";
 
 /**
  * Adjust's filters. Each works on one plane of values in 0..1, never writes into its
@@ -28,20 +28,43 @@ export function toneCurve(brightness: number, contrast: number, gamma: number): 
   };
 }
 
+/**
+ * `blurPlane`, but still blurring where that stops (under MIN_BLUR_SIGMA_PX): two passes of a
+ * three-pixel kernel with the same spread, edges repeated. So a coarse drag preview still
+ * shows what a size of less than one of its pixels does.
+ */
+function blur(p: Float32Array, w: number, h: number, sigmaPx: number): Float32Array {
+  if (sigmaPx >= MIN_BLUR_SIGMA_PX) return blurPlane(p, w, h, sigmaPx);
+  const side = (sigmaPx * sigmaPx) / 4, mid = 1 - 2 * side;
+  let a = p;
+  for (let k = 0; k < 2; k++) {
+    const rows = new Float32Array(p.length), out = new Float32Array(p.length);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = y * w + x;
+        rows[i] = mid * a[i]! + side * (a[x > 0 ? i - 1 : i]! + a[x < w - 1 ? i + 1 : i]!);
+      }
+    }
+    for (let i = 0; i < p.length; i++) out[i] = mid * rows[i]! + side * (rows[i >= w ? i - w : i]! + rows[i + w < p.length ? i + w : i]!);
+    a = out;
+  }
+  return a;
+}
+
 /** Edge-preserving smoothing: a guided filter guided by the plane itself (He et al. 2010). */
 export function guidedFilter(p: Float32Array, w: number, h: number, sigmaPx: number, eps = EDGE_EPS): Float32Array {
   const n = p.length;
   const squares = new Float32Array(n);
   for (let i = 0; i < n; i++) squares[i] = p[i]! * p[i]!;
-  const m = blurPlane(p, w, h, sigmaPx);
-  const mm = blurPlane(squares, w, h, sigmaPx);
+  const m = blur(p, w, h, sigmaPx);
+  const mm = blur(squares, w, h, sigmaPx);
   const a = new Float32Array(n), b = new Float32Array(n);
   for (let i = 0; i < n; i++) {
     const variance = Math.max(0, mm[i]! - m[i]! * m[i]!);
     a[i] = variance / (variance + eps);
     b[i] = m[i]! - a[i]! * m[i]!;
   }
-  const ba = blurPlane(a, w, h, sigmaPx), bb = blurPlane(b, w, h, sigmaPx);
+  const ba = blur(a, w, h, sigmaPx), bb = blur(b, w, h, sigmaPx);
   const out = new Float32Array(n);
   for (let i = 0; i < n; i++) out[i] = ba[i]! * p[i]! + bb[i]!;
   return out;
@@ -49,7 +72,7 @@ export function guidedFilter(p: Float32Array, w: number, h: number, sigmaPx: num
 
 /** Unsharp mask: push each value away from the blurred plane. `amount` 1 = 100 %. */
 export function unsharp(p: Float32Array, w: number, h: number, sigmaPx: number, amount: number): Float32Array {
-  const blurred = blurPlane(p, w, h, sigmaPx);
+  const blurred = blur(p, w, h, sigmaPx);
   const out = new Float32Array(p.length);
   for (let i = 0; i < p.length; i++) out[i] = clamp01(p[i]! + amount * (p[i]! - blurred[i]!));
   return out;

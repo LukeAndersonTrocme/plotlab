@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Adjust: a new step that prepares the picture before it turns into ink (#223).** Brightness and Contrast up front; Gamma, Local contrast, Sharpen and Smooth under More settings. Put it before Dither, Stipple, Threshold or Separate CMYK. Colours are kept, and it changes nothing until you move a setting. It runs when you press Run.
+- **Adjust: a new step that prepares the picture before it turns into ink (#223).** Brightness and Contrast up front; Gamma, Local contrast, Sharpen and Smooth under More settings. Put it before Dither, Stipple, Threshold or Separate CMYK. Colours are kept, and it changes nothing until you move a setting.
 - **Centerline: smooth lines (#189).** With Simplify above 0, the pixel staircase of the traced skeleton is smoothed (each point moves at most half a working pixel), so lines run at their own angle instead of only at 0°, 45° and 90°, with fewer pen segments. Recipes saved before open with a note; Simplify 0 still gives the exact pixel trace. The *Turing pattern* preset now simplifies less (0.05 mm), so its curves stay round.
 - **Fill: Mixed by tone.** Pick a texture for each range of tones; when Levels changes the number of bands, each range of tones keeps its texture (Cycle directions and the Per-band spacing and angle rows still follow band numbers). The Mixed bands preset uses it.
 
