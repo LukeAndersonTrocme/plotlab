@@ -7,6 +7,8 @@ interface ParamBase {
   label: string;
   /** One-line tooltip. Long-form help lives in the step's help.md. */
   help: string;
+  /** Shown under More settings in the app; still validated and used like any other setting. */
+  advanced?: true;
   /**
    * Show (and validate) this param only when another param has one of these values and is itself shown,
    * or (with `orColumn`) when any row of a table has one of them in that column, unless `param`'s

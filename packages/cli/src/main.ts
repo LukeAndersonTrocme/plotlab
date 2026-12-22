@@ -60,7 +60,7 @@ function describe(def: StepDefinition): string {
     const orRow = w?.orColumn ? ` or any ${tableRowLabel(def, w.orColumn.param)}'s ${w.orColumn.column} = ${w.equals.join("/")}${w.orColumn.ignoredWhen ? ` (not when ${w.param} = ${w.orColumn.ignoredWhen.join("/")})` : ""}` : "";
     const orRng = w?.orRanges ? ` or any of ${w.orRanges}'s values = ${w.equals.join("/")}` : "";
     const cond = w ? `  (only when ${w.param} = ${w.equals.join("/")}${orRow}${orRng})` : "";
-    lines.push(`  ${k}  [${range}]  default ${JSON.stringify(d.default)}${cond}`, `      ${d.help}`);
+    lines.push(`  ${k}  [${range}]  default ${JSON.stringify(d.default)}${d.advanced ? "  (more settings)" : ""}${cond}`, `      ${d.help}`);
   }
   return lines.join("\n");
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { ParamDecls } from "@plotlab/engine";
 import { createRegistry } from "@plotlab/steps";
 import { splitSettings } from "../src/settings.ts";
 
@@ -25,6 +26,13 @@ describe("step settings: main first, More settings folded", () => {
     expect(main).toContain("textureRanges");
     expect(more).not.toContain("textureRanges");
     expect(splitSettings({ r: { type: "ranges", label: "R", help: "", options: [{ value: "a", label: "A" }], default: [{ to: 1, value: "a" }] } }).main).toEqual(["r"]);
+  });
+
+  it("folds params marked advanced, in declaration order (#223)", () => {
+    const num = () => ({ type: "number" as const, label: "N", help: "", min: 0, max: 1, default: 0 });
+    const enumP = () => ({ type: "enum" as const, label: "E", help: "", options: [{ value: "a", label: "A" }], default: "a" });
+    const decls: ParamDecls = { a: num(), b: { ...num(), advanced: true }, c: num(), d: { ...enumP(), advanced: true } };
+    expect(splitSettings(decls)).toEqual({ main: ["a", "c"], more: ["b", "d"] });
   });
 
   it("a step with only main settings has nothing to fold", () => {
