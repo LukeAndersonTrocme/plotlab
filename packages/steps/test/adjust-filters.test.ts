@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createRng } from "@plotlab/engine";
-import { applyLightness, guidedFilter, localContrast, toneValue, unsharp } from "../src/adjust/filters.ts";
+import { applyLightness, guidedFilter, localContrast, toneCurve, unsharp } from "../src/adjust/filters.ts";
 
 const plane = (w: number, h: number, f: (x: number, y: number) => number) => Float32Array.from({ length: w * h }, (_, i) => f(i % w, Math.floor(i / w)));
 const mean = (a: Float32Array) => a.reduce((s, v) => s + v, 0) / a.length;
@@ -10,22 +10,22 @@ const std = (a: Float32Array) => {
 };
 const maxDiff = (a: Float32Array, b: Float32Array) => a.reduce((m, v, i) => Math.max(m, Math.abs(v - b[i]!)), 0);
 
-describe("toneValue", () => {
+describe("toneCurve", () => {
   it("brightness adds, contrast stretches around middle grey, gamma above 1 lightens", () => {
-    expect(toneValue(0.5, 20, 0, 1)).toBeCloseTo(0.7, 6);
-    expect(toneValue(0.6, 0, 50, 1)).toBeCloseTo(0.7, 6);
-    expect(toneValue(0.25, 0, 0, 2)).toBeCloseTo(0.5, 6);
+    expect(toneCurve(20, 0, 1)(0.5)).toBeCloseTo(0.7, 6);
+    expect(toneCurve(0, 50, 1)(0.6)).toBeCloseTo(0.7, 6);
+    expect(toneCurve(0, 0, 2)(0.25)).toBeCloseTo(0.5, 6);
   });
 
-  it("applies brightness before contrast", () => expect(toneValue(0.5, 10, 50, 1)).toBeCloseTo(0.7, 6));
+  it("applies brightness before contrast", () => expect(toneCurve(10, 50, 1)(0.5)).toBeCloseTo(0.7, 6));
 
   it("stays in 0..1", () => {
-    expect(toneValue(0.5, 100, 0, 1)).toBe(1);
-    expect(toneValue(0.5, -100, 0, 1)).toBe(0);
+    expect(toneCurve(100, 0, 1)(0.5)).toBe(1);
+    expect(toneCurve(-100, 0, 1)(0.5)).toBe(0);
   });
 
   it("gives back exactly the same number at the defaults", () => {
-    for (const v of [0, 0.123456789, 1]) expect(toneValue(v, 0, 0, 1)).toBe(v);
+    for (const v of [0, 0.123456789, 1]) expect(toneCurve(0, 0, 1)(v)).toBe(v);
   });
 });
 

@@ -11,6 +11,7 @@ export const STAGES: StageKind[] = ["image", "layers", "geometry", "plot"];
 
 /** A small sign per step, beside its name. Steps without one get a dot. */
 const ICONS: Record<string, string> = {
+  adjust: "☼",
   tone: "◐",
   threshold: "◑",
   levels: "≡",

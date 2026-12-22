@@ -14,15 +14,18 @@ export const EDGE_EPS = 0.01;
 const NEAR_BLACK = 1e-3;
 
 /**
- * One value through Brightness (%), then Contrast (%), then Gamma. A setting that does
+ * The tone curve: Brightness (%), then Contrast (%), then Gamma. A setting that does
  * nothing is skipped, so at 0, 0 and 1 the very same number comes back.
  */
-export function toneValue(v: number, brightness: number, contrast: number, gamma: number): number {
-  let t = v;
-  if (brightness !== 0) t = clamp01(t + brightness / 100);
-  if (contrast !== 0) t = clamp01((t - 0.5) * 2 ** (contrast / 50) + 0.5);
-  if (gamma !== 1) t = t ** (1 / gamma);
-  return t;
+export function toneCurve(brightness: number, contrast: number, gamma: number): (v: number) => number {
+  const shift = brightness / 100, steepness = 2 ** (contrast / 50), power = 1 / gamma;
+  return (v) => {
+    let t = v;
+    if (brightness !== 0) t = clamp01(t + shift);
+    if (contrast !== 0) t = clamp01((t - 0.5) * steepness + 0.5);
+    if (gamma !== 1) t = t ** power;
+    return t;
+  };
 }
 
 /** Edge-preserving smoothing: a guided filter guided by the plane itself (He et al. 2010). */
