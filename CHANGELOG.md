@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Centerline: smooth lines (#189).** With Simplify above 0, the pixel staircase of the traced skeleton is smoothed (each point moves at most half a working pixel), so lines run at their own angle instead of only at 0°, 45° and 90°, with fewer pen segments. Recipes saved before open with a note; Simplify 0 still gives the exact pixel trace.
 - **Fill: Mixed by tone.** Pick a texture for each range of tones; when Levels changes the number of bands, each range of tones keeps its texture (Cycle directions and the Per-band spacing and angle rows still follow band numbers). The Mixed bands preset uses it.
 
 ## 0.1.0 (2026-11-27)

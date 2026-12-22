@@ -11,7 +11,11 @@ technical-pen lettering…).
 - **Minimum length:** strokes shorter than this are dropped. Raise it if the plot is full of
   tiny ticks from dust or noise.
 - **Simplify:** how much small wiggles are straightened. More simplify means fewer pen
-  segments, so faster and smoother plots, but less detail.
+  segments, so faster and smoother plots, but less detail. Above 0 the line is also
+  smoothed first: a skeleton followed pixel by pixel can only step sideways, up or
+  diagonally, so a gentle curve comes out as a little staircase. The steps are averaged out
+  (no point moves more than half a working pixel), so lines run at their own angle and
+  curves stay round. Set it to 0 for the exact pixel trace.
 - **Spur length:** shrinking a shape to its skeleton leaves little side twigs, where a bump
   or a corner of the shape gets its own short branch. Twigs shorter than this that end in a
   loose tip are trimmed, so the main line runs through in one stroke instead of being broken

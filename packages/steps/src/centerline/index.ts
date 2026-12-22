@@ -169,17 +169,71 @@ export function simplify(pts: Position[], tol: number): Position[] {
 
 const length = (p: Position[]) => p.reduce((s, q, i) => (i ? s + Math.hypot(q[0] - p[i - 1]![0], q[1] - p[i - 1]![1]) : 0), 0);
 
-/** Trace one 0/1 mask laid over `frame` into strokes in paper mm. */
+/**
+ * How far along a traced line, in skeleton pixels, the staircase is averaged out (#189): the
+ * width of the Gaussian. Wide enough to iron a 1-in-5 staircase flat, narrow enough that a
+ * tight bend keeps its shape.
+ */
+export const STAIR_SIGMA_PX = 2;
+/** The most a point may move off its skeleton pixel while the staircase is smoothed. */
+export const STAIR_MAX_SHIFT_PX = 0.5;
+
+/**
+ * Smooth a traced pixel line (#189). A skeleton followed pixel by pixel only steps at 0°, 45°
+ * and 90°, so a gentle slope or curve comes out as a staircase. Each point becomes a Gaussian
+ * average of its neighbours along the line, then is pulled back to at most `maxShift` from its
+ * own pixel, so the line never leaves the skeleton by more than that. Open lines keep both
+ * ends exactly (the window narrows towards them), so strokes that meet at a junction or end
+ * at a tip still meet and end there. A closed loop (`closed`, first point repeated last) is
+ * smoothed all the way round and stays closed.
+ */
+export function smoothTrace(pts: Position[], closed: boolean, sigma = STAIR_SIGMA_PX, maxShift = STAIR_MAX_SHIFT_PX): Position[] {
+  const n = closed ? pts.length - 1 : pts.length;
+  if (!(sigma > 0) || n < 3) return pts;
+  const K = Math.ceil(3 * sigma);
+  const wt = Array.from({ length: K + 1 }, (_, k) => Math.exp(-(k * k) / (2 * sigma * sigma)));
+  const out: Position[] = [];
+  for (let i = 0; i < n; i++) {
+    const r = closed ? Math.min(K, Math.floor((n - 1) / 2)) : Math.min(K, i, n - 1 - i);
+    let sx = 0, sy = 0, sw = 0;
+    for (let k = -r; k <= r; k++) {
+      const q = pts[closed ? (((i + k) % n) + n) % n : i + k]!;
+      const c = wt[Math.abs(k)]!;
+      sx += c * q[0];
+      sy += c * q[1];
+      sw += c;
+    }
+    const [px, py] = pts[i]!;
+    let dx = sx / sw - px, dy = sy / sw - py;
+    const d = Math.hypot(dx, dy);
+    if (d > maxShift) (dx *= maxShift / d), (dy *= maxShift / d);
+    out.push([px + dx, py + dy]);
+  }
+  if (closed) out.push(out[0]!);
+  return out;
+}
+
+/**
+ * Trace one 0/1 mask laid over `frame` into strokes in paper mm. With Simplify (`tolMm`) above
+ * 0 the pixel staircase is smoothed first (within half a pixel, see `smoothTrace`); at 0 the
+ * strokes run through the skeleton's pixel centres exactly.
+ */
 export function centerlineMask(
   mask: Uint8Array, w: number, h: number, frame: Frame, minLengthMm: number, tolMm: number, spurMm = 0,
 ): LineFeature[] {
   const skel = pruneSpurs(thin(mask, w, h), w, h, spurMm / (frame.widthMm / w));
   const out: LineFeature[] = [];
   for (const ids of traceSkeleton(skel, w, h)) {
-    let pts: Position[] = ids.map((i) => {
+    let px: Position[] = ids.map((i) => {
       const x = i % w;
-      return pxToMm(frame, w, h, x, (i - x) / w);
+      return [x, (i - x) / w];
     });
+    if (tolMm > 0) {
+      // A loop of its own (not one that starts and ends at a junction) is smoothed all round.
+      const closed = ids.length > 3 && ids[0] === ids[ids.length - 1] && neighbours(skel, w, h, ids[0]!).length === 2;
+      px = smoothTrace(px, closed);
+    }
+    let pts: Position[] = px.map(([x, y]) => pxToMm(frame, w, h, x, y));
     pts = simplify(pts, tolMm);
     if (length(pts) < minLengthMm) continue; // also drops 1–2 pixel specks
     out.push({ type: "Feature", geometry: { type: "LineString", coordinates: pts }, properties: {} });
@@ -192,7 +246,7 @@ const SPUR_DEFAULT = 2;
 
 export const centerline = defineStep({
   id: "centerline",
-  version: 3,
+  version: 4,
   title: "Centerline",
   summary: "Draw one stroke down the middle of each shape, like tracing it with a single pen line.",
   input: "layers",
@@ -246,9 +300,11 @@ export const centerline = defineStep({
   migrate: (params, from, scope) => ({
     // Spur trimming arrived in v3; older recipes keep their exact output with it off.
     // Per-layer overrides inherit it from the step, so they stay as the user wrote them.
-    params: scope === "layer" ? params : { ...params, spurLength: 0 },
+    params: from >= 3 || scope === "layer" ? params : { ...params, spurLength: 0 },
     note:
       (from < 2 ? "Minimum length and Simplify are now in mm on the paper (they were source pixels). Check the result. " : "") +
-      "New Spur length slider (trims short side twigs) is set to 0 so the output is unchanged; raise it to clean up stroke ends.",
+      (from < 3 ? "New Spur length slider (trims short side twigs) is set to 0 so the output is unchanged; raise it to clean up stroke ends. " : "") +
+      // v4 (#189): the pixel staircase is smoothed when Simplify is above 0.
+      "Lines are now smoothed instead of stepping pixel by pixel (they move at most half a working pixel); set Simplify to 0 for the exact pixel trace.",
   }),
 });
