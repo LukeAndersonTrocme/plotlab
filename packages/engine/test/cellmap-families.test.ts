@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { CellDitherOptions, Frame, PatternName, Position, TilingName } from "../src/index.ts";
 import { makeCellMap, MAX_CELLS, PATTERNS, placeDiscs, spacedThousands, TILINGS } from "../src/index.ts";
 import { polygonArea, polygonCentroid } from "../src/cellmap/geometry.ts";
-import { ripplesFrom, stack, target } from "../src/cellmap/families/stacked.ts";
+import { mixed, ripples, ripplesFrom, rings, spirals, squares, stack, target, triangles, waves } from "../src/cellmap/families/stacked.ts";
 import { penroseRhombs } from "../src/cellmap/families/aperiodic.ts";
 import { jigsaw, lTromino, plus, quadtree } from "../src/cellmap/families/irregular.ts";
 import { expectCover } from "./helpers/cover.ts";
@@ -369,6 +369,41 @@ describe("stacked patterns", () => {
     }
     const h = paper.ripples.half;
     check("ripples", near(ripplesFrom(paper.ripples.centres, 19, 19, [-h, -h, h, h])), paper.ripples);
+  }, 30_000);
+
+  it("given the frame, a stack and the ripples keep the same cells that meet it, in the same order (#183)", () => {
+    const paper = JSON.parse(readFileSync(new URL("./fixtures/stacked-targets.json", import.meta.url), "utf8")) as {
+      stacks: Record<string, { targets: [number, number, "circle" | "square" | "triangle" | "spiral", number, number][] }>;
+      ripples: { centres: [number, number][]; half: number };
+    };
+    const fx = 9, fy = 4;
+    const meets = (c: Position[]) => c.some(([x]) => x > -fx) && c.some(([x]) => x < fx) && c.some(([, y]) => y > -fy) && c.some(([, y]) => y < fy);
+    for (const [name, { targets }] of Object.entries(paper.stacks)) {
+      const ts = () => targets.map(([x, y, shape, k, turn], i) => target(x, y, shape, k, turn, shape === "spiral" && i % 2 === 1));
+      const all = stack(ts(), 30, 30), framed = stack(ts(), 30, 30, [fx, fy]);
+      expect(framed.length, name).toBeLessThan(all.length);
+      expect(framed.filter(meets), name).toEqual(all.filter(meets));
+    }
+    const h = paper.ripples.half;
+    const all = ripplesFrom(paper.ripples.centres, 19, 19, [-h, -h, h, h]), framed = ripplesFrom(paper.ripples.centres, 19, 19, [-h, -h, h, h], [fx, fy]);
+    expect(framed.length).toBeLessThan(all.length);
+    expect(framed.filter(meets)).toEqual(all.filter(meets));
+  }, 30_000);
+
+  it("each stacked builder's tiles are its own, no point shared, so fitToFrame may scale them in place (#183)", () => {
+    const builders = { rings, waves, squares, triangles, spirals, mixed, ripples };
+    for (const [name, build] of Object.entries(builders)) {
+      const b = build(30, 1, [20, 8]), seen = new Set<Position>();
+      let shared = 0;
+      for (const t of b.tiles) {
+        for (const p of t) {
+          if (seen.has(p)) shared++;
+          else seen.add(p);
+        }
+      }
+      expect(b.fresh, name).toBe(true);
+      expect(shared, name).toBe(0);
+    }
   }, 30_000);
 
   it("waves match the paper fixture exactly", () => {
