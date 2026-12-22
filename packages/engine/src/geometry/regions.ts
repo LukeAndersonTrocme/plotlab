@@ -9,7 +9,8 @@
  * Steps:
  * 1. Snap every point to an integer grid of `snapMm` and clip to the frame, so equal circles and shared edges coincide.
  * 2. Node: find all crossings with a uniform bucket grid, then snap-round, splitting each segment at every "hot pixel"
- *    (endpoint or rounded crossing) it passes through. Orientation tests are exact on the integer grid.
+ *    (endpoint or rounded crossing) it passes through. Orientation tests are exact on the integer grid. A line end
+ *    that snapping moved just off the line it stops on is joined to it (`joinLineEnds`).
  * 3. Build a half-edge graph, prune dangling chains and bridges, and walk each face by taking the next edge clockwise.
  *    A walk that comes back to a vertex is cut there into simple rings.
  * 4. Islands (separate components) become holes of the face round them, found by a ray cast to the left.
@@ -46,9 +47,9 @@ export function findRegions(curves: Curve[], opts: FindRegionsOptions = {}): Reg
   const q = (v: number) => Math.round(v * scale);
   const out = whole ? (i: number) => i / scale : (i: number) => i * snap;
 
-  const segs = collectSegments(curves, q, opts.frame);
+  const { segs, lineEnd } = collectSegments(curves, q, opts.frame);
   if (segs.n === 0) return [];
-  const nodes = node(segs);
+  const nodes = node(segs, lineEnd);
   const graph = faces(nodes);
   return assemble(graph, out, (opts.minArea ?? 0) * scale * scale);
 }
@@ -56,8 +57,13 @@ export function findRegions(curves: Curve[], opts: FindRegionsOptions = {}): Reg
 // ---------------------------------------------------------------------------------------------------------------
 // 1. Segments on the integer grid
 
-function collectSegments(curves: Curve[], q: (v: number) => number, frame: Frame | undefined): F64Buf {
+/**
+ * The snapped, clipped segments, four numbers each, and per segment which of its ends is an end of an open curve (bit
+ * 0: its start, bit 1: its end), for joining line ends to the lines they stop on.
+ */
+function collectSegments(curves: Curve[], q: (v: number) => number, frame: Frame | undefined): { segs: F64Buf; lineEnd: Uint8Array } {
   const segs = new F64Buf(1024);
+  let lineEnd = new Uint8Array(256), flag = 0;
   let fx0 = 0, fy0 = 0, fx1 = 0, fy1 = 0;
   if (frame) {
     fx0 = q(frame.xMm);
@@ -67,6 +73,13 @@ function collectSegments(curves: Curve[], q: (v: number) => number, frame: Frame
   }
   const push = (x0: number, y0: number, x1: number, y1: number) => {
     if (x0 === x1 && y0 === y1) return;
+    const k = segs.n >> 2;
+    if (k === lineEnd.length) {
+      const b = new Uint8Array(2 * k);
+      b.set(lineEnd);
+      lineEnd = b;
+    }
+    lineEnd[k] = flag;
     segs.push(x0);
     segs.push(y0);
     segs.push(x1);
@@ -95,6 +108,9 @@ function collectSegments(curves: Curve[], q: (v: number) => number, frame: Frame
     }
     const clampX = (v: number) => Math.min(fx1, Math.max(fx0, Math.round(v)));
     const clampY = (v: number) => Math.min(fy1, Math.max(fy0, Math.round(v)));
+    // A clipped end lies on the frame, not at the curve's end.
+    if (t0 > 0) flag &= 2;
+    if (t1 < 1) flag &= 1;
     const ax = t0 > 0 ? clampX(x0 + t0 * dx) : x0, ay = t0 > 0 ? clampY(y0 + t0 * dy) : y0;
     const bx = t1 < 1 ? clampX(x0 + t1 * dx) : x1, by = t1 < 1 ? clampY(y0 + t1 * dy) : y1;
     push(ax, ay, bx, by);
@@ -105,12 +121,16 @@ function collectSegments(curves: Curve[], q: (v: number) => number, frame: Frame
     if (n < 2) continue;
     let px = q(pts[0]![0]), py = q(pts[0]![1]);
     const sx = px, sy = py;
+    const ex = q(pts[n - 1]![0]), ey = q(pts[n - 1]![1]);
     for (let i = 1; i < n; i++) {
       const x = q(pts[i]![0]), y = q(pts[i]![1]);
+      // An open curve's ends, wherever they come in its segments (a first or last segment may snap to nothing).
+      flag = c.closed ? 0 : (px === sx && py === sy ? 1 : 0) | (x === ex && y === ey ? 2 : 0);
       add(px, py, x, y);
       px = x;
       py = y;
     }
+    flag = 0;
     if (c.closed) add(px, py, sx, sy);
   }
   if (frame) {
@@ -119,7 +139,7 @@ function collectSegments(curves: Curve[], q: (v: number) => number, frame: Frame
     push(fx1, fy1, fx0, fy1);
     push(fx0, fy1, fx0, fy0);
   }
-  return segs;
+  return { segs, lineEnd };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -135,7 +155,7 @@ interface Noded {
   grid: Grid;
 }
 
-function node(segs: F64Buf): Noded {
+function node(segs: F64Buf, lineEnd: Uint8Array): Noded {
   const S = segs.a;
   const n = segs.n / 4;
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -222,6 +242,8 @@ function node(segs: F64Buf): Noded {
     }
   }
 
+  joinLineEnds(S, n, lineEnd, grid, segCells, hot, { seg: spSeg, x: spX, y: spY }, split);
+
   // Cut each segment at its split points, in order along it.
   const counts = new Int32Array(n + 1);
   for (let k = 0; k < spSeg.n; k++) counts[spSeg.a[k]! + 1]!++;
@@ -283,22 +305,86 @@ function node(segs: F64Buf): Noded {
   return { vx: hx.slice(0, V), vy: hy.slice(0, V), eu: eu.a.slice(0, eu.n), ev: ev.a.slice(0, ev.n), grid };
 }
 
-/** Whether segment a→b meets the open unit square centred on pixel p. */
-function hitsPixel(ax: number, ay: number, bx: number, by: number, px: number, py: number): boolean {
+/**
+ * T-junctions (#178). A line meant to end on another line (a cut end, say) ends at a point worked out in floating
+ * point. Snapping moves that end, and the two ends of the line it should lie on, by up to half a grid step in x and in
+ * y, so the snapped end can sit up to one step off the snapped line: outside the unit square snap rounding tests. Then
+ * nothing splits the line there, the end dangles, the pruning removes it, and two faces that should be apart merge.
+ *
+ * So a line end whose pixel no segment passes through (and where no line merely bends) is joined to every
+ * segment that comes within one step of it in x and y (the most the snapping can have moved them apart): each is split
+ * there, just as snap rounding splits a segment at a hot pixel it passes (so a line drawn twice is split twice). The segments ending there, and those that share their other
+ * end, are not candidates, so a line never joins itself one segment on. Lookups use the noding's bucket grid.
+ */
+function joinLineEnds(
+  S: Float64Array,
+  n: number,
+  lineEnd: Uint8Array,
+  grid: Grid,
+  segCells: { start: Int32Array; items: Int32Array },
+  hot: PointIndex,
+  sp: { seg: I32Buf; x: F64Buf; y: F64Buf },
+  split: (s: number, x: number, y: number) => void,
+): void {
+  const H = hot.size;
+  // Per vertex: 1 = a line ends here, 2 = a line only bends here, 4 = a segment passes through it.
+  const kind = new Uint8Array(H);
+  for (let i = 0; i < 2 * n; i++) kind[hot.find(S[2 * i]!, S[2 * i + 1]!)]! |= (lineEnd[i >> 1]! >> (i & 1)) & 1 ? 1 : 2;
+  for (let k = 0; k < sp.seg.n; k++) {
+    const s = sp.seg.a[k]!, px = sp.x.a[k]!, py = sp.y.a[k]!;
+    if ((px === S[4 * s] && py === S[4 * s + 1]) || (px === S[4 * s + 2] && py === S[4 * s + 3])) continue;
+    kind[hot.find(px, py)]! |= 4;
+  }
+  const cells = new I32Buf(16), others: number[] = [];
+  for (let v = 0; v < H; v++) {
+    if (kind[v] !== 1) continue;
+    const px = hot.xs[v]!, py = hot.ys[v]!;
+    cells.n = 0;
+    grid.cellsOfBox(px - 1, py - 1, px + 1, py + 1, cells);
+    // The far ends of the segments that end here.
+    others.length = 0;
+    for (let k = 0; k < cells.n; k++) {
+      const c = cells.a[k]!;
+      for (let i = segCells.start[c]!, e = segCells.start[c + 1]!; i < e; i++) {
+        const s = segCells.items[i]!;
+        if (S[4 * s] === px && S[4 * s + 1] === py) others.push(S[4 * s + 2]!, S[4 * s + 3]!);
+        else if (S[4 * s + 2] === px && S[4 * s + 3] === py) others.push(S[4 * s]!, S[4 * s + 1]!);
+      }
+    }
+    for (let k = 0; k < cells.n; k++) {
+      const c = cells.a[k]!;
+      for (let i = segCells.start[c]!, e = segCells.start[c + 1]!; i < e; i++) {
+        const s = segCells.items[i]!;
+        const ax = S[4 * s]!, ay = S[4 * s + 1]!, bx = S[4 * s + 2]!, by = S[4 * s + 3]!;
+        if (!hitsPixel(ax, ay, bx, by, px, py, 1)) continue;
+        if ((ax === px && ay === py) || (bx === px && by === py)) continue;
+        let near = false;
+        for (let j = 0; j < others.length && !near; j += 2) {
+          near = (ax === others[j] && ay === others[j + 1]) || (bx === others[j] && by === others[j + 1]);
+        }
+        // A segment in several of the cells is split more than once at the same point, which the cutting ignores.
+        if (!near) split(s, px, py);
+      }
+    }
+  }
+}
+
+/** Whether segment a→b meets the open square of half-width `h` (default: the unit square) centred on pixel p. */
+function hitsPixel(ax: number, ay: number, bx: number, by: number, px: number, py: number, h = 0.5): boolean {
   const x0 = ax - px, y0 = ay - py, dx = bx - ax, dy = by - ay;
   let t0 = 0, t1 = 1;
   if (dx === 0) {
-    if (!(Math.abs(x0) < 0.5)) return false;
+    if (!(Math.abs(x0) < h)) return false;
   } else {
-    let ta = (-0.5 - x0) / dx, tb = (0.5 - x0) / dx;
+    let ta = (-h - x0) / dx, tb = (h - x0) / dx;
     if (ta > tb) [ta, tb] = [tb, ta];
     if (ta > t0) t0 = ta;
     if (tb < t1) t1 = tb;
   }
   if (dy === 0) {
-    if (!(Math.abs(y0) < 0.5)) return false;
+    if (!(Math.abs(y0) < h)) return false;
   } else {
-    let ta = (-0.5 - y0) / dy, tb = (0.5 - y0) / dy;
+    let ta = (-h - y0) / dy, tb = (h - y0) / dy;
     if (ta > tb) [ta, tb] = [tb, ta];
     if (ta > t0) t0 = ta;
     if (tb < t1) t1 = tb;
