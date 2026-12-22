@@ -27,15 +27,19 @@ Atkinson's variant on the original Macintosh (1984)… --> *To be written with b
   - *Sierra*, *Two-row Sierra* and *Sierra Lite* are a family running from wide and soft
     (Sierra, three rows) to narrow and quick. Sierra Lite hands the error to just three
     neighbours and looks close to Floyd–Steinberg.
-  - *Ostromoukhov* changes how the error is shared out according to the tone, so the
-    mid-greys lose the regular textures and chains Floyd–Steinberg leaves. Even grain.
+  - *Ostromoukhov* changes how the error is shared out according to the tone, which
+    breaks up some of the repeating patterns Floyd–Steinberg leaves at particular greys.
+    Smooth, even grain.
   - *Riemersma (Hilbert curve)* passes the error along a winding curve that fills the
-    picture in small loops, remembering the last few dots. The grain has no rows or
-    diagonals.
+    picture in small loops, remembering the last few dots. The grain is less directional,
+    with no long rows or diagonals. As in Riemersma's published method, very light tones
+    (below about 8%) come out as bare paper and very dark ones (above about 92%) as solid
+    ink, much as Atkinson can blow out.
   - *Ordered (Bayer)* compares each dot to a fixed repeating tile of levels. A regular
     cross-hatch texture, the same everywhere, with no grain.
   - *Ordered (clustered dot)* is ordered too, but the tile grows dots outwards from centres,
-    like a newspaper halftone screen set at 45°. Round dots that swell with the tone.
+    like a newspaper halftone screen set at 45°. Round dots that swell with the tone. Best at
+    8 × 8 and 16 × 16.
   - *Random* gives each dot its own random threshold. Grainy like film, with clumps and
     gaps.
   - *Blue noise* is random too, but spreads the dots as evenly as it can: no clumps, no

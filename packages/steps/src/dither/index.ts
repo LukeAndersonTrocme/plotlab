@@ -1,4 +1,4 @@
-import { createRng, defineStep, hilbertD2xy, luminance, OFFSET_KERNELS, seedParam, type Layers, type OffsetKernelName } from "@plotlab/engine";
+import { createRng, defineStep, luminance, OFFSET_KERNELS, seedParam, type Layers, type OffsetKernelName } from "@plotlab/engine";
 import { OSTROMOUKHOV } from "./ostromoukhov.ts";
 import { help } from "../help.generated.ts";
 
@@ -28,7 +28,7 @@ const clusteredCache = new Map<number, number[]>();
  * per tile, at (0,0) and (n/2, n/2), wrapping around the tile edges. Cells are ranked by
  * toroidal distance to the nearer centre, nearest first. Ties go by angle around that centre
  * (`Math.atan2(dy, dx)` of the wrapped signed offset, smallest first). The ring starts just
- * above-left of the centre, near -π, and turns counter-clockwise as seen in the image (the
+ * above-left of the centre, near -π, and turns clockwise as seen in the image (the
  * cell directly left, at +π, sorts last), then by cell index.
  */
 export function clusteredDotMatrix(n: number): number[] {
@@ -128,16 +128,37 @@ export function blueNoiseTile(seed: number, size = BLUE_SIZE): Uint16Array {
   return rank;
 }
 
-/** Cell indices of a `w`×`h` grid in Hilbert-curve order, on the smallest 2^k square that covers the grid. */
+let walkCache: { key: string; walk: Uint32Array } | undefined;
+
+/**
+ * Cell indices of a `w`×`h` grid in Hilbert-curve order (the curve laid over the smallest 2^k square that covers
+ * the grid, same orientation as `hilbertD2xy`). Quadrants lying wholly outside the grid are skipped, so the cost
+ * follows w×h rather than the covering square. The last result is cached; treat it as read-only.
+ */
 export function hilbertWalk(w: number, h: number): Uint32Array {
+  const key = `${w}x${h}`;
+  if (walkCache?.key === key) return walkCache.walk;
   let k = 0;
   while (2 ** k < Math.max(w, h)) k++;
   const walk = new Uint32Array(w * h);
   let n = 0;
-  for (let d = 0, total = 4 ** k; d < total; d++) {
-    const [x, y] = hilbertD2xy(k, d);
-    if (x < w && y < h) walk[n++] = y * w + x;
-  }
+  // A square of side `size` maps local (lx, ly) to the grid as X = xx*lx + xy*ly + x0, Y = yx*lx + yy*ly + y0.
+  const visit = (size: number, xx: number, xy: number, x0: number, yx: number, yy: number, y0: number): void => {
+    const xEnd = x0 + (xx + xy) * (size - 1), yEnd = y0 + (yx + yy) * (size - 1);
+    if (Math.min(x0, xEnd) >= w || Math.min(y0, yEnd) >= h) return;
+    if (size === 1) {
+      walk[n++] = y0 * w + x0;
+      return;
+    }
+    const s = size / 2;
+    // Quadrant 0: (ly, lx). Quadrant 1: (lx, ly + s). Quadrant 2: (lx + s, ly + s). Quadrant 3: (2s-1-ly, s-1-lx).
+    visit(s, xy, xx, x0, yy, yx, y0);
+    visit(s, xx, xy, x0 + xy * s, yx, yy, y0 + yy * s);
+    visit(s, xx, xy, x0 + (xx + xy) * s, yx, yy, y0 + (yx + yy) * s);
+    visit(s, -xy, -xx, x0 + (xx + xy) * (s - 1) + xx * s, -yy, -yx, y0 + (yx + yy) * (s - 1) + yx * s);
+  };
+  visit(2 ** k, 1, 0, 0, 0, 1, 0);
+  walkCache = { key, walk };
   return walk;
 }
 
@@ -234,7 +255,7 @@ export const dither = defineStep({
     method: {
       type: "enum",
       label: "Method",
-      help: "Error diffusion passes each dot's rounding error on to its neighbours: Floyd–Steinberg gives fine grain, Atkinson cleaner highlights, the wider ones (Jarvis–Judice–Ninke, Stucki, Burkes, the Sierras) a softer grain, Ostromoukhov an even one, Riemersma follows a winding curve so there are no rows. Ordered (Bayer) gives a regular cross-hatch; clustered dot grows round dots like a newspaper halftone. Random and blue noise scatter the dots, with a seed.",
+      help: "Error diffusion passes each dot's rounding error on to its neighbours: Floyd–Steinberg gives fine grain, Atkinson cleaner highlights, the wider ones (Jarvis–Judice–Ninke, Stucki, Burkes, the Sierras) a softer grain, Ostromoukhov an even one, Riemersma follows a winding curve so there are no long rows (its very light tones, below about 8%, come out as bare paper and very dark ones, above about 92%, as solid ink). Ordered (Bayer) gives a regular cross-hatch; clustered dot grows round dots like a newspaper halftone. Random and blue noise scatter the dots, with a seed.",
       options: [
         { value: "floyd-steinberg", label: "Floyd–Steinberg" },
         { value: "atkinson", label: "Atkinson" },

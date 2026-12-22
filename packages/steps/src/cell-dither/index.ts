@@ -116,7 +116,7 @@ export const cellDither = defineStep({
     squareKernel: {
       type: "enum",
       label: "How error is passed on",
-      help: "Floyd–Steinberg and Atkinson are the classic recipes for square pixels; Jarvis–Judice–Ninke, Stucki, Burkes and the three Sierras spread the error wider, from soft to quick. 'By shape' works out the neighbours from the cells' touching edges, as the other shapes do. Ostromoukhov (its weights change with the tone, which a fixed recipe cannot see) and Riemersma (it walks a Hilbert curve) are not offered; for the nearest thing, set Visit order to Hilbert curve.",
+      help: "Floyd–Steinberg and Atkinson are the classic recipes for square pixels; Jarvis–Judice–Ninke, Stucki, Burkes and the three Sierras spread the error wider, from wide and soft to narrow and quick. 'By shape' works out the neighbours from the cells' touching edges, as the other shapes do. Ostromoukhov (its weights change with the tone, which a fixed recipe cannot see) and Riemersma (it walks a Hilbert curve) are not offered; for the nearest thing, set Visit order to Hilbert curve.",
       options: [
         { value: "floyd-steinberg", label: "Floyd–Steinberg" },
         { value: "atkinson", label: "Atkinson" },
@@ -178,7 +178,7 @@ export const cellDither = defineStep({
     weights: {
       type: "enum",
       label: "Error shares",
-      help: "Experimental. How each cell's error is split among its neighbours. 'By shared edge' is the default because it was the most even choice across pictures, weighting by the length of edge two cells share (Alliez et al. 2003). 'By shape' is the earlier default. On squares with Floyd–Steinberg or Atkinson, both keep that classic kernel. 'Distance falloff' weights by distance (Alexa & Kyprianidis 2015). 'None' passes no error on, so every cell is simply rounded on its own.",
+      help: "Experimental. How each cell's error is split among its neighbours. 'By shared edge' is the default because it was the most even choice across pictures, weighting by the length of edge two cells share (Alliez et al. 2003). 'By shape' is the earlier default. On squares, any of the square recipes (Floyd–Steinberg, Atkinson and the others) keeps its classic weights under both. 'Distance falloff' weights by distance (Alexa & Kyprianidis 2015). 'None' passes no error on, so every cell is simply rounded on its own.",
       options: [
         { value: "shape", label: "By shape" },
         { value: "edge", label: "By shared edge" },

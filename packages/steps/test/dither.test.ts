@@ -237,6 +237,19 @@ describe("Riemersma", () => {
     }
   });
 
+  it("matches the plain curve enumeration, skipping cells outside the grid", () => {
+    for (const [w, h] of [[13, 7], [1, 9], [33, 2], [64, 64], [1, 1], [5, 100]] as const) {
+      let k = 0;
+      while (2 ** k < Math.max(w, h)) k++;
+      const expected: number[] = [];
+      for (let d = 0; d < 4 ** k; d++) {
+        const [x, y] = hilbertD2xy(k, d);
+        if (x < w && y < h) expected.push(y * w + x);
+      }
+      expect(Array.from(hilbertWalk(w, h))).toEqual(expected);
+    }
+  });
+
   it("hilbertD2xy inverts hilbertIndex for k = 3", () => {
     for (let d = 0; d < 64; d++) {
       const [x, y] = hilbertD2xy(3, d);
