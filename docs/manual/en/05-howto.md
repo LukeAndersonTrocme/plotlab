@@ -190,10 +190,10 @@ gives you one .zip file.
    folder…** adds every picture in a folder. Other kinds of file are left out, and the
    panel says how many.
 4. Under **Format**, pick the file type. The choices come from the output target
-   (§6.5): for a plotter, SVG comes first.
+   (§6.5), and the first one is already selected.
 5. If a step in your recipe is slow, such as **Stroke order**, a note says so. Many big
    images can take a long time.
-6. Press **Start**. The panel shows which image it is on and how long is left.
+6. Press **Start**. The panel shows which image it is on. The time left appears once the first picture is finished.
 
 You can keep working in the editor while it runs. The batch keeps the recipe as it was when
 you pressed **Start**, so changes you make afterwards don't touch these images.
@@ -205,8 +205,8 @@ When it is done, the .zip downloads by itself. In it:
   *-3* and so on). When one image needs several files, such as plates or one file per pen,
   they go in a folder named after it;
 - **recipe.json**, the recipe that was used;
-- **notes.txt**, only if some pictures were skipped, for example a file that is damaged,
-  with the reason for each.
+- **notes.txt**, only when there is something to say: a picture that was skipped, for
+  example a damaged file, and why, or a note about a picture that was made.
 
 The files are the same as the ones you would get by opening each picture and downloading it
 yourself in Plot mode (§5.8).
