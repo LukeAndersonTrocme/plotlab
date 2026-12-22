@@ -4,6 +4,7 @@
 
 - **Centerline: smooth lines (#189).** With Simplify above 0, the pixel staircase of the traced skeleton is smoothed (each point moves at most half a working pixel), so lines run at their own angle instead of only at 0°, 45° and 90°, with fewer pen segments. Recipes saved before open with a note; Simplify 0 still gives the exact pixel trace. The *Turing pattern* preset now simplifies less (0.05 mm), so its curves stay round.
 - **Fill: Mixed by tone.** Pick a texture for each range of tones; when Levels changes the number of bands, each range of tones keeps its texture (Cycle directions and the Per-band spacing and angle rows still follow band numbers). The Mixed bands preset uses it.
+- **Apply to several images (#222).** In the main menu, pick several images (or a folder) and get one .zip with the current recipe applied to each, the same files as exporting each image by hand. A recipe with a slow step is flagged, and Cancel saves nothing. An untouched default recipe now also embeds the same recipe JSON in the app as from the command line.
 
 ## 0.1.0 (2026-11-27)
 

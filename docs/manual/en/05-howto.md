@@ -178,6 +178,39 @@ Click **Page** in the top bar, or click the setup chip.
 **Send to plotter** saves the machine's own file (an SVG, or HPGL for an HPGL machine) to
 send with your plotter's own software. It doesn't drive a plotter directly yet (§7).
 
+## Apply a recipe to several images
+
+You have a recipe you like and a folder of pictures. This makes all of them in one go and
+gives you one .zip file.
+
+1. Set the recipe up on one image first, the way you want it, including the paper, the pens
+   and the output target.
+2. Open the main menu (**plotlab ▾**) and choose **Apply to several images…**. A panel opens.
+3. Click **Choose images…** and pick the pictures. In a browser that allows it, **Choose a
+   folder…** adds every picture in a folder. Other kinds of file are left out, and the
+   panel says how many.
+4. Under **Format**, pick the file type. The choices come from the output target
+   (§6.5): for a plotter, SVG comes first.
+5. If a step in your recipe is slow, such as **Stroke order**, a note says so. Many big
+   images can take a long time.
+6. Press **Start**. The panel shows which image it is on and how long is left.
+
+You can keep working in the editor while it runs. The batch keeps the recipe as it was when
+you pressed **Start**, so changes you make afterwards don't touch these images.
+**Cancel** stops it and saves nothing.
+
+When it is done, the .zip downloads by itself. In it:
+
+- one file per image, named after the picture (two pictures with the same name get *-2*,
+  *-3* and so on). When one image needs several files, such as plates or one file per pen,
+  they go in a folder named after it;
+- **recipe.json**, the recipe that was used;
+- **notes.txt**, only if some pictures were skipped, for example a file that is damaged,
+  with the reason for each.
+
+The files are the same as the ones you would get by opening each picture and downloading it
+yourself in Plot mode (§5.8).
+
 ## Follow a plot while it runs
 
 With the Plotter target, plotlab can draw the plot on screen at the machine's own speed,

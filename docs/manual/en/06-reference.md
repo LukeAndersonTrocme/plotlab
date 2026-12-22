@@ -54,7 +54,7 @@ only for 1-bit plates.
 - Images: PNG, JPEG, WebP, TIFF (including 16-bit TIFF).
 - An SVG.
 - A recipe (`recipe.json`), to use its steps on the current image.
-- A bundle (.zip), from **Open project bundle…** (§5.9).
+- A bundle (.zip), from **Open project bundle…** (§5.11).
 
 **What Plot mode downloads**
 

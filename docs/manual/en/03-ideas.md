@@ -86,4 +86,4 @@ A **project** is one image, with its recipe and its checkpoints. plotlab keeps e
 in your browser.
 
 A **bundle** is a whole project packed into one .zip file. Use it to keep a copy, to move a
-project to another computer or your phone, or to share it. See §5.9.
+project to another computer or your phone, or to share it. See §5.11.
