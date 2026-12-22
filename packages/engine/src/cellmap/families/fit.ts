@@ -3,8 +3,12 @@ import { interiorPoint, splitHoles } from "../../geometry/merge.ts";
 import type { Frame, Position } from "../../types.ts";
 import { clipToRect, pointInPolygon, polygonArea } from "../geometry.ts";
 
-/** A pattern built at its own unit scale around the origin, and the mean area of one whole tile in unit². */
-export interface UnitBuild { tiles: Position[][]; unitArea: number }
+/**
+ * A pattern built at its own unit scale around the origin, and the mean area of one whole tile in unit². `fresh`
+ * promises that the tiles belong to this build alone: no point is shared by two tiles, or twice in one, or kept
+ * anywhere else. `fitToFrame` then scales them where they are instead of copying them (#183).
+ */
+export interface UnitBuild { tiles: Position[][]; unitArea: number; fresh?: boolean }
 
 /**
  * Builds a pattern covering at least the disc of radius `reach` (unit lengths) around the origin. `half`, when given,
@@ -61,18 +65,20 @@ export function fitToFrame(b: UnitBuilder, frame: Frame, cellMm: number, seed: n
   const k = Math.sqrt((cellMm * cellMm) / unitArea);
   const w = frame.widthMm, h = frame.heightMm, x0 = frame.xMm, y0 = frame.yMm, x1 = x0 + w, y1 = y0 + h;
   const cx = x0 + w / 2, cy = y0 + h / 2;
-  const { tiles } = b(Math.hypot(w, h) / 2 / k, seed, [w / 2 / k, h / 2 / k]);
+  const { tiles, fresh } = b(Math.hypot(w, h) / 2 / k, seed, [w / 2 / k, h / 2 / k]);
   const out: Position[][] = [];
   for (const t of tiles) {
+    // A fresh build's points are scaled where they are; any other build's are copied first.
+    const ring = fresh ? t : t.map(([x, y]): Position => [x, y]);
     let lx = Infinity, ly = Infinity, hx = -Infinity, hy = -Infinity;
-    const ring = t.map(([x, y]): Position => {
-      const p: Position = [x * k + cx, y * k + cy];
+    for (const p of ring) {
+      p[0] = p[0] * k + cx;
+      p[1] = p[1] * k + cy;
       if (p[0] < lx) lx = p[0];
       if (p[0] > hx) hx = p[0];
       if (p[1] < ly) ly = p[1];
       if (p[1] > hy) hy = p[1];
-      return p;
-    });
+    }
     if (hx <= x0 || lx >= x1 || hy <= y0 || ly >= y1) continue;
     if (lx >= x0 && hx <= x1 && ly >= y0 && hy <= y1) {
       out.push(ring);
