@@ -231,6 +231,20 @@ describe("findRegions", () => {
       expect(missed).toBe(0);
     });
 
+    it("a stub drawn twice, or ending on a line drawn twice, still joins", () => {
+      const rnd = createRng(178178);
+      let missed = 0;
+      for (let i = 0; i < 200; i++) {
+        const a: Position = [0, 10 + rnd() * 30], b: Position = [50, 10 + rnd() * 30];
+        const p = lerp(a, b, 0.1 + rnd() * 0.8), q: Position = [5 + rnd() * 40, 0];
+        // The line twice (once reversed), the stub twice.
+        const rs = findRegions([seg(a, b), seg(b, a), seg(q, p), seg(q, p)], { frame: frame50 });
+        if (rs.length !== 3) missed++;
+        else expectCover(rs, 3);
+      }
+      expect(missed).toBe(0);
+    });
+
     it("T's on a circle: at its polyline vertices (to a hair) and mid-edge", () => {
       const rnd = createRng(11);
       let missed = 0;

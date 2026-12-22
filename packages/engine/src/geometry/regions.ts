@@ -9,7 +9,8 @@
  * Steps:
  * 1. Snap every point to an integer grid of `snapMm` and clip to the frame, so equal circles and shared edges coincide.
  * 2. Node: find all crossings with a uniform bucket grid, then snap-round, splitting each segment at every "hot pixel"
- *    (endpoint or rounded crossing) it passes through. Orientation tests are exact on the integer grid.
+ *    (endpoint or rounded crossing) it passes through. Orientation tests are exact on the integer grid. A line end
+ *    that snapping moved just off the line it stops on is joined to it (`joinLineEnds`).
  * 3. Build a half-edge graph, prune dangling chains and bridges, and walk each face by taking the next edge clockwise.
  *    A walk that comes back to a vertex is cut there into simple rings.
  * 4. Islands (separate components) become holes of the face round them, found by a ray cast to the left.
