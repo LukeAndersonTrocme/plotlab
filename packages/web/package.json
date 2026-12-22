@@ -14,7 +14,8 @@
     "preset-examples": "tsx scripts/preset-examples.ts",
     "smoke": "BASE=/plotlab/ vite build && node smoke/layout.smoke.mjs",
     "smoke:turing": "BASE=/plotlab/ vite build && node smoke/turing-cancel.smoke.mjs",
-    "smoke:mixed": "BASE=/plotlab/ vite build && node smoke/mixed-fill.smoke.mjs"
+    "smoke:mixed": "BASE=/plotlab/ vite build && node smoke/mixed-fill.smoke.mjs",
+    "smoke:adjust": "BASE=/plotlab/ vite build && node smoke/adjust.smoke.mjs"
   },
   "dependencies": {
     "@plotlab/engine": "workspace:*",
