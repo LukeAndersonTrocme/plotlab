@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
+import { hilbertD2xy, hilbertIndex } from "@plotlab/engine";
 import { applyStep, defaultParams, type Image, type Ink, type Layers, type StepContext } from "@plotlab/engine";
 import { dither } from "../src/index.ts";
-import { bayerMatrix, blueNoiseTile } from "../src/dither/index.ts";
+import { bayerMatrix, blueNoiseTile, clusteredDotMatrix, ditherTone, hilbertWalk } from "../src/dither/index.ts";
+import { OSTROMOUKHOV } from "../src/dither/ostromoukhov.ts";
 
 const ink: Ink = { id: "k", name: "k", color: "#000", mix: "multiply", widthMm: 0.5 };
 const ctx: StepContext = { paper: { widthMm: 100, heightMm: 100 }, target: { kind: "raster", dpi: 300 }, inks: [ink], inkFor: () => ink, passOrder: "light-to-dark" };
-const methods = ["floyd-steinberg", "atkinson", "bayer", "random", "blue-noise"] as const;
+const methods = ["floyd-steinberg", "atkinson", "jarvis-judice-ninke", "stucki", "burkes", "sierra", "sierra-2", "sierra-lite", "ostromoukhov", "riemersma", "bayer", "clustered", "random", "blue-noise"] as const;
 
 /** A grey image where `ink(x, y)` is the ink density (1 = black). 1 mm per pixel. */
 function inkImage(w: number, h: number, inkAt: (x: number, y: number) => number): Image {
@@ -133,6 +135,47 @@ describe("dither", () => {
   });
 });
 
+describe("clustered dot and Bayer 16", () => {
+  const perm = (m: number[], n: number) => expect([...m].sort((a, b) => a - b)).toEqual(Array.from({ length: n * n }, (_, i) => i));
+  it("bayerMatrix(16) is a permutation of 0..255", () => perm(bayerMatrix(16), 16));
+  it("clusteredDotMatrix(n) is a permutation for n = 2, 4, 8, 16", () => {
+    for (const n of [2, 4, 8, 16]) perm(clusteredDotMatrix(n), n);
+  });
+  it("at 25% grey the inked cells of an 8 x 8 tile form two clumps on the torus", () => {
+    const n = 8, m = clusteredDotMatrix(n);
+    const inked = m.map((r) => r < (n * n) / 4);
+    const seen = new Array<boolean>(n * n).fill(false);
+    let clumps = 0;
+    for (let s = 0; s < n * n; s++) {
+      if (!inked[s] || seen[s]) continue;
+      clumps++;
+      const stack = [s];
+      seen[s] = true;
+      while (stack.length) {
+        const i = stack.pop()!, x = i % n, y = (i - x) / n;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+          const j = ((y + dy + n) % n) * n + ((x + dx + n) % n);
+          if (inked[j] && !seen[j]) (seen[j] = true), stack.push(j);
+        }
+      }
+    }
+    expect(clumps).toBe(2);
+  });
+  it("Bayer 16 gives about half ink at 50% grey", async () => {
+    const d = await run(inkImage(64, 64, () => 0.5), { method: "bayer", matrix: "16" });
+    expect(onFraction(d)).toBeGreaterThan(0.49);
+    expect(onFraction(d)).toBeLessThan(0.51);
+  });
+  it("shows the pattern size for clustered, not the serpentine option", () => {
+    const vis = (id: string, method: string) => {
+      const p = (dither.params as Record<string, unknown>)[id] as { visibleWhen?: { param: string; equals: string[] } };
+      return !p.visibleWhen || p.visibleWhen.equals.includes(method);
+    };
+    expect(vis("matrix", "clustered")).toBe(true);
+    expect(vis("serpentine", "clustered")).toBe(false);
+  });
+});
+
 describe("dither with randomness", () => {
   const img = inkImage(48, 48, (x, y) => (x + y) / 94);
   for (const method of ["random", "blue-noise"] as const) {
@@ -166,5 +209,62 @@ describe("dither with randomness", () => {
     const blue = touching(await run(grey, { method: "blue-noise" }));
     const rand = touching(await run(grey, { method: "random" }));
     expect(blue).toBeLessThan(rand * 0.5);
+  });
+});
+
+describe("Ostromoukhov table", () => {
+  it("has a row for each of the 256 input levels", () => expect(OSTROMOUKHOV).toHaveLength(256));
+  it("has rows whose three weights add up to the stored sum", () => {
+    OSTROMOUKHOV.forEach(([r, dl, d, sum], i) => expect(r + dl + d, `row ${i}`).toBe(sum));
+  });
+  it("is symmetric: row i equals row 255 - i", () => {
+    for (let i = 0; i < 256; i++) expect(OSTROMOUKHOV[i], `row ${i}`).toEqual(OSTROMOUKHOV[255 - i]);
+  });
+});
+
+describe("Riemersma", () => {
+  it("visits every cell exactly once", () => {
+    const walk = hilbertWalk(13, 7);
+    expect(walk).toHaveLength(13 * 7);
+    expect(Array.from(walk).sort((a, b) => a - b)).toEqual(Array.from({ length: 13 * 7 }, (_, i) => i));
+  });
+
+  it("steps to a neighbouring cell each time on an 8x8 grid", () => {
+    const walk = hilbertWalk(8, 8);
+    for (let i = 1; i < walk.length; i++) {
+      const a = walk[i - 1]!, b = walk[i]!;
+      expect(Math.abs((a % 8) - (b % 8)) + Math.abs(Math.floor(a / 8) - Math.floor(b / 8))).toBe(1);
+    }
+  });
+
+  it("matches the plain curve enumeration, skipping cells outside the grid", () => {
+    for (const [w, h] of [[13, 7], [1, 9], [33, 2], [64, 64], [1, 1], [5, 100]] as const) {
+      let k = 0;
+      while (2 ** k < Math.max(w, h)) k++;
+      const expected: number[] = [];
+      for (let d = 0; d < 4 ** k; d++) {
+        const [x, y] = hilbertD2xy(k, d);
+        if (x < w && y < h) expected.push(y * w + x);
+      }
+      expect(Array.from(hilbertWalk(w, h))).toEqual(expected);
+    }
+  });
+
+  it("hilbertD2xy inverts hilbertIndex for k = 3", () => {
+    for (let d = 0; d < 64; d++) {
+      const [x, y] = hilbertD2xy(3, d);
+      expect(hilbertIndex(3, x, y)).toBe(d);
+    }
+  });
+
+  it("pushes the original tone minus the output onto the queue", () => {
+    // 2x2 at tone 0.75, walked (0,0) (0,1) (1,1) (1,0); weights newest-first 16, 13, 11 (round(16^(14/15)), round(16^(13/15))).
+    // cell 1: v = 0.75 -> on, push 0.75 - 1 = -0.25.
+    // cell 2: v = 0.75 + (-0.25 * 16) / 16 = 0.5 -> on, push -0.25 (pushing v - on would give -0.5).
+    // cell 3: v = 0.75 + (-0.25 * 16 + -0.25 * 13) / 16 = 0.297 -> off, push 0.75.
+    // cell 4: v = 0.75 + (0.75 * 16 - 0.25 * 13 - 0.25 * 11) / 16 = 1.125 -> on.
+    // (With v - on pushed, cell 4 would be 0.47 -> off.) Output by index y*2+x: [1, 1, 1, 0].
+    const out = ditherTone(new Float64Array(4).fill(0.75), 2, 2, "riemersma", 4, true);
+    expect(Array.from(out)).toEqual([1, 1, 1, 0]);
   });
 });

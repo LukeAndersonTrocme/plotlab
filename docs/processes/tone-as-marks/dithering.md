@@ -30,7 +30,9 @@ main families.
 commonest being the Bayer matrix. Each dot is compared with the threshold in its position
 of the tile: darker than it, ink; lighter, paper. Because the tile repeats, a given grey
 always makes the same little pattern, which shows as a regular cross-hatch texture. A
-bigger tile can show more grey levels but its pattern is coarser.
+bigger tile can show more grey levels but its pattern is coarser. A *clustered dot* tile
+is the halftone-like version: it grows round dots outwards from centres, as a printer's
+screen does, instead of scattering them.
 
 **Error diffusion** goes through the picture dot by dot. Each dot is rounded to ink or
 paper, and the amount it was rounded by (the error) is handed on to neighbours not yet
@@ -38,8 +40,10 @@ visited, which makes them more likely to round the other way. Floyd–Steinberg,
 earliest and still among the most used, passes the error to four neighbours and gives a
 fine, organic grain. Atkinson's version, from Apple, passes on only three quarters of the
 error. It keeps detail and contrast, but very light and very dark areas can blow out to
-pure white or black. Other variants spread the error wider, which gives a coarser but
-calmer grain.
+pure white or black. Other variants spread the error wider (Jarvis, Judice and Ninke;
+Stucki), which gives a smoother, softer grain. Ostromoukhov's version
+changes how the error is shared according to the tone. Riemersma's passes the error along
+a winding space-filling curve instead of along rows.
 
 Dithering is a close cousin of the printer's **halftone**, which also fakes grey with ink
 and paper. The difference is that a halftone grows and shrinks dots on a regular grid,
@@ -63,11 +67,14 @@ lowering itself more or less often.
 
 ## In plotlab
 
-The **Dither** step does both families: *Floyd–Steinberg*, *Atkinson* and *Ordered
-(Bayer)* with a 2×2, 4×4 or 8×8 tile. You set the dot size in millimetres on the paper,
-and can run error diffusion in alternating directions (serpentine scan) to break up the
-diagonal "worms" a one-way pass leaves. The *Atkinson print* preset (`atkinson-print`) is a
-ready-made one-ink, early-Macintosh look.
+The **Dither** step does both families. For error diffusion it offers *Floyd–Steinberg*,
+*Atkinson*, the wider ways of sharing the error above (Jarvis–Judice–Ninke, Stucki, Burkes
+and three Sierras), *Ostromoukhov* and *Riemersma* (along a Hilbert curve, a winding
+space-filling curve). It also has *Ordered (Bayer)* and *Ordered (clustered dot)* with a
+tile from 2×2 to 16×16, plus random and blue noise. You set the dot size in millimetres on
+the paper, and can run error diffusion in alternating directions (serpentine scan) to
+break up the diagonal "worms" a one-way pass leaves. The *Atkinson print* preset
+(`atkinson-print`) is a ready-made one-ink, early-Macintosh look.
 
 For now it is for print and screen only: it shows in the preview and exports to PNG and
 print plates, but is not plottable yet. For pen dots, use **Stipple** instead.
@@ -97,4 +104,8 @@ dithering inside photomosaic software.
 - [Wikipedia: Dither](https://en.wikipedia.org/wiki/Dither): definition, history (Roberts, 1961), the main algorithms and their look, and the link to halftoning.
 - [Wikipedia: Ordered dithering](https://en.wikipedia.org/wiki/Ordered_dithering): the threshold tile and the Bayer matrix's cross-hatch.
 - [Wikipedia: Error diffusion](https://en.wikipedia.org/wiki/Error_diffusion): how the error is passed on, and Ranger's 1931 facsimile patent.
+- Ostromoukhov, V. (2001), "A Simple and Efficient Error-Diffusion Algorithm", SIGGRAPH 2001: the tone-dependent way of sharing the error.
+- Riemersma, T. (1998), "A balanced dithering technique", C/C++ Users Journal: error diffusion along a Hilbert curve.
+- Jarvis, J. F., Judice, C. N. and Ninke, W. H. (1976), "A survey of techniques for the display of continuous tone pictures on bilevel displays", Computer Graphics and Image Processing 5: the wider twelve-neighbour spread.
+- Stucki, P. (1981), "MECCA – a multiple-error correcting computation algorithm for bilevel image hardcopy reproduction", IBM Research Report RZ1060: a variant of the wider spread.
 - plotlab's Dither help (`packages/steps/src/dither/help.md`): what the step does today.

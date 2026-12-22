@@ -31,7 +31,7 @@ export function scanOrder(map: CellMap, o: { angleDeg: number; bandMm: number; s
 }
 
 /** Hilbert index of cell (x, y) on a 2^k × 2^k lattice (standard iterative xy2d). Plain doubles: d reaches 2^30 at k = 15. */
-function hilbertIndex(k: number, px: number, py: number): number {
+export function hilbertIndex(k: number, px: number, py: number): number {
   let x = px, y = py, d = 0;
   const n = 2 ** k;
   for (let s = n / 2; s >= 1; s /= 2) {
@@ -43,6 +43,22 @@ function hilbertIndex(k: number, px: number, py: number): number {
     }
   }
   return d;
+}
+
+/** Inverse of `hilbertIndex`: the cell (x, y) at distance `d` along the curve on a 2^k × 2^k lattice (standard iterative d2xy). */
+export function hilbertD2xy(k: number, d: number): [number, number] {
+  let x = 0, y = 0, t = d;
+  for (let s = 1; s < 2 ** k; s *= 2) {
+    const rx = 1 & (t / 2), ry = 1 & ((t % 2) ^ rx);
+    if (ry === 0) {
+      if (rx === 1) { x = s - 1 - x; y = s - 1 - y; }
+      const u = x; x = y; y = u;
+    }
+    x += s * rx;
+    y += s * ry;
+    t = Math.floor(t / 4);
+  }
+  return [x, y];
 }
 
 /**

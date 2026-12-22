@@ -72,8 +72,14 @@ screens…)
   shapes and ripples), a different seed gives a different arrangement. For
   "Most certain first", it breaks ties. The same seed always gives the same result.
 - **How error is passed on (squares only):** Floyd–Steinberg gives fine organic grain;
-  Atkinson passes on only part of the error for cleaner highlights and shadows; "By shape"
-  works from the cells' shared edges, like the other shapes.
+  Atkinson passes on only part of the error for cleaner highlights and shadows;
+  Jarvis–Judice–Ninke, Stucki, Burkes, Sierra, Two-row Sierra and Sierra Lite are the same
+  idea as in Dither, from wide and soft to narrow and quick (see Dither's help for each);
+  "By shape" works from the cells' shared edges, like the other shapes. Dither's
+  Ostromoukhov and Riemersma are not offered here. Ostromoukhov changes its weights with
+  the tone of each pixel, and a cell recipe is a fixed set of weights that cannot see the
+  tone. Riemersma walks a Hilbert curve and keeps a short queue of errors. For the nearest
+  thing on cells, choose Visit order, Hilbert curve (below).
 - **Error passed on (every shape but squares):** how much of each cell's rounding error goes to its
   neighbours. 100% is the most faithful to the tones; less gives more contrast.
 - **Scan direction (every shape but squares):** the way the dither sweeps across the
@@ -113,13 +119,13 @@ screens…)
   before. A palette of just `#ffffff, #000000` is close to the empty palette but not the
   same: it matches colours rather than lightness, so the tones come out slightly different.
 - **Error shares (experimental):** how each cell's error is split among its neighbours.
-  "By shared edge" is the default because it was the most even choice across pictures. It weights by
-  the length of edge two cells share (Alliez et al. 2003); cells touching only at a corner get nothing.
-  "By shape" is the earlier default. On squares with Floyd–Steinberg or Atkinson,
-  both keep that classic kernel. "Distance falloff"
-  weights by distance between cell centres (Alexa and Kyprianidis 2015). "None" passes no
-  error on at all: every cell is rounded on its own, which is a plain threshold and shows
-  what the error passing buys you.
+  "By shared edge" is the default because it was the most even choice across pictures. It
+  weights by the length of edge two cells share (Alliez et al. 2003); cells touching only
+  at a corner get nothing. "By shape" is the earlier default. On squares, any of the
+  square recipes (Floyd–Steinberg, Atkinson and the others) keeps its classic weights
+  under both. "Distance falloff" weights by distance between cell centres (Alexa and
+  Kyprianidis 2015). "None" passes no error on at all: every cell is rounded on its own,
+  which is a plain threshold and shows what the error passing buys you.
 - **Error carried as (experimental):** whether the error handed on is the cell's ink mass
   (the default, so a big cell passes on more) or its tone (the same whatever the cell's
   size).
