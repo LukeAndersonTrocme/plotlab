@@ -156,6 +156,101 @@ describe("findRegions", () => {
     for (const ring of allRings(rs)) expect(isSimple(ring)).toBe(true);
   });
 
+  describe("T-junctions: a line ending on another line joins it (#178)", () => {
+    const expectCover = (rs: Region[], n: number, area = 2500) => {
+      expect(rs).toHaveLength(n);
+      expect(Math.abs(total(rs) - area)).toBeLessThan(1e-6);
+      for (const r of rs) expect(regionArea(r)).toBeGreaterThan(0);
+      for (const ring of allRings(rs)) expect(isSimple(ring)).toBe(true);
+    };
+    const lerp = (a: Position, b: Position, t: number): Position => [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])];
+    /** p moved `d` mm along the unit normal of a→b (left of it for d > 0). */
+    const offset = (a: Position, b: Position, p: Position, d: number): Position => {
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      return [p[0] - (d * (b[1] - a[1])) / l, p[1] + (d * (b[0] - a[0])) / l];
+    };
+    const seg = (a: Position, b: Position): Curve => ({ points: [a, b], closed: false });
+
+    it("axis-aligned: stubs ending on a line's interior and at its vertex", () => {
+      const host = seg([0, 25], [50, 25]);
+      // Mid-segment, from below and above.
+      expectCover(findRegions([host, seg([10, 0], [10, 25]), seg([30, 50], [30, 25])], { frame: frame50 }), 4);
+      // At a vertex of a polyline host.
+      const poly: Curve = { points: [[0, 25], [20, 25], [50, 25]], closed: false };
+      expectCover(findRegions([poly, seg([20, 0], [20, 25])], { frame: frame50 }), 3);
+    });
+
+    it("oblique: a stub ending exactly (in floating point) on a line's interior, 400 random cases", () => {
+      const rnd = createRng(178);
+      let missed = 0;
+      for (let i = 0; i < 400; i++) {
+        const a: Position = [0, 10 + rnd() * 30], b: Position = [50, 10 + rnd() * 30];
+        const p = lerp(a, b, 0.1 + rnd() * 0.8);
+        // From the bottom edge (y = 0) to the point on the host.
+        const rs = findRegions([seg(a, b), seg([5 + rnd() * 40, 0], p)], { frame: frame50 });
+        if (rs.length !== 3) missed++;
+        else expectCover(rs, 3);
+      }
+      expect(missed).toBe(0);
+    });
+
+    it("oblique: an end a hair short of or past the line (±1e-12 … ±3e-7 mm) still joins it", () => {
+      const rnd = createRng(1178);
+      let missed = 0;
+      for (const d of [-3e-7, -1e-9, -1e-12, 1e-12, 1e-9, 3e-7]) {
+        for (let i = 0; i < 100; i++) {
+          const a: Position = [0, 10 + rnd() * 30], b: Position = [50, 10 + rnd() * 30];
+          // a→b runs left to right, so its left (y up) is +y: the stub comes from below (y = 0).
+          const p = offset(a, b, lerp(a, b, 0.1 + rnd() * 0.8), d);
+          const rs = findRegions([seg(a, b), seg([5 + rnd() * 40, 0], p)], { frame: frame50 });
+          if (rs.length !== 3) missed++;
+          else expectCover(rs, 3);
+        }
+      }
+      expect(missed).toBe(0);
+    });
+
+    it("an end well short of the line (5 snap steps) stays a loose stub", () => {
+      const a: Position = [0, 12.3456789], b: Position = [50, 37.654321];
+      const p = offset(a, b, lerp(a, b, 0.4), -5e-6);
+      expectCover(findRegions([seg(a, b), seg([20, 0], p)], { frame: frame50 }), 2);
+    });
+
+    it("several T's on one oblique segment, from both sides", () => {
+      const rnd = createRng(5);
+      let missed = 0;
+      for (let i = 0; i < 50; i++) {
+        const a: Position = [0, 10 + rnd() * 30], b: Position = [50, 10 + rnd() * 30];
+        const curves: Curve[] = [seg(a, b)];
+        for (let k = 0; k < 4; k++) curves.push(seg([2 + 12 * k + rnd() * 10, 0], lerp(a, b, 0.05 + 0.22 * k + rnd() * 0.2)));
+        for (let k = 0; k < 3; k++) curves.push(seg([2 + 16 * k + rnd() * 10, 50], lerp(a, b, 0.05 + 0.3 * k + rnd() * 0.25)));
+        const rs = findRegions(curves, { frame: frame50 });
+        if (rs.length !== 9) missed++;
+        else expectCover(rs, 9);
+      }
+      expect(missed).toBe(0);
+    });
+
+    it("T's on a circle: at its polyline vertices (to a hair) and mid-edge", () => {
+      const rnd = createRng(11);
+      let missed = 0;
+      for (let i = 0; i < 100; i++) {
+        const c = circle(25 + rnd(), 25 + rnd(), 10 + rnd() * 3);
+        const pts = c.points;
+        const k = Math.floor(rnd() * 24);
+        // Left stub to a vertex nudged by up to 1e-12, right stub to the middle of an edge, a chord across the circle
+        // between two other edges' interiors.
+        const v = pts[48 + k]!, vNear: Position = [v[0] + (rnd() - 0.5) * 2e-12, v[1] + (rnd() - 0.5) * 2e-12];
+        const m = lerp(pts[k]!, pts[k + 1]!, rnd());
+        const c0 = lerp(pts[24 + k]!, pts[25 + k]!, rnd()), c1 = lerp(pts[72 + k]!, pts[(73 + k) % 96]!, rnd());
+        const rs = findRegions([c, seg([0, v[1]], vNear), seg([50, m[1]], m), seg(c0, c1)], { frame: frame50 });
+        if (rs.length !== 4) missed++;
+        else expectCover(rs, 4);
+      }
+      expect(missed).toBe(0);
+    });
+  });
+
   it("minArea drops small faces", () => {
     const rs = findRegions([square(0, 0, 10), square(10, 0, 0.01)], { minArea: 0.001 });
     expect(rs).toHaveLength(1);
