@@ -41,7 +41,8 @@ From left to right:
   (§5.5). The panel slides in from the right, over the sidebar, whether or not the
   sidebar is hidden; **S** or its own × closes it, and **F** closes it as well.
 - **plotlab ▾**, the name at the left. It opens the main menu: open an image, recent
-  images, save a recipe, download or open a project bundle (§5.9), **Export…**,
+  images, save a recipe, download or open a project bundle (§5.11), **Apply to several
+  images…** (§5.9), **Export…**,
   **Presets…**, **Start over** (back to the default recipe, keeping your image, §5.4),
   the sample picture, the manual and the Processes wiki. **Keyboard shortcuts** (also
   the **?** key) lists every shortcut.

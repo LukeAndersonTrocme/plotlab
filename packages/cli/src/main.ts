@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, extname, join } from "node:path";
 import { parseArgs } from "node:util";
-import { describeEntry, enterAt, exportFormats, exportOutput, loadRecipe, Pipeline, RecipeError, showsTime, sourceLabel, sourceStage, StepError, type ExportFormat, type StepDefinition } from "@plotlab/engine";
+import { describeEntry, enterAt, exportFormats, exportOutput, loadRecipe, Pipeline, RecipeError, showsTime, sourceLabel, sourceStage, StepError, stepWarningLines, type ExportFormat, type StepDefinition } from "@plotlab/engine";
 import { budgetCheck, builtinMachines, estimatePlot, exportDevice, getMachine } from "@plotlab/machines";
 import { resolveBudget } from "./budget.ts";
 import { createRegistry } from "@plotlab/steps";
@@ -101,14 +101,7 @@ async function run(args: string[]): Promise<number> {
     ran = entry.recipe;
     const { output, plot, results, warnings: runWarnings } = await pipeline.run(source, ran, { sourceKey: file });
     for (const w of runWarnings) process.stderr.write(`warning: ${w}\n`);
-    for (const r of results) {
-      const title = registry.get(r.step)?.title ?? r.step;
-      for (const w of r.warnings) {
-        // Name the layer only when the step made more than one, so one-layer output reads plainly.
-        const layer = w.layer !== undefined && r.layers.length > 1 ? ` (${r.layers.find((l) => l.id === w.layer)?.name ?? w.layer})` : "";
-        process.stderr.write(`warning: ${title}${layer}: ${w.message}\n`);
-      }
-    }
+    for (const w of stepWarningLines(results, registry)) process.stderr.write(`warning: ${w}\n`);
     const lineFormat = format === "svg" || format === "pdf" || format === "hpgl";
     if (!plot && lineFormat && ran.target.kind === "plotter") throw new Error(`recipe ends at ${output.kind}; add a step that makes lines (e.g. centerline) to export for a plotter`);
     const stem = inputs.length > 1 ? basename(file, extname(file)) : "plot";

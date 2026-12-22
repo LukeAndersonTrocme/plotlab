@@ -19,7 +19,7 @@ ready-made look and turn the knobs to see what happens, without knowing the theo
   work.
 - **An image.** PNG, JPEG, WebP or TIFF. A portrait, or anything with clear light and dark
   areas, works well. If you don't have one handy, plotlab opens on a sample (the Mona Lisa).
-- **A phone**, only if you want to look at your projects there (§5.9). The phone can view
+- **A phone**, only if you want to look at your projects there (§5.11). The phone can view
   but not edit.
 
 ## Where your work is kept
@@ -31,4 +31,4 @@ This has two consequences:
 
 - Clearing your browser's site data erases your projects.
 - To keep a project safe, or to move it to another computer or your phone, export it as a
-  bundle (§5.9).
+  bundle (§5.11).

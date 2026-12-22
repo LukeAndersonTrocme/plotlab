@@ -22,6 +22,7 @@ export function defaultRecipe(): Recipe {
     layerInks: {},
     passOrder: "light-to-dark",
     machine: "generic",
+    screenAngles: false,
     steps: [threshold, centerline, order].map((s) => ({ id: s.id, step: s.id, version: s.version, params: defaultParams(s.params), enabled: true })),
   };
 }
