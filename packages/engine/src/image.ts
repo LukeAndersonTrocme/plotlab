@@ -50,3 +50,36 @@ export function linearRgbFromImage(img: RawImage): Float64Array {
   }
   return out;
 }
+
+/** The smallest sigma, in pixels, at which `blurPlane` does anything (its box radius rounds to 1). */
+export const MIN_BLUR_SIGMA_PX = Math.sqrt(3) / 2;
+
+/**
+ * Approximate Gaussian blur of one plane: three box passes per axis, edges repeated.
+ * Below MIN_BLUR_SIGMA_PX it returns `data` itself, so never write into the result.
+ */
+export function blurPlane(data: Float32Array, w: number, h: number, sigmaPx: number): Float32Array {
+  const r = Math.round((Math.sqrt(4 * sigmaPx * sigmaPx + 1) - 1) / 2);
+  if (r < 1) return data;
+  let a = Float32Array.from(data);
+  let b = new Float32Array(data.length);
+  const pass = (src: Float32Array, dst: Float32Array, n: number, lines: number, stride: number, step: number) => {
+    for (let l = 0; l < lines; l++) {
+      const base = l * stride;
+      let sum = 0;
+      const at = (i: number) => src[base + Math.min(n - 1, Math.max(0, i)) * step]!;
+      for (let i = -r; i <= r; i++) sum += at(i);
+      for (let i = 0; i < n; i++) {
+        dst[base + i * step] = sum / (2 * r + 1);
+        sum += at(i + r + 1) - at(i - r);
+      }
+    }
+  };
+  for (let k = 0; k < 3; k++) {
+    pass(a, b, w, h, w, 1);
+    [a, b] = [b, a];
+    pass(a, b, h, w, 1, w);
+    [a, b] = [b, a];
+  }
+  return a;
+}
