@@ -65,6 +65,15 @@ describe("batch helpers", () => {
 });
 
 describe("batchImage", () => {
+  it("lets go of the results once the image is made", async () => {
+    const pipeline = new Pipeline(registry);
+    const source = picture();
+    const r = await batchImage(pipeline, source, { key: "k", name: "a.png", stem: "a", recipe: defaultRecipe(), format: "svg", registry });
+    expect(r.ok).toBe(true);
+    const again = await pipeline.run(source, defaultRecipe(), { sourceKey: "k", runOnDemand: false });
+    expect(again.results.some((x) => x.cached)).toBe(false);
+  });
+
   it.each<[string, ExportFormat, (r: Recipe) => Recipe, string[]]>([
     ["plotter svg", "svg", (r) => r, ["gradient.svg"]],
     ["raster png", "png", (r) => ({ ...r, target: retarget(r.target, { kind: "raster" }) }), ["gradient.png"]],

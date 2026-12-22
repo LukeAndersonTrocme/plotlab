@@ -63,11 +63,15 @@ export function BatchPanel(props: { recipe: Recipe; onClose: () => void }) {
     setLeftOut(r.leftOut);
   };
 
+  const save = (r: BatchState["result"]) => {
+    if (r && r.done > 0) download(r.name, r.zip, "application/zip");
+  };
+
   const start = () => {
     runner.current?.dispose();
     const r = new BatchRunner((s) => {
       setState(s);
-      if (s.phase === "done" && s.result && s.result.done > 0) download(s.result.name, s.result.zip, "application/zip");
+      if (s.phase === "done") save(s.result);
     });
     runner.current = r;
     r.start(recipe, format, files);
@@ -155,7 +159,8 @@ export function BatchPanel(props: { recipe: Recipe; onClose: () => void }) {
           {state.result.done > 0 ? (
             <p role="status">
               Saved {state.result.name}: {plural(state.result.done, "image", "images")}
-              {state.result.skipped > 0 && `, ${state.result.skipped} skipped (see notes.txt)`}
+              {state.result.skipped > 0 && `, ${state.result.skipped} skipped`}
+              {state.result.hasNotes && " (see notes.txt)"}
             </p>
           ) : (
             <>
@@ -176,6 +181,11 @@ export function BatchPanel(props: { recipe: Recipe; onClose: () => void }) {
       {state.phase === "failed" && <p role="alert">Something went wrong: {state.error}</p>}
       {finished && (
         <div className="batch-row batch-actions">
+          {state.phase === "done" && state.result && state.result.done > 0 && (
+            <button title="If the download didn't start, or you need the .zip again." onClick={() => save(state.result)}>
+              Save again
+            </button>
+          )}
           <button className="primary" onClick={props.onClose}>
             Close
           </button>

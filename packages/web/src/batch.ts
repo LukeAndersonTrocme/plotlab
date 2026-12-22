@@ -1,7 +1,7 @@
 import { describeEntry, enterAt, sourceLabel, sourceStage, type ExportFile, type ExportFormat, type Pipeline, type Recipe, type Source, type StepRegistry } from "@plotlab/engine";
 import { exportRun } from "./exportRun.ts";
 
-/** What Open takes, minus recipes and bundles. */
+/** The images a batch takes, by type and by extension. Open is looser: it takes any image/*. */
 export const BATCH_ACCEPT = "image/png,image/jpeg,image/webp,image/tiff,.tif,.tiff,.svg,image/svg+xml";
 
 const TYPES = new Set(BATCH_ACCEPT.split(",").filter((t) => t.includes("/")));
@@ -24,6 +24,9 @@ export function pickImages<F extends { name: string; type: string }>(files: F[])
   images.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   return { images, leftOut };
 }
+
+/** The name to show for a picked file: its path when it came from a folder, so same-named pictures can be told apart. */
+export const shownName = (f: File): string => f.webkitRelativePath || f.name;
 
 /** A file name without its last extension. */
 export function stemOf(name: string): string {
@@ -91,9 +94,12 @@ export async function batchImage(
     const entry = enterAt(o.recipe, stage, o.registry);
     const note = describeEntry(sourceLabel(o.name, source), stage, entry);
     if (entry.issues.length) return { ok: false, reason: note! };
-    const { files, notes } = await exportRun(pipeline, source, o.key, entry.recipe, o.format, o.stem, o.onProgress);
-    return { ok: true, entries: zipEntries(o.stem, files), notes: [...(note ? [note] : []), ...notes] };
+    const { files, notes, warnings } = await exportRun(pipeline, source, o.key, entry.recipe, o.format, o.stem, o.onProgress);
+    return { ok: true, entries: zipEntries(o.stem, files), notes: [...(note ? [note] : []), ...warnings, ...notes] };
   } catch (e) {
     return { ok: false, reason: e instanceof Error ? e.message : String(e) };
+  } finally {
+    // Don't hold this image's results while the next one is read.
+    pipeline.reset();
   }
 }

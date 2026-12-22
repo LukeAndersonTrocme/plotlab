@@ -1,5 +1,5 @@
 import type { ExportFormat, Recipe } from "@plotlab/engine";
-import { timeLeft } from "./batch.ts";
+import { shownName, timeLeft } from "./batch.ts";
 import type { FromBatch, ToBatch } from "./batchProtocol.ts";
 
 export interface BatchItem {
@@ -16,7 +16,7 @@ export interface BatchState {
   current: number | null;
   /** "about N min left"; null until the first image is finished. */
   left: string | null;
-  result: { zip: Blob; name: string; done: number; skipped: number } | null;
+  result: { zip: Blob; name: string; done: number; skipped: number; hasNotes: boolean } | null;
   error: string | null;
 }
 
@@ -56,15 +56,16 @@ export class BatchRunner {
     worker.onmessageerror = () => {
       if (this.worker === worker) this.fail("A result couldn't be read.");
     };
+    const names = files.map(shownName);
     this.set({
       phase: "running",
-      items: files.map((f) => ({ name: f.name, status: "waiting", fraction: null, reason: null })),
+      items: names.map((name) => ({ name, status: "waiting", fraction: null, reason: null })),
       current: null,
       left: null,
       result: null,
       error: null,
     });
-    const msg: ToBatch = { type: "start", recipe: structuredClone(recipe), format, files };
+    const msg: ToBatch = { type: "start", recipe: structuredClone(recipe), format, files, names };
     worker.postMessage(msg);
   }
 
@@ -129,7 +130,7 @@ export class BatchRunner {
       }
       case "done":
         this.stopWorker();
-        this.set({ ...this.state, phase: "done", current: null, left: null, result: { zip: m.zip, name: m.name, done: m.done, skipped: m.skipped } });
+        this.set({ ...this.state, phase: "done", current: null, left: null, result: { zip: m.zip, name: m.name, done: m.done, skipped: m.skipped, hasNotes: m.hasNotes } });
         break;
       case "failed":
         this.fail(m.message);

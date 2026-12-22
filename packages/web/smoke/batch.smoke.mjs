@@ -79,8 +79,21 @@ try {
   const done = ((await text()) ?? "").replace(/\s+/g, " ");
   check(done.includes("Saved batch-svg.zip: 3 images, 1 skipped (see notes.txt)"), `done line: ${done}`);
   await shot("done");
+  const [again] = await Promise.all([page.waitForEvent("download", { timeout: 10_000 }), page.click(`${panel} button:has-text("Save again")`)]);
+  check(again.suggestedFilename() === "batch-svg.zip" && readFileSync(await again.path()).equals(readFileSync(await dl.path())), "Save again downloads the same zip");
   await page.click(`${panel} button:has-text("Close")`);
   check(!(await page.$(panel)), "Close closes the panel");
+
+  // Nothing skipped, but an SVG's text is left out: said in notes.txt, and the done line points there.
+  await openPanel();
+  const words = '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><path d="M0 0L50 50"/><text x="1" y="1">hi</text></svg>';
+  await page.setInputFiles("input.batch-files", [file("words.svg", Buffer.from(words), "image/svg+xml")]);
+  const [wdl] = await Promise.all([page.waitForEvent("download", { timeout: 60_000 }), page.click(`${panel} button.primary`)]);
+  const wzip = unzipSync(new Uint8Array(readFileSync(await wdl.path())));
+  check(/^words\.svg: Skipped 1 <text> element/.test(strFromU8(wzip["notes.txt"] ?? new Uint8Array())), "notes.txt says the SVG's text was left out");
+  await page.waitForFunction(() => document.querySelector(".batch-panel")?.textContent?.includes("Saved"), null, { timeout: 10_000 });
+  check(((await text()) ?? "").replace(/\s+/g, " ").includes("Saved batch-svg.zip: 1 image (see notes.txt)"), "done line points to notes.txt with nothing skipped");
+  await page.click(`${panel} button:has-text("Close")`);
 
   // Cancel: the default Stroke order is slow on a few big images.
   await openPanel();

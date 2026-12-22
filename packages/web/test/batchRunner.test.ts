@@ -48,6 +48,15 @@ describe("BatchRunner", () => {
     expect(runner.state.items.map((i) => i.status)).toEqual(["waiting", "waiting"]);
   });
 
+  it("sends and shows a picture from a folder by its path, so same-named ones can be told apart", () => {
+    const { runner } = make();
+    const inFolder = (path: string) => Object.defineProperty(new File(["a"], "a.png"), "webkitRelativePath", { value: path });
+    runner.start(defaultRecipe(), "svg", [inFolder("pics/one/a.png"), inFolder("pics/two/a.png"), files[1]!]);
+    const names = ["pics/one/a.png", "pics/two/a.png", "b.png"];
+    expect((FakeWorker.last.sent[0] as ToBatch).names).toEqual(names);
+    expect(runner.state.items.map((i) => i.name)).toEqual(names);
+  });
+
   it("per-image progress, and time left only after the first image", () => {
     let t = 0;
     const { runner } = make(() => t);
@@ -91,9 +100,9 @@ describe("BatchRunner", () => {
     runner.start(defaultRecipe(), "svg", files);
     const w = FakeWorker.last;
     const zip = new Blob(["z"]);
-    w.reply({ type: "done", zip, name: "batch-svg.zip", done: 2, skipped: 0 });
+    w.reply({ type: "done", zip, name: "batch-svg.zip", done: 2, skipped: 0, hasNotes: true });
     expect(runner.state.phase).toBe("done");
-    expect(runner.state.result).toEqual({ zip, name: "batch-svg.zip", done: 2, skipped: 0 });
+    expect(runner.state.result).toEqual({ zip, name: "batch-svg.zip", done: 2, skipped: 0, hasNotes: true });
     expect(w.terminated).toBe(true);
   });
 
@@ -123,7 +132,7 @@ describe("BatchRunner", () => {
     expect(w.terminated).toBe(true);
     expect(runner.state.phase).toBe("cancelled");
     expect(runner.state.result).toBeNull();
-    w.reply({ type: "done", zip: new Blob(["z"]), name: "x.zip", done: 1, skipped: 0 });
+    w.reply({ type: "done", zip: new Blob(["z"]), name: "x.zip", done: 1, skipped: 0, hasNotes: false });
     expect(runner.state.phase).toBe("cancelled");
     expect(runner.state.result).toBeNull();
     expect(runner.cancel()).toBe(false);

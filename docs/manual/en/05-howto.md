@@ -187,29 +187,33 @@ gives you one .zip file.
    and the output target.
 2. Open the main menu (**plotlab ▾**) and choose **Apply to several images…**. A panel opens.
 3. Click **Choose images…** and pick the pictures. In a browser that allows it, **Choose a
-   folder…** adds every picture in a folder. Other kinds of file are left out, and the
-   panel says how many.
+   folder…** takes every picture in a folder and in the folders inside it. Other kinds of
+   file are left out, and the panel says how many. Choosing again replaces your first
+   choice.
 4. Under **Format**, pick the file type. The choices come from the output target
    (§6.5), and the first one is already selected.
 5. If a step in your recipe is slow, such as **Stroke order**, a note says so. Many big
    images can take a long time.
-6. Press **Start**. The panel shows which image it is on. The time left appears once the first picture is finished.
+6. Press **Start**. The panel shows which image it is on. The time left appears once the
+   first picture is finished.
 
 You can keep working in the editor while it runs. The batch keeps the recipe as it was when
 you pressed **Start**, so changes you make afterwards don't touch these images.
 **Cancel** stops it and saves nothing.
 
-When it is done, the .zip downloads by itself. In it:
+When it is done, the .zip downloads by itself. If it didn't arrive, press **Save again**
+before you close the panel. In the .zip:
 
 - one file per image, named after the picture (two pictures with the same name get *-2*,
   *-3* and so on). When one image needs several files, such as plates or one file per pen,
   they go in a folder named after it;
 - **recipe.json**, the recipe that was used;
 - **notes.txt**, only when there is something to say: a picture that was skipped, for
-  example a damaged file, and why, or a note about a picture that was made.
+  example a damaged file, and why, or a warning about a picture that was made, for example
+  text in an SVG that was left out.
 
-The files are the same as the ones you would get by opening each picture and downloading it
-yourself in Plot mode (§5.8).
+The files are the same as the ones you would get by opening each picture, using this recipe
+and downloading it yourself in Plot mode (§5.8).
 
 ## Follow a plot while it runs
 

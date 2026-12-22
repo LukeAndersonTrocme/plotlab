@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { applyStep, defineStep, loadRecipe, Pipeline, StepRegistry, type Layer, type Layers, type RawImage, type StepContext, type StepWarning } from "../src/index.ts";
+import { applyStep, defineStep, loadRecipe, Pipeline, StepRegistry, stepWarningLines, type Layer, type Layers, type RawImage, type StepContext, type StepWarning } from "../src/index.ts";
 
 const img: RawImage = { width: 2, height: 2, channels: 1, data: new Float32Array([0, 0, 0, 0]) };
 const base = { schemaVersion: 2, paper: { widthMm: 100, heightMm: 100 }, inks: [{ id: "p", widthMm: 0.5, color: "#000" }] };
@@ -41,6 +41,14 @@ function makeRegistry(spy = vi.fn()) {
 const recipe = (steps: unknown[], reg: StepRegistry) => loadRecipe({ ...base, steps }, reg).recipe;
 
 describe("step warnings", () => {
+  it("as lines: the step's title, and the layer's name only when the step made more than one", async () => {
+    const reg = makeRegistry();
+    const out = await new Pipeline(reg).run(img, recipe([{ step: "loud" }, { step: "split" }, { step: "per-layer" }], reg));
+    expect(stepWarningLines(out.results, reg)).toEqual(["Loud: Stopped early.", "Per layer (A): Too much.", "Per layer (B): Too much.", "Per layer (B): Only on b."]);
+    const one = { ...out.results[2]!, layers: out.results[2]!.layers.slice(0, 1), warnings: [{ message: "Too much.", layer: "a" }] };
+    expect(stepWarningLines([one], reg)).toEqual(["Per layer: Too much."]);
+  });
+
   it("a warning from a step shows on that step's result, by its index in the recipe", async () => {
     const reg = makeRegistry();
     const out = await new Pipeline(reg).run(img, recipe([{ step: "quiet" }, { step: "loud" }], reg));

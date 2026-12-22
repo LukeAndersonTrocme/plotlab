@@ -24,6 +24,18 @@ export interface StepResult {
   warnings: StepWarning[];
 }
 
+/** Each step's warnings as lines, "Stipple: Stopped at …", for places that list them as text (the CLI, a batch's notes). */
+export function stepWarningLines(results: StepResult[], registry: StepRegistry): string[] {
+  return results.flatMap((r) => {
+    const title = registry.get(r.step)?.title ?? r.step;
+    return r.warnings.map((w) => {
+      // Name the layer only when the step made more than one, so one-layer output reads plainly.
+      const layer = w.layer !== undefined && r.layers.length > 1 ? ` (${r.layers.find((l) => l.id === w.layer)?.name ?? w.layer})` : "";
+      return `${title}${layer}: ${w.message}`;
+    });
+  });
+}
+
 export interface RunOptions {
   sourceKey?: string;
   /** Proxy runs: cap the working raster's long side (e.g. 400 while dragging). */
@@ -71,7 +83,7 @@ export class Pipeline {
   private cache = new Map<number, { key: string; output: StageData; warnings: StepWarning[] }>();
   private placed: { key: string; data: Placed } | null = null;
 
-  constructor(private registry: StepRegistry) {}
+  constructor(readonly registry: StepRegistry) {}
 
   reset(): void {
     this.cache.clear();

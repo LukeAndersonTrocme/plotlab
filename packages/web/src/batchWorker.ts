@@ -10,13 +10,13 @@ self.onmessage = async (e: MessageEvent<ToBatch>) => {
   const msg = e.data;
   if (msg.type !== "start") return;
   try {
-    const r = await runBatch(msg.files, msg.recipe, msg.format, {
-      decode: (f) => decodeFile(f),
+    const r = await runBatch(msg.files, msg.names, msg.recipe, msg.format, {
+      decode: decodeFile,
       post,
       now: () => performance.now(),
       registry: createRegistry(),
     });
-    post({ type: "done", zip: r.zip, name: batchZipName(msg.format), done: r.done, skipped: r.skipped });
+    post({ type: "done", zip: r.zip, name: batchZipName(msg.format), done: r.done, skipped: r.skipped, hasNotes: r.hasNotes });
   } catch (err) {
     post({ type: "failed", message: err instanceof Error ? err.message : String(err) });
   }

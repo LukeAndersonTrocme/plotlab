@@ -58,11 +58,11 @@ try {
     const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 120_000 }), page.click(`aside.side button[data-format="${format}"]`)]);
     return read(dl);
   };
-  const batch = async (format) => {
+  const batch = async (format, files = [png("gradient.png"), png("shapes.png")]) => {
     await openMenu();
     await page.click(`${menu} [role=menuitem]:has-text("Apply to several images")`);
     await page.waitForSelector(panel);
-    await page.setInputFiles("input.batch-files", [png("gradient.png"), png("shapes.png")]);
+    await page.setInputFiles("input.batch-files", files);
     await page.click(`${panel} .seg button:has-text("${format.toUpperCase()}")`);
     const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 180_000 }), page.click(`${panel} button.primary`)]);
     const zip = unzipSync(await read(dl));
@@ -92,6 +92,21 @@ try {
   for (const n of ["gradient.svg", "shapes.svg"]) {
     check(cli.includes(n) && same(zip[n], readFileSync(join(outDir, n))), `SVG: zip ${n} equals plotlab run, byte for byte`);
   }
+
+  // An SVG and a multi-page TIFF. Opening each fits the recipe to it (steps before its entry
+  // stage switched off); the batch starts from that state, so both use the same recipe.
+  for (const [name, mimeType] of [["drawing.svg", "image/svg+xml"], ["separations.tif", "image/tiff"]]) {
+    const f = { name, mimeType, buffer: fixture(name) };
+    const out = name.replace(/\.[^.]+$/, ".svg");
+    await page.setInputFiles("input.open-file", f);
+    await page.waitForFunction((n) => document.querySelector("header.top")?.textContent?.includes(n), name.replace(/\.[^.]+$/, ""), { timeout: 60_000 });
+    const hand = await byHand("svg");
+    const z = await batch("svg", [f]);
+    check(same(z[out], hand), `SVG: zip ${out} from ${name} equals the hand export, byte for byte`);
+    check(Buffer.from(hand).includes("<path"), `the ${name} export has lines in it`);
+  }
+  await page.setInputFiles("input.open-file", png("gradient.png"));
+  await page.waitForSelector(".setup-chip .time", { state: "attached", timeout: 60_000 });
 
   // 5. The same with a raster target: Page mode, Digital image.
   await page.click(".modes button:has-text('Page')");
