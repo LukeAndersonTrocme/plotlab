@@ -3,7 +3,7 @@ import { copyFileSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadRecipe, Pipeline } from "@plotlab/engine";
+import { Pipeline } from "@plotlab/engine";
 import { createRegistry } from "@plotlab/steps";
 import { describe, expect, it } from "vitest";
 import { batchImage } from "../../web/src/batch.ts";
@@ -25,8 +25,7 @@ describe("batch and the CLI write the same bytes", () => {
     const r = spawnSync(process.execPath, ["--import", "tsx", main, "run", recipePath, "-i", join(dir, "*.png"), "-o", out], { cwd: root, encoding: "utf8" });
     expect(r.status, r.stderr).toBe(0);
     const registry = createRegistry();
-    // The recipe as the CLI (and the app, on Open) loads it: normalised, so the embedded copy matches.
-    const recipe = loadRecipe(JSON.parse(readFileSync(recipePath, "utf8")), registry).recipe;
+    const recipe = defaultRecipe();
     for (const n of names) {
       const res = await batchImage(new Pipeline(registry), readSource(join(dir, `${n}.png`)), { key: n, name: `${n}.png`, stem: n, recipe, format: "svg", registry });
       if (!res.ok) throw new Error(res.reason);
