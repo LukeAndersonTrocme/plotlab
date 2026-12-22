@@ -81,8 +81,14 @@ export function interiorPoint(r: Region): Position {
 class Edges {
   readonly regions: Region[];
   readonly pts = new PointIndex(1024);
-  /** Per region, per ring, the vertex ids. */
-  readonly ids: number[][][];
+  /**
+   * The vertex ids of every ring, region by region (outer ring first), in typed arrays rather than one array per ring
+   * (#183): ring k is ids[ringStart[k]] to ids[ringStart[k + 1] − 1], and region i's rings are firstRing[i] to
+   * firstRing[i + 1] − 1.
+   */
+  private readonly ids: Int32Array;
+  private readonly ringStart: Int32Array;
+  private readonly firstRing: Int32Array;
   /** Directed edges grouped by their first vertex: those from vertex v are start[v] to start[v + 1] − 1. */
   private readonly start: Int32Array;
   private readonly to: Int32Array;
@@ -90,29 +96,48 @@ class Edges {
 
   constructor(regions: Region[]) {
     this.regions = regions.map(oriented);
-    this.ids = this.regions.map((r) => [r.outer, ...r.holes].map((ring) => ring.map(([x, y]) => this.pts.id(x, y))));
+    let R = 0, E = 0;
+    for (const r of this.regions) {
+      R += 1 + r.holes.length;
+      E += r.outer.length;
+      for (const h of r.holes) E += h.length;
+    }
+    this.ids = new Int32Array(E);
+    this.ringStart = new Int32Array(R + 1);
+    this.firstRing = new Int32Array(this.regions.length + 1);
+    let k = 0, e = 0;
+    this.regions.forEach((r, i) => {
+      this.firstRing[i] = k;
+      for (const ring of [r.outer, ...r.holes]) {
+        this.ringStart[k++] = e;
+        for (const [x, y] of ring) this.ids[e++] = this.pts.id(x, y);
+      }
+    });
+    this.firstRing[this.regions.length] = k;
+    this.ringStart[k] = e;
     const V = this.pts.size;
     this.start = new Int32Array(V + 1);
-    let E = 0;
-    for (const rings of this.ids) {
-      for (const ring of rings) {
-        for (const v of ring) this.start[v + 1]!++;
-        E += ring.length;
-      }
-    }
+    for (let j = 0; j < E; j++) this.start[this.ids[j]! + 1]!++;
     for (let v = 0; v < V; v++) this.start[v + 1]! += this.start[v]!;
     const fill = this.start.slice(0, V);
     this.to = new Int32Array(E);
     this.by = new Int32Array(E);
-    this.ids.forEach((rings, i) => {
-      for (const ring of rings) {
-        for (let k = 0, n = ring.length; k < n; k++) {
-          const e = fill[ring[k]!]!++;
-          this.to[e] = ring[(k + 1) % n]!;
-          this.by[e] = i;
-        }
-      }
-    });
+    for (let i = 0; i < this.regions.length; i++) {
+      this.forEdges(i, (a, b) => {
+        const at = fill[a]!++;
+        this.to[at] = b;
+        this.by[at] = i;
+      });
+    }
+  }
+
+  /** Calls fn(a, b) for each edge a→b of region i's rings, ring by ring, in order. */
+  private forEdges(i: number, fn: (a: number, b: number) => void): void {
+    const ids = this.ids;
+    for (let k = this.firstRing[i]!; k < this.firstRing[i + 1]!; k++) {
+      const s = this.ringStart[k]!, n = this.ringStart[k + 1]! - s;
+      for (let j = 0; j < n; j++) fn(ids[s + j]!, ids[s + ((j + 1) % n)]!);
+    }
   }
 
   /** The region owning the directed edge a→b (the last one listed, if several do), or −1. */
@@ -125,13 +150,10 @@ class Edges {
   /** Calls fn(neighbour, length) for each edge of region i that another region has reversed. */
   forNeighbours(i: number, fn: (j: number, length: number) => void): void {
     const xs = this.pts.xs, ys = this.pts.ys;
-    for (const ring of this.ids[i]!) {
-      for (let k = 0, n = ring.length; k < n; k++) {
-        const a = ring[k]!, b = ring[(k + 1) % n]!;
-        const j = this.owner(b, a);
-        if (j >= 0 && j !== i) fn(j, Math.hypot(xs[b]! - xs[a]!, ys[b]! - ys[a]!));
-      }
-    }
+    this.forEdges(i, (a, b) => {
+      const j = this.owner(b, a);
+      if (j >= 0 && j !== i) fn(j, Math.hypot(xs[b]! - xs[a]!, ys[b]! - ys[a]!));
+    });
   }
 
   /** The union of the regions in `members` (all with group id g in `groupOf`), shared edges dissolved. */
@@ -141,19 +163,16 @@ class Edges {
     const from: number[] = [], to: number[] = [];
     const outgoing = new Map<number, number[]>();
     for (const i of members) {
-      for (const ring of this.ids[i]!) {
-        for (let k = 0, n = ring.length; k < n; k++) {
-          const a = ring[k]!, b = ring[(k + 1) % n]!;
-          const j = this.owner(b, a);
-          if (j >= 0 && groupOf[j] === g) continue;
-          const e = from.length;
-          from.push(a);
-          to.push(b);
-          const list = outgoing.get(a);
-          if (list) list.push(e);
-          else outgoing.set(a, [e]);
-        }
-      }
+      this.forEdges(i, (a, b) => {
+        const j = this.owner(b, a);
+        if (j >= 0 && groupOf[j] === g) return;
+        const e = from.length;
+        from.push(a);
+        to.push(b);
+        const list = outgoing.get(a);
+        if (list) list.push(e);
+        else outgoing.set(a, [e]);
+      });
     }
     // Walk the boundary, region on the left: at each vertex take the next edge clockwise from the way back.
     const used = new Uint8Array(from.length);
@@ -416,6 +435,21 @@ function medianHole(holes: Position[][]): number {
 export function splitHoles(r: Region): Position[][] {
   if (!r.holes.length) return [r.outer];
   return cutAt(r, 0);
+}
+
+/**
+ * `regions.flatMap(splitHoles)`, letting go of each region once its pieces are made (the list is left empty), so a
+ * long list is not held twice over (#183).
+ */
+export function splitAllHoles(regions: Region[]): Position[][] {
+  const out: Position[][] = [], list = regions as (Region | undefined)[];
+  for (let i = 0; i < list.length; i++) {
+    const r = list[i]!;
+    list[i] = undefined;
+    for (const p of splitHoles(r)) out.push(p);
+  }
+  list.length = 0;
+  return out;
 }
 
 function cutAt(r: Region, first: number): Position[][] {

@@ -14,7 +14,8 @@
  * the same cell instead of being dropped.
  */
 import { Delaunay } from "d3-delaunay";
-import { interiorPoint, mergeByLabel, mergeSmall, splitHoles } from "../../geometry/merge.ts";
+import { interiorPoint, mergeByLabel, mergeSmall, splitAllHoles, splitHoles } from "../../geometry/merge.ts";
+import { PackedCurves } from "../../geometry/packed.ts";
 import { findRegions, type Curve, type Region } from "../../geometry/regions.ts";
 import { createRng, substream } from "../../rng.ts";
 import type { Frame, Position } from "../../types.ts";
@@ -223,7 +224,7 @@ function segDist2(px: number, py: number, ax: number, ay: number, bx: number, by
  * Adds to `out` the parts of the polyline that are inside the outline of `own` (if given) and outside every hider: runs of whole
  * segments, cut where a hider's outline crosses them.
  */
-function emit(points: Position[], closed: boolean, own: Target | null, hiders: Target[], out: Curve[]): void {
+function emit(points: Position[], closed: boolean, own: Target | null, hiders: Target[], out: { push(c: Curve): void }): void {
   let run: Position[] | null = null;
   const close = () => {
     if (run) out.push({ points: run, closed: false });
@@ -347,14 +348,23 @@ class Buckets {
   }
 }
 
+/** The circumradius of band b's outline. */
+const bandReach = (t: Target, b: number) => (t.shape === "square" ? (0.5 + b) * Math.SQRT2 : t.shape === "triangle" ? 1 + 2 * b : 0.5 + b);
+
 /** The rectangle [−hx, hx] × [−hy, hy] as a frame. */
 const box = (hx: number, hy: number): Frame => ({ xMm: -hx, yMm: -hy, widthMm: 2 * hx, heightMm: 2 * hy });
 
-/** Hole-free visible pieces of the targets (later on top) inside the rectangle, over 1e-4 unit² each. */
-export function stack(targets: Target[], hx: number, hy: number): Position[][] {
-  const buckets = new Buckets(targets), curves: Curve[] = [], cells: Position[][] = [];
+/**
+ * Hole-free visible pieces of the targets (later on top) inside the rectangle, over 1e-4 unit² each. Given `frame`,
+ * the half width and height of a rectangle inside that one, only the pieces of targets that come near it: the others
+ * could only be cut away by `fitToFrame` (#183). The pieces kept are the same, in the same order.
+ */
+export function stack(targets: Target[], hx: number, hy: number, frame?: readonly [number, number]): Position[][] {
+  const buckets = new Buckets(targets), curves = new PackedCurves(), cells: Position[][] = [];
   // Per target, the last band built directly (−1: none).
   const direct = new Int32Array(targets.length).fill(-1);
+  // Whether a target's pieces within r of its centre may meet the frame (a unit to spare).
+  const shown = (t: Target, r = t.circ) => !frame || (Math.abs(t.x) - r <= frame[0] + 1 && Math.abs(t.y) - r <= frame[1] + 1);
   targets.forEach((t, i) => {
     if (Math.abs(t.x) - t.circ > hx || Math.abs(t.y) - t.circ > hy) return;
     const later: Target[] = [];
@@ -382,23 +392,37 @@ export function stack(targets: Target[], hx: number, hy: number): Position[][] {
       for (const l of spiralLines(t.k)) lines(() => l.map((p) => place(t, p)), false, t.circ, t);
       return;
     }
-    const reach = (b: number) => (t.shape === "square" ? (0.5 + b) * Math.SQRT2 : t.shape === "triangle" ? 1 + 2 * b : 0.5 + b);
+    const reach = (b: number) => bandReach(t, b);
     // The bands no later target comes near are whole cells: built directly, and the face inside the last of them is
     // left out of the merge.
     let whole = -1;
     while (whole < t.k && !later.some((u) => Math.hypot(u.x - t.x, u.y - t.y) < reach(whole + 1) + u.circ)) whole++;
     direct[i] = whole;
-    for (let b = 0; b <= whole; b++) cells.push(...band(t, b));
+    if (shown(t)) for (let b = 0; b <= whole; b++) cells.push(...band(t, b));
     for (let b = Math.max(whole, 0); b <= t.k; b++) lines(() => outline(t, b), true, reach(b), null);
   });
-  const regions = findRegions(curves, { frame: box(hx, hy), snapMm: SNAP });
-  const merged = mergeByLabel(regions, (_, [x, y]) => {
+  // The outlines kept for clipping are not needed again (a target's is made anew if it is): let them go (#183).
+  for (const t of targets) t.hull = undefined;
+  const label = ([x, y]: Position) => {
     const i = buckets.top(x, y);
     if (i < 0) return -1;
     const piece = pieceAt(targets[i]!, x, y);
     return piece <= direct[i]! ? -1 : i * STRIDE + piece;
-  });
-  for (const r of merged) for (const p of splitHoles(r)) cells.push(p);
+  };
+  // Faces are labelled as the region finder makes them, and those the merge would drop (or that belong to a target
+  // nowhere near the frame) are not kept: the merge sees the rest in the same order, and makes the same cells.
+  const labels = new Map<Region, number>();
+  const keep = (r: Region) => {
+    const l = label(interiorPoint(r));
+    if (l === -1) return false;
+    // A band's pieces lie within its outline; a spiral's anywhere in the target.
+    const t = targets[Math.floor(l / STRIDE)]!;
+    if (!shown(t, t.shape === "spiral" ? t.circ : bandReach(t, l % STRIDE))) return false;
+    labels.set(r, l);
+    return true;
+  };
+  const merged = mergeByLabel(findRegions(curves, { frame: box(hx, hy), snapMm: SNAP, keep }), (r, p) => labels.get(r) ?? label(p));
+  for (const p of splitAllHoles(merged)) cells.push(p);
   return cells.filter((p) => polygonArea(p) > DROP);
 }
 
@@ -443,14 +467,14 @@ function fromLine(poly: Position[], c: number, lowest: boolean): Position[] {
 /**
  * The cells of band b of a target no later target comes near: the centre whole, any other band (a ring of two convex
  * outlines) cut in two along the vertical through its hole, as `splitHoles` cuts it. Points are on the region
- * finder's grid, so they meet the faces round them.
+ * finder's grid, so they meet the faces round them. The two halves share no point (a builder's tiles are `fresh`).
  */
 function band(t: Target, b: number): Position[][] {
   const outer = snapRing(outline(t, b));
   if (b === 0) return [outer];
   const inner = snapRing(outline(t, b - 1)), c = snap(lineCentroidX(inner)) + 0;
   const right = [...fromLine(half(outer, c, true), c, true), ...fromLine(half(inner, c, true), c, true).reverse()];
-  const left = [...fromLine(half(outer, c, false), c, false), ...fromLine(half(inner, c, false), c, false).reverse()];
+  const left = [...fromLine(half(outer, c, false), c, false), ...fromLine(half(inner, c, false), c, false).reverse()].map(([x, y]): Position => [x, y]);
   return [left, right];
 }
 
@@ -503,14 +527,19 @@ const rippleCells: Cells = (wx, wy, seed, reach) => {
   // are placed over the square out to reach × √2 + 2 × RIPPLES_GAP, and the cells cut off at it, as in the paper.
   const m = 3 * RIPPLES_GAP, side = reach * Math.SQRT2 + 2 * RIPPLES_GAP;
   const centres = discs(box(side, side), 2 * RIPPLES_GAP, substream(seed, STREAMS.ripples));
-  return ripplesFrom(centres, wx + m, wy + m, [-side, -side, side, side]);
+  return ripplesFrom(centres, wx + m, wy + m, [-side, -side, side, side], [wx, wy]);
 };
 
-/** The ripple cells round these seeds inside the rectangle, Voronoi cells clipped to `bounds`. */
-export function ripplesFrom(centres: Position[], hx: number, hy: number, bounds: readonly [number, number, number, number]): Position[][] {
+/**
+ * The ripple cells round these seeds inside the rectangle, Voronoi cells clipped to `bounds`. Given `frame`, the half
+ * width and height of a rectangle inside that one, only the cells of seeds whose Voronoi cell comes near it (#183).
+ */
+export function ripplesFrom(centres: Position[], hx: number, hy: number, bounds: readonly [number, number, number, number], frame?: readonly [number, number]): Position[][] {
   const delaunay = new Delaunay(centres.flat());
   const vor = delaunay.voronoi([...bounds]);
-  const curves: Curve[] = [];
+  const curves = new PackedCurves();
+  // Per seed, whether its Voronoi cell may meet the frame (a unit to spare).
+  const shown = new Uint8Array(centres.length);
   // Per seed, the last ring wholly inside its cell (−1: none), and the cells built directly from those rings.
   const direct = new Int32Array(centres.length).fill(-1);
   const bySite = new Map<number, Region[]>();
@@ -535,6 +564,7 @@ export function ripplesFrom(centres: Position[], hx: number, hy: number, bounds:
       inr = Math.min(inr, Math.abs((qx - px) * (y - py) - (qy - py) * (x - px)) / Math.hypot(qx - px, qy - py));
     }
     if (ux < -hx || lx > hx || uy < -hy || ly > hy) return;
+    shown[i] = !frame || (ux >= -frame[0] - 1 && lx <= frame[0] + 1 && uy >= -frame[1] - 1 && ly <= frame[1] + 1) ? 1 : 0;
     if (area < 0) poly = poly.reverse();
     curves.push({ points: poly, closed: true });
     // The cell as an outline to clip the rings to; its inradius round the seed lets most ring segments skip the clip.
@@ -544,7 +574,7 @@ export function ripplesFrom(centres: Position[], hx: number, hy: number, bounds:
     let whole = -1;
     while (whole + 1 < rings && 0.5 + whole + 1 < inr - 1e3 * SNAP) whole++;
     direct[i] = whole;
-    for (let b = 0; b <= whole; b++) for (const r of band(target(x, y, "circle", b), b)) add(i, r);
+    if (shown[i]) for (let b = 0; b <= whole; b++) for (const r of band(target(x, y, "circle", b), b)) add(i, r);
     for (let b = Math.max(whole, 0); b < rings; b++) emit(circle(x, y, 0.5 + b, CIRCLE_POINTS).points, true, cellT, [], curves);
   });
   const ring = target(0, 0, "circle", 0);
@@ -557,9 +587,17 @@ export function ripplesFrom(centres: Position[], hx: number, hy: number, bounds:
     const b = Math.max(0, Math.ceil(gauge(ring, px, py) - 0.5));
     return b <= direct[i]! ? -1 : i * STRIDE + b;
   };
-  const pieces = mergeByLabel(findRegions(curves, { frame: box(hx, hy), snapMm: SNAP }), (_, [px, py]) => label(px, py))
-    .flatMap(splitHoles)
-    .filter((p) => polygonArea(p) > 1e-12);
+  // As in `stack`: faces labelled as they are made (in the order the merge would label them), and only those kept
+  // that the merge would keep and that belong to a seed near the frame.
+  const labels = new Map<Region, number>();
+  const keep = (r: Region) => {
+    const [px, py] = interiorPoint(r), l = label(px, py);
+    if (l === -1 || !shown[Math.floor(l / STRIDE)]) return false;
+    labels.set(r, l);
+    return true;
+  };
+  const merged = mergeByLabel(findRegions(curves, { frame: box(hx, hy), snapMm: SNAP, keep }), (r, [px, py]) => labels.get(r) ?? label(px, py));
+  const pieces = splitAllHoles(merged).filter((p) => polygonArea(p) > 1e-12);
   for (const p of pieces) {
     const [px, py] = interiorPoint({ outer: p, holes: [] });
     add(site(px, py), p);
@@ -607,6 +645,7 @@ function stacked(name: string, cells: Cells): UnitBuilder {
         return cells(hx, hy, seed, Math.max(reach, Math.hypot(hx, hy)));
       },
       unitArea: unitOf(name, seed, cells),
+      fresh: true,
     };
   };
 }
@@ -614,7 +653,7 @@ function stacked(name: string, cells: Cells): UnitBuilder {
 /** Stacked random targets of one shape. A cell is at most a target across, so the plane is cut that much wider than asked. */
 const randomStack = (shape: Shape | "mixed"): Cells => (wx, wy, seed, reach) => {
   const m = 2 * largest(shape);
-  return stack(randomTargets(reach, seed, shape), wx + m, wy + m);
+  return stack(randomTargets(reach, seed, shape), wx + m, wy + m, [wx, wy]);
 };
 
 export const rings: UnitBuilder = stacked("rings", randomStack("circle"));
@@ -639,6 +678,7 @@ export const waves: UnitBuilder = (reach, _seed, half) => ({
     return repeatFaces(waveFaces, WAVE_V1, WAVE_V2, reach, half).tiles;
   },
   unitArea: unitOf("waves", 0, waveCells),
+  fresh: true,
 });
 export const squares: UnitBuilder = stacked("squares", randomStack("square"));
 export const triangles: UnitBuilder = stacked("triangles", randomStack("triangle"));

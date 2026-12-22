@@ -3,8 +3,9 @@
  * later discs on top. A cell is one visible piece of a disc, slivers and all. `placeDiscs` also places the centres the
  * stacked patterns are built round.
  */
-import { mergeByLabel, splitHoles } from "../../geometry/merge.ts";
-import { findRegions, type Curve } from "../../geometry/regions.ts";
+import { mergeByLabel, splitAllHoles } from "../../geometry/merge.ts";
+import { PackedCurves } from "../../geometry/packed.ts";
+import { findRegions } from "../../geometry/regions.ts";
 import { createRng, substream } from "../../rng.ts";
 import type { Frame, Position } from "../../types.ts";
 
@@ -156,7 +157,7 @@ export function dotsCells(frame: Frame, cellMm: number, seed: number): Position[
     }
   };
 
-  const curves: Curve[] = [];
+  const curves = new PackedCurves();
   const ox = new Float64Array(CIRCLE_POINTS), oy = new Float64Array(CIRCLE_POINTS), hidden = new Uint8Array(CIRCLE_POINTS);
   const inside = new Uint8Array(CIRCLE_POINTS);
   for (let i = 0; i < n; i++) {
@@ -214,5 +215,13 @@ export function dotsCells(frame: Frame, cellMm: number, seed: number): Position[
     const m = v * d + c;
     return Math.abs(m - lo) <= edge ? lo : Math.abs(m - hi) <= edge ? hi : m;
   };
-  return merged.flatMap(splitHoles).map((ring) => ring.map(([x, y]): Position => [toMm(x, cx, x0, x1), toMm(y, cy, y0, y1)]));
+  // Every ring and point here is new (from the region finder or the merge), so they are moved in place (#183).
+  const cells = splitAllHoles(merged);
+  for (const ring of cells) {
+    for (const p of ring) {
+      p[0] = toMm(p[0], cx, x0, x1);
+      p[1] = toMm(p[1], cy, y0, y1);
+    }
+  }
+  return cells;
 }

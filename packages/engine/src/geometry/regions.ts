@@ -35,10 +35,15 @@ export interface FindRegionsOptions {
   snapMm?: number;
   /** Regions with less area (outer minus holes), mm², are dropped. Default 0. */
   minArea?: number;
+  /**
+   * Asked of each region as it is made, in output order; those it says no to are left out. A caller that would drop
+   * most of a large result anyway need not hold all of it at once (#183).
+   */
+  keep?: (r: Region) => boolean;
 }
 
 /** The regions the curves cut the plane (or the frame) into. The unbounded face is never returned. */
-export function findRegions(curves: Curve[], opts: FindRegionsOptions = {}): Region[] {
+export function findRegions(curves: Iterable<Curve>, opts: FindRegionsOptions = {}): Region[] {
   const snap = opts.snapMm ?? 1e-6;
   const inv = 1 / snap;
   // When 1/snap is a whole number, divide on the way out so grid points come back as the nicest doubles.
@@ -51,7 +56,7 @@ export function findRegions(curves: Curve[], opts: FindRegionsOptions = {}): Reg
   if (segs.n === 0) return [];
   const nodes = node(segs, lineEnd);
   const graph = faces(nodes);
-  return assemble(graph, out, (opts.minArea ?? 0) * scale * scale);
+  return assemble(graph, out, (opts.minArea ?? 0) * scale * scale, opts.keep);
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -61,7 +66,7 @@ export function findRegions(curves: Curve[], opts: FindRegionsOptions = {}): Reg
  * The snapped, clipped segments, four numbers each, and per segment which of its ends is an end of an open curve (bit
  * 0: its start, bit 1: its end), for joining line ends to the lines they stop on.
  */
-function collectSegments(curves: Curve[], q: (v: number) => number, frame: Frame | undefined): { segs: F64Buf; lineEnd: Uint8Array } {
+function collectSegments(curves: Iterable<Curve>, q: (v: number) => number, frame: Frame | undefined): { segs: F64Buf; lineEnd: Uint8Array } {
   const segs = new F64Buf(1024);
   let lineEnd = new Uint8Array(256), flag = 0;
   let fx0 = 0, fy0 = 0, fx1 = 0, fy1 = 0;
@@ -593,7 +598,7 @@ function walk(noded: Noded, alive: Uint8Array): Faces {
 // ---------------------------------------------------------------------------------------------------------------
 // 4. Islands and output
 
-function assemble(f: Faces, out: (i: number) => number, minAreaGrid: number): Region[] {
+function assemble(f: Faces, out: (i: number) => number, minAreaGrid: number, keep?: (r: Region) => boolean): Region[] {
   const { noded, live, walkArea, ringStart, ringVerts, ringWalk, ringArea, comp } = f;
   const { vx, vy, eu, ev, grid } = noded;
   const W = walkArea.length, R = ringArea.length;
@@ -659,12 +664,16 @@ function assemble(f: Faces, out: (i: number) => number, minAreaGrid: number): Re
     }
   }
 
+  // Each ring is made at its exact length: grown point by point, it would keep up to half as much again unused (#183).
   const ring = (r: number): Position[] => {
-    const pts: Position[] = [];
-    for (let i = ringStart[r]!; i < ringStart[r + 1]!; i++) pts.push([out(vx[ringVerts[i]!]!), out(vy[ringVerts[i]!]!)]);
+    const from = ringStart[r]!, pts = new Array<Position>(ringStart[r + 1]! - from);
+    for (let i = from; i < ringStart[r + 1]!; i++) pts[i - from] = [out(vx[ringVerts[i]!]!), out(vy[ringVerts[i]!]!)];
     return pts;
   };
   const regions: Region[] = [];
+  const add = (r: Region) => {
+    if (!keep || keep(r)) regions.push(r);
+  };
   for (let w = 0; w < W; w++) {
     if (!(walkArea[w]! > 0)) continue;
     const rings = walkRings[w]!;
@@ -676,10 +685,10 @@ function assemble(f: Faces, out: (i: number) => number, minAreaGrid: number): Re
     for (const h of holes) area += ringArea[h]!;
     // A walk gives one shell; should it ever give more, the extras stand alone.
     for (let i = 1; i < shells.length; i++) {
-      if (ringArea[shells[i]!]! >= minAreaGrid) regions.push({ outer: ring(shells[i]!), holes: [] });
+      if (ringArea[shells[i]!]! >= minAreaGrid) add({ outer: ring(shells[i]!), holes: [] });
     }
     if (area < minAreaGrid) continue;
-    regions.push({ outer: ring(shells[0]!), holes: holes.map(ring) });
+    add({ outer: ring(shells[0]!), holes: holes.map(ring) });
   }
   return regions;
 }

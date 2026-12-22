@@ -45,9 +45,10 @@ type Robinson = { col: 0 | 1; a: C; b: C; c: C };
 
 /**
  * Halve-and-split the sun of ten half rhombs (radius r, turned by `turn`) `steps` times. Triangles that no longer come
- * within `keep` of the origin are dropped as they go: what they would split into lies wholly inside them.
+ * within `keep` of the origin, or (given `box`) whose bounding box misses the rectangle [−box[0], box[0]] ×
+ * [−box[1], box[1]], are dropped as they go: what they would split into lies wholly inside them.
  */
-function robinson(steps: number, r: number, turn: number, keep: number): Robinson[] {
+function robinson(steps: number, r: number, turn: number, keep: number, box?: readonly [number, number]): Robinson[] {
   let tris: Robinson[] = [];
   for (let i = 0; i < 10; i++) {
     let b = rect(r, ((2 * i - 1) * Math.PI) / 10 + turn), c = rect(r, ((2 * i + 1) * Math.PI) / 10 + turn);
@@ -67,7 +68,9 @@ function robinson(steps: number, r: number, turn: number, keep: number): Robinso
     }
     // No point of a triangle is nearer the origin than its nearest corner less its longest side.
     const near = ({ a, b, c }: Robinson) => Math.min(abs(a), abs(b), abs(c)) - Math.max(abs(sub(a, b)), abs(sub(b, c)), abs(sub(c, a)));
-    tris = keep === Infinity ? next : next.filter((t) => near(t) < keep);
+    const meets = ({ a, b, c }: Robinson) =>
+      !box || (Math.min(a[0], b[0], c[0]) <= box[0] && Math.max(a[0], b[0], c[0]) >= -box[0] && Math.min(a[1], b[1], c[1]) <= box[1] && Math.max(a[1], b[1], c[1]) >= -box[1]);
+    tris = keep === Infinity ? next : next.filter((t) => near(t) < keep && meets(t));
   }
   return tris;
 }
@@ -109,15 +112,18 @@ function penroseUnit(): { s: number; unit: number } {
 /**
  * Penrose rhombs from a sun of ten half rhombs split 9 times, at the scale where the mean rhomb has area 1. A frame
  * that reaches past that sun gets a sun φ² times wider split twice more (and turned by 36°, so the middle is the
- * same patch), as often as needed: the tiles keep their size.
+ * same patch), as often as needed: the tiles keep their size. With `half`, only the halves near that rectangle are
+ * split on (#183): a rhomb that meets it is kept whole, as it is in the full sun.
  */
-export function penroseRhombs(reach: number): UnitBuild {
+export function penroseRhombs(reach: number, _seed?: number, half?: readonly [number, number]): UnitBuild {
   const { s, unit } = penroseUnit();
   // Rhombs are lost only along the sun's edge, less than 3 rhomb sides deep (a side is 1/φ⁹ before scaling).
   const covered = (m: number) => s * (PHI ** (2 * m) * Math.cos(Math.PI / 10) - 3 / PHI ** PENROSE_STEPS);
   let m = 0;
   while (covered(m) < reach) m++;
-  const tris = robinson(PENROSE_STEPS + 2 * m, PHI ** (2 * m), (m * Math.PI) / 5, reach / s + 4 / PHI ** PENROSE_STEPS);
+  // Both margins are 4 rhomb sides: a rhomb is less than 2 sides across, so one with a half dropped misses the frame.
+  const margin = 4 / PHI ** PENROSE_STEPS, box = half && ([half[0] / s + margin, half[1] / s + margin] as const);
+  const tris = robinson(PENROSE_STEPS + 2 * m, PHI ** (2 * m), (m * Math.PI) / 5, reach / s + margin, box);
   return { tiles: rhombs(tris).map((p) => p.map((z): Position => [onPatch(z[0] * s), onPatch(z[1] * s)])), unitArea: unit };
 }
 
@@ -332,8 +338,11 @@ function hatGrow(meta: Record<MetaName, Meta>): Record<MetaName, Meta> {
   return out;
 }
 
-/** The hat, grown from metatiles until an H metatile covers the reach, then unpacked down to the hats near the middle. */
-export function hat(reach: number): UnitBuild {
+/**
+ * The hat, grown from metatiles until an H metatile covers the reach, then unpacked down to the hats near the middle
+ * (and, given `half`, near that rectangle: #183).
+ */
+export function hat(reach: number, _seed?: number, half?: readonly [number, number]): UnitBuild {
   let meta = hatLevel0(), level = 0;
   while (Math.min(...meta.H.shape.map(abs)) * 0.6 < reach + 8) {
     meta = hatGrow(meta);
@@ -341,7 +350,12 @@ export function hat(reach: number): UnitBuild {
   }
   const tiles: Position[][] = [];
   const walk = ({ shape, kids }: Meta, t: Place): void => {
-    if (level && abs(t[1]) - 2 * Math.max(...shape.map(abs)) > reach + 8) return; // far from the frame (metatiles are centred)
+    if (level) {
+      // Far from the frame (metatiles are centred, and lie within 2 × their largest corner of their centre).
+      const r = 2 * Math.max(...shape.map(abs));
+      if (abs(t[1]) - r > reach + 8) return;
+      if (half && (Math.abs(t[1][0]) - r > half[0] + 8 || Math.abs(t[1][1]) - r > half[1] + 8)) return;
+    }
     for (const [kt, kid] of kids) {
       const s = then(t, kt);
       if (kid === null) tiles.push(xy(HAT.map((z) => put(s, z))));
