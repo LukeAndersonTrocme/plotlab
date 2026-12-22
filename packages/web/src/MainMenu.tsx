@@ -16,6 +16,8 @@ export interface MainMenuProps {
   /** False when there is no project to bundle. */
   canBundle: boolean;
   onExport(): void;
+  /** Opens the panel that applies the recipe to several images. */
+  onBatch(): void;
   onPresets(): void;
   onStartOver(): void;
   onShortcuts(): void;
@@ -202,6 +204,9 @@ export function MainMenu(props: MainMenuProps) {
           </button>
           <button role="menuitem" disabled={off} onClick={choose(props.onExport)}>
             Export…
+          </button>
+          <button role="menuitem" disabled={off} onClick={choose(props.onBatch)}>
+            Apply to several images…
           </button>
           <div role="separator" />
           <button role="menuitem" disabled={off} onClick={choose(props.onPresets)}>

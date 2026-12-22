@@ -51,6 +51,7 @@ import { ShortcutsDialog } from "./ShortcutsDialog.tsx";
 import { focusOf, modKey, shortcut } from "./keys.ts";
 import { focusLevels, type RangeFocus } from "./ranges.ts";
 import { MainMenu } from "./MainMenu.tsx";
+import { BatchPanel } from "./BatchPanel.tsx";
 import { recentProjects } from "./menu.ts";
 import { presetFromUrl } from "./presetUrl.ts";
 import { PresetGallery, type GalleryThumb } from "./PresetGallery.tsx";
@@ -581,6 +582,7 @@ function Editor(props: { hidden: boolean }) {
   // ⌘S saves a checkpoint, S shows the checkpoints, ⌘O opens a file, ⌘Z / ⇧⌘Z go Back / Forward (keys.ts).
   // While the preset gallery or shortcuts dialog is open only ⌘S works (Escape closes it).
   const [shortcuts, setShortcuts] = useState(false);
+  const [batchOpen, setBatchOpen] = useState(false);
   const keys = useRef({ back, forward, open: openPicker, save: () => void saveCheckpoint(), checkpoints: () => setSidebar((o) => !o), bars: toggleBars, help: () => setShortcuts(true), modal: false, hidden: props.hidden });
   keys.current = { back, forward, open: openPicker, save: () => void saveCheckpoint(), checkpoints: () => setSidebar((o) => !o), bars: toggleBars, help: () => setShortcuts(true), modal: gallery !== null || shortcuts, hidden: props.hidden };
   useEffect(() => {
@@ -974,6 +976,7 @@ function Editor(props: { hidden: boolean }) {
           onOpenBundle={() => bundleInput.current?.click()}
           canBundle={project !== null}
           onExport={goToExport}
+          onBatch={() => setBatchOpen(true)}
           onPresets={openGallery}
           onStartOver={startOver}
           onShortcuts={() => setShortcuts(true)}
@@ -1431,6 +1434,7 @@ function Editor(props: { hidden: boolean }) {
         </div>
       )}
       {gallery && <PresetGallery items={gallery} thumbs={galleryThumbs} stale={galleryStale} onPick={(id) => void choosePreset(id)} onClose={closeGallery} />}
+      {batchOpen && <BatchPanel recipe={recipe} onClose={() => setBatchOpen(false)} />}
       {shortcuts && <ShortcutsDialog mod={mod} onClose={() => setShortcuts(false)} />}
       {help && <HelpPanel markdown={help.help} links={wikiLinks[help.id]} onClose={() => setHelp(null)} />}
     </div>

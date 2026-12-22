@@ -51,10 +51,10 @@ export class BatchRunner {
       if (this.worker === worker) this.receive(e.data);
     };
     worker.onerror = (e: ErrorEvent) => {
-      if (this.worker === worker) this.fail(e.message || "The batch worker stopped unexpectedly.");
+      if (this.worker === worker) this.fail(e.message || "It stopped unexpectedly.");
     };
     worker.onmessageerror = () => {
-      if (this.worker === worker) this.fail("The batch worker sent something unreadable.");
+      if (this.worker === worker) this.fail("A result couldn't be read.");
     };
     this.set({
       phase: "running",
