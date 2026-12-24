@@ -76,6 +76,8 @@ export class Runner {
   /** The ended run whose thumbnails are still to come; null when none. */
   private thumbsFor: number | null = null;
   private pending: { recipe: Recipe; proxy: boolean; runOnDemand: boolean } | null = null;
+  /** The last run asked for was a drag preview: the canvas shows (or is about to show) a low-res picture. */
+  previewing = false;
   /** Which stage the view shows; sent with every run. */
   inspect: InspectTarget = null;
   /** Compare stages: the stage each strip shows, drawn in the same run; null = not comparing. */
@@ -144,6 +146,7 @@ export class Runner {
     // A pending Run press survives being superseded by a later edit.
     const keep = !proxy && (runOnDemand || (this.pending?.runOnDemand ?? false));
     this.pending = { recipe, proxy, runOnDemand: keep };
+    this.previewing = proxy;
     this.pump();
   }
 
