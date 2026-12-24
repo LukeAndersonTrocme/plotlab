@@ -1,5 +1,6 @@
 import type { ExportFormat, Frame, LayerInfo, Plot, Recipe, Source, StageKind, StepWarning } from "@plotlab/engine";
 import type { PlotEstimate } from "@plotlab/machines";
+import type { PlacedPicture } from "./dragProtocol.ts";
 
 /** What to show in the view: a step's output (by index), the placed source, or the end result. */
 export type InspectTarget = number | "source" | null;
@@ -53,6 +54,8 @@ export type ToWorker =
       thumbs: number | null;
       /** Plot mode's strip: also draw one picture per pass, in the background, at this size; null = none. */
       passes: number | null;
+      /** Also send the picture as placed on the paper, for the view worker, when it's not the one last sent. */
+      placed: boolean;
     }
   /** Suggest a palette from the source picture; answered with `suggested`. */
   | { type: "suggest"; id: number; n: number; seed: number }
@@ -97,6 +100,8 @@ export type FromWorker =
    * drawn (the strip stays as it was); sent so the app stops waiting for this run's pictures.
    */
   | { type: "thumbs"; id: number; side: number; keys: string[] | null; items: Array<{ key: string; png: Blob }> }
+  /** After run `id`, when asked: the picture as placed on the paper, for the view worker (`viewChannel.ts`). */
+  | ({ type: "placed"; id: number } & PlacedPicture)
   /**
    * One pass's picture for Plot mode's strip (that pen's lines only), drawn in the background
    * after a run. `keys`: the run's passes (layer ids); pictures of other passes are gone.
