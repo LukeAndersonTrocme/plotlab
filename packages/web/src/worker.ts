@@ -5,6 +5,7 @@ import { estimatePlot, getMachine } from "@plotlab/machines";
 import { createRegistry } from "@plotlab/steps";
 import type { FromWorker, InspectTarget, InspectView, RasterView, ToWorker } from "./protocol.ts";
 import { shownAt, STACK_KEY, stripBoxes, stripLanes } from "./strip.ts";
+import { PROXY_SIDE } from "./dragViews.ts";
 import { exportRun } from "./exportRun.ts";
 import { Jobs } from "./jobs.ts";
 import { drawResult, laneOf } from "./pictures.ts";
@@ -12,8 +13,6 @@ import { laneKey } from "./lanes.ts";
 import { suggestText } from "./suggest.ts";
 import { ThumbnailRenderer } from "./thumbs.ts";
 
-/** Longest side of the low-res proxy used while dragging. */
-const PROXY_SIDE = 400;
 /**
  * Once a newer request is waiting, thumbnails get at most this long before the worker moves
  * on to it: the canvas comes first, and the strip catches up when the slider rests.
