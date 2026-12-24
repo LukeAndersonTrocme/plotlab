@@ -1,6 +1,6 @@
 # Photo prep and snappier dragging
 
-Date: 2026-12-24. Issue: #223 (this replaces its "slice 2"). Status: draft, awaiting Luke's approval.
+Date: 2026-12-24. Issue: #223 (this replaces its "slice 2"). Status: approved by Luke, 2026-12-24.
 
 Prototype: branch `prototype/photo-prep`, `prototype/photo-prep/page.html` (private live copy: https://claude.ai/artifact/7mYy3uQ23hKJDrGyJvhEBg). **Its layout, controls and drag behaviour are the target**, except where this document says otherwise. Its code is throwaway; its formulas may be copied.
 
