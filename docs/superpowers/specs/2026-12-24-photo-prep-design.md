@@ -177,13 +177,15 @@ interface Prep {
 
 This is Part 1, and it applies to every step's sliders.
 
-- The worker posts **the viewed stage as soon as it's ready**, before it starts the steps after it.
+Built with a second worker that draws only the viewed stage; [ADR 0018](../../adr/0018-a-second-worker-draws-the-picture-while-dragging.md) says why, and which worker does what.
+
+- **The viewed stage shows as soon as it's ready**, without waiting for the steps after it.
 - It's drawn **at full working size when its own work takes under about 25 ms**, otherwise at the 400 px preview size. The steps after it stay at preview size during a drag.
 - **A newer drag position beats unfinished work after the viewed stage.** The marks still update at least about 3 times a second during a long drag, and once more as soon as the pointer rests.
-- **On release** the full run happens, as now, and reuses what the drag already computed at full size.
-- **Two traps found in the code.** The worker can't receive a message while a step is computing, so it has to hand control back between stages to notice a newer position. And the PNG encoding used for every picture is asynchronous, so it can't finish before the next step starts: the first picture needs a form that is ready at once (for example an uncompressed image blob).
+- **On release** the full run happens, as now. It redoes the viewed step (up to about 25 ms), because the drag's result is in the other worker.
+- **Two traps found in the code**, which the second worker avoids: a worker can't receive a message while a step is computing, and the PNG encoding used for every picture can't finish before the next step starts.
 - **Quick previews of slow steps** run in their own background worker, because a step can't be interrupted while it computes: a new drag stops that worker instead. It starts from the picture entering the first slow step, at preview size, not from the photo, so stopping and restarting it is cheap. Measured on the Mona Lisa at preview size: Stipple 0.2–0.3 s, Cell dither 0.4–0.8 s for squares, hexagons, triangles, Voronoi and a tiling, 1.1–1.8 s for a pattern and moiré, 3.4 s for random dots, Turing 1.3 s.
-- If one worker can't meet the targets below, a second worker for the viewed stage is allowed, as long as it doesn't hold a second full copy of a large photo.
+- The second worker doesn't hold a second full copy of a large photo: it gets the picture as placed on the paper, up to 2 million pixels. **Part 2 has to extend this:** the view worker never redraws Source, because no step changes it, but prep will.
 
 **Targets,** measured by a browser check in a production build, on the sample picture with the default recipe, on Luke's kind of laptop:
 

@@ -35,8 +35,10 @@ From left to right:
   how the time sits against your time budget, if you set one. When the time is for traced
   order (no Stroke order step yet), the ⓘ is coloured and says so. Escape or a click
   elsewhere closes it.
-- **Live**. When it's ticked, the picture updates while you drag a slider. Untick it for
-  slow recipes; an **Update** button then appears when there are changes to apply.
+- **Live**. When it's ticked, the picture updates while you drag a slider: the step you're
+  looking at first, then the lines and the strip. A slow step shows a coarser picture until
+  you let go. Untick it for slow recipes; an **Update** button then appears when there are
+  changes to apply.
 - **＋ Save** saves a checkpoint and **Checkpoints** shows or hides your saved versions
   (§5.5). The panel slides in from the right, over the sidebar, whether or not the
   sidebar is hidden; **S** or its own × closes it, and **F** closes it as well.
