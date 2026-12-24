@@ -1,17 +1,18 @@
 /// <reference lib="webworker" />
 import { LruMap } from "./lru.ts";
-import { exportProof, imageToRGBA, inkFor, lanesOf, layerToRGBA, leftoverRasters, Pipeline, StepError, toPlot, zipFiles, type Image, type Layers, type Plot, type PlotLayer, type Recipe, type Source, type StageData, type StepResult } from "@plotlab/engine";
+import { exportProof, lanesOf, leftoverRasters, Pipeline, placementKey, StepError, zipFiles, type Plot, type PlotLayer, type Recipe, type Source, type StageData, type StepResult } from "@plotlab/engine";
 import { estimatePlot, getMachine } from "@plotlab/machines";
 import { createRegistry } from "@plotlab/steps";
 import type { FromWorker, InspectTarget, InspectView, RasterView, ToWorker } from "./protocol.ts";
 import { shownAt, STACK_KEY, stripBoxes, stripLanes } from "./strip.ts";
-import { PROXY_SIDE } from "./dragViews.ts";
+import { placedPicture, PROXY_SIDE } from "./dragViews.ts";
 import { exportRun } from "./exportRun.ts";
 import { Jobs } from "./jobs.ts";
 import { drawResult, laneOf } from "./pictures.ts";
 import { laneKey } from "./lanes.ts";
 import { suggestText } from "./suggest.ts";
 import { ThumbnailRenderer } from "./thumbs.ts";
+import { imageView, layerViews, resetPngs, stageView } from "./views.ts";
 
 /**
  * Once a newer request is waiting, thumbnails get at most this long before the worker moves
@@ -29,56 +30,13 @@ const GALLERY_CACHE_LIMIT = 24;
 /** Gallery pictures by recipe and size, for this source: reopening the gallery is instant. */
 let galleryCache = new LruMap<string, Promise<Blob>>(GALLERY_CACHE_LIMIT);
 let src: { source: Source; key: string } | null = null;
-/** Encoded PNGs keyed by the pixel buffer they came from (outputs are cached by the pipeline, so identity is stable). */
-let pngCache = new WeakMap<object, Map<string, Promise<Blob>>>();
+/** How the picture last sent for the view worker was placed ("" = none of this source yet). */
+let placedSent = "";
 const thumbnails = new ThumbnailRenderer();
 /** One pass on its own, kept per layer object, so an unchanged pass reuses its picture. */
 const passPlots = new WeakMap<PlotLayer, Plot>();
 
 const post = (m: FromWorker) => (self as unknown as DedicatedWorkerGlobalScope).postMessage(m);
-
-function png(key: object, tint: string, width: number, height: number, rgba: () => Uint8ClampedArray): Promise<Blob> {
-  let m = pngCache.get(key);
-  if (!m) pngCache.set(key, (m = new Map()));
-  let p = m.get(tint);
-  if (!p) {
-    const c = new OffscreenCanvas(width, height);
-    c.getContext("2d")!.putImageData(new ImageData(rgba(), width, height), 0, 0);
-    p = c.convertToBlob({ type: "image/png" });
-    m.set(tint, p);
-  }
-  return p;
-}
-
-async function imageView(img: Image, id: string, name: string): Promise<RasterView> {
-  return { id, name, color: null, mix: "normal", frame: img.frame, png: await png(img.data, "", img.width, img.height, () => imageToRGBA(img)) };
-}
-
-async function layerViews(ls: Layers | undefined, recipe: Recipe): Promise<RasterView[]> {
-  if (!ls) return [];
-  return Promise.all(
-    ls.layers.map(async (l) => {
-      const ink = l.ink ?? inkFor(recipe, l.id);
-      const blob = await png(l.values.data, ink.color, ls.width, ls.height, () => layerToRGBA(l, ls.width, ls.height, ink.color));
-      return { id: l.id, name: l.name, color: ink.color, mix: ink.mix, frame: ls.frame, png: blob };
-    }),
-  );
-}
-
-async function view(data: StageData, index: number, recipe: Recipe): Promise<InspectView> {
-  const step = index < 0 ? "source" : recipe.steps[index]!.id;
-  const settings = { paper: recipe.paper, inkFor: (id: string) => inkFor(recipe, id), passOrder: recipe.passOrder };
-  switch (data.kind) {
-    case "image":
-      return { kind: index < 0 ? "source" : "image", index, step, rasters: [await imageView(data, "image", "Image")], plot: null };
-    case "layers":
-      return { kind: "layers", index, step, rasters: await layerViews(data, recipe), plot: null };
-    case "geometry":
-      return { kind: "geometry", index, step, rasters: await layerViews(data.rasterLayers, recipe), plot: toPlot(data, settings) };
-    case "plot":
-      return { kind: "plot", index, step, rasters: await layerViews(data.rasterLayers, recipe), plot: data };
-  }
-}
 
 /** Rasters the result view shows besides lines: wherever each layer's chain stopped. */
 async function resultRasters(output: StageData, recipe: Recipe): Promise<RasterView[]> {
@@ -180,6 +138,19 @@ async function postThumbs(msg: Extract<ToWorker, { type: "run" }>, side: number,
   post({ type: "thumbs", id: msg.id, side, keys: boxes.map((b) => b.key), items });
 }
 
+/** Hand the picture on the paper to the view worker, when it's placed differently from the one last sent. */
+function sendPlaced(id: number, at: NonNullable<typeof src>, recipe: Recipe): void {
+  const placement = placementKey(recipe);
+  if (placement === placedSent) return;
+  placedSent = placement;
+  try {
+    const picture = placedPicture(full, proxy, at, recipe);
+    if (picture) post({ type: "placed", id, ...picture });
+  } catch {
+    // Too big to copy: the run went fine, and dragging works without the view worker.
+  }
+}
+
 /**
  * A slow step's progress for run or export `id` (#114). Posted while the step works (a busy
  * worker can still post), at most every 1% or 100 ms, and always at the end of the step.
@@ -203,7 +174,8 @@ async function handle(msg: Exclude<ToWorker, { type: "gallery" | "thumbnail" }>)
     galleryCache = new LruMap(GALLERY_CACHE_LIMIT);
     jobs.background("gallery", []);
     jobs.background("passes", []);
-    pngCache = new WeakMap();
+    resetPngs();
+    placedSent = "";
     thumbnails.reset();
     return;
   }
@@ -239,11 +211,11 @@ async function handle(msg: Exclude<ToWorker, { type: "gallery" | "thumbnail" }>)
     const estimate = plot && msg.recipe.target.kind === "plotter" ? estimatePlot(plot, getMachine(msg.recipe.machine)) : null;
     const ran = results.map((r) => r.index);
     const inspectAt = async (target: InspectTarget): Promise<InspectView | null> => {
-      if (target === "source") return view(placed, -1, msg.recipe);
+      if (target === "source") return stageView(placed, -1, msg.recipe);
       if (typeof target !== "number" || target < 0 || target >= msg.recipe.steps.length) return null;
       // A switched-off step shows what passes through it; an on-demand step that hasn't run, traced order.
       const r = results.find((x) => x.index === shownAt(target, ran));
-      return view(r ? r.output : placed, target, msg.recipe);
+      return stageView(r ? r.output : placed, target, msg.recipe);
     };
     const inspected = await inspectAt(msg.inspect);
     // Compare stages: every strip from this one run (stage outputs are already in hand, and
@@ -270,6 +242,7 @@ async function handle(msg: Exclude<ToWorker, { type: "gallery" | "thumbnail" }>)
     // empty message still goes, so the app stops waiting for this run's pictures.
     const thumbSide = msg.thumbs;
     if (thumbSide) await postThumbs(msg, thumbSide, placed, results).catch(() => post({ type: "thumbs", id: msg.id, side: thumbSide, keys: null, items: [] }));
+    if (msg.placed) sendPlaced(msg.id, src, msg.recipe);
     // Pass pictures wait in the background, one pass per task, so a run sent meanwhile goes
     // first; a newer run's pictures replace what's left of these.
     if (msg.passes && plot && !msg.proxy) {
