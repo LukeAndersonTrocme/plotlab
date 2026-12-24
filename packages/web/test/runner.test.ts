@@ -242,3 +242,19 @@ describe("thumbnail freshness (#200)", () => {
     expect(stale(runner, ["a"])).toEqual(new Set());
   });
 });
+
+describe("a slider drag shows small previews; letting go must bring the sharp picture back", () => {
+  it("is previewing from the first drag preview until a full run is asked for", () => {
+    const runner = new Runner(() => {});
+    const r = defaultRecipe();
+    expect(runner.previewing).toBe(false);
+    runner.request(r, true);
+    expect(runner.previewing).toBe(true);
+    // The preview's result has landed, and it's still only a preview on screen.
+    const id = (FakeWorker.last.sent.at(-1) as Extract<ToWorker, { type: "run" }>).id;
+    FakeWorker.last.reply({ ...result(id), proxy: true } as FromWorker);
+    expect(runner.previewing).toBe(true);
+    runner.request(r, false);
+    expect(runner.previewing).toBe(false);
+  });
+});

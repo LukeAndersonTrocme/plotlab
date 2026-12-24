@@ -539,8 +539,9 @@ function Editor(props: { hidden: boolean }) {
     const next = markEdited(recipeRef.current, proposed);
     // A drag previews; releasing commits, so one drag is one Back step.
     setHistory((h) => (proxy ? preview(h, next) : commit(h, next)));
-    // The time budget only changes the readout, which is computed from the last estimate.
-    if (budgetOnlyChange(recipe, next) || labelOnlyChange(recipe, next)) return next;
+    // The time budget only changes the readout, which is computed from the last estimate. Letting
+    // go of a slider changes nothing since its last preview, but still needs the full-size run.
+    if (!runner.previewing && (budgetOnlyChange(recipe, next) || labelOnlyChange(recipe, next))) return next;
     // On-demand steps' own settings wait for their Run button; the worker holds them back.
     if (!live) {
       setDirty(true);

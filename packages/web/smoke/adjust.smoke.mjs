@@ -1,6 +1,6 @@
 // The Adjust step's card (#223): adds Adjust right after the source from the strip's "+", checks which
 // settings are up front and which fold under More settings, that adding it leaves Threshold's result
-// alone and its slider still previews, and that Brightness 40 changes the canvas and 0 brings it back.
+// alone, its slider still previews and letting go brings the sharp picture back, and that Brightness 40 changes the canvas and 0 brings it back.
 // Run after a build:
 //   BASE=/plotlab/ pnpm exec vite build && PORT=5299 node smoke/adjust.smoke.mjs
 // SHOT=path.png also saves a picture of the window.
@@ -93,6 +93,15 @@ try {
   // While Threshold's own slider is dragged, its box still shows its result, not the traced photo.
   await page.locator('aside.side [data-param="mode"] select').selectOption("fixed").catch(() => {});
   await settled();
+  /** The canvas picture's long side in pixels: a drag preview has fewer than the full result. */
+  const picPx = () =>
+    page.evaluate(async () => {
+      const i = new Image();
+      i.src = document.querySelector(".canvas-frame svg.preview image").getAttribute("href");
+      await i.decode();
+      return Math.max(i.naturalWidth, i.naturalHeight);
+    });
+  const sharp = await picPx();
   const box = await page.locator('aside.side [data-param="level"] input[type=range]').first().boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
@@ -100,7 +109,11 @@ try {
   await page.waitForTimeout(1500);
   check((await waiting("threshold")) + (await waiting("centerline")) === 0, "dragging Threshold's Level still previews Threshold and Centerline");
   if (process.env.DRAG_SHOT) await page.screenshot({ path: process.env.DRAG_SHOT });
+  const dragged = await picPx();
   await page.mouse.up();
+  await page.waitForFunction(() => !document.querySelector(".chip-status"), null, { timeout: 20000 }).catch(() => {});
+  const released = await picPx();
+  check(dragged < sharp && released === sharp, `letting go brings the sharp picture back (${sharp} px, ${dragged} while dragging, ${released} after)`);
 } finally {
   await browser?.close();
   server.kill();
