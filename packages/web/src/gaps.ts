@@ -1,4 +1,5 @@
-import { checkChain, insertStep, isSplitStep, moveStep, splitWith, STAGE_WORDS, type ChainResult, type Recipe, type StageKind, type StepRegistry } from "@plotlab/engine";
+import { checkChain, insertStep, isSplitStep, moveStep, splitWith, STAGE_WORDS, swapStep, type AnyStep, type ChainResult, type Recipe, type StageKind, type StepRegistry } from "@plotlab/engine";
+import { stripHidden } from "./lanes.ts";
 import { stepIcon } from "./strip.ts";
 
 /**
@@ -30,11 +31,21 @@ export interface AddOption {
   split: boolean;
 }
 
+/** The steps that can take the place of the one at chain position `index`. */
+export interface SwapGroup {
+  index: number;
+  /** The step they would replace. */
+  title: string;
+  options: AddOption[];
+}
+
 export interface AddMenu {
   /** What the chain has at this gap. */
   stage: StageKind;
   /** The steps that keep the chain valid here. */
   options: AddOption[];
+  /** The steps that could take the place of one beside this gap ("Use instead of Threshold"). */
+  swaps: SwapGroup[];
   /** Why nothing fits, when nothing does. */
   reason: string | null;
 }
@@ -55,29 +66,55 @@ function place(recipe: Recipe, registry: StepRegistry, gap: number, stepId: stri
   return "reason" in res ? res : { ...res, split: false };
 }
 
-/** The steps a "+" at `gap` offers: exactly those that can go there (`addAt` accepts). */
+const option = (def: AnyStep): AddOption => ({
+  id: def.id,
+  title: def.title,
+  icon: stepIcon(def.id),
+  summary: def.summary,
+  output: def.output as StageKind,
+  experimental: Boolean(def.experimental),
+  split: isSplitStep(def),
+});
+
+/**
+ * What could be used instead of a step near `gap`: the one just before it, and the next one
+ * that turns the data into another kind (past any Adjust or Levels on the way). Without these
+ * a full chain never shows its alternatives: Dither can't be added beside Threshold.
+ */
+function swapsAt(recipe: Recipe, registry: StepRegistry, gap: number): SwapGroup[] {
+  const hidden = stripHidden(recipe, registry);
+  const converts = (i: number) => {
+    const rs = recipe.steps[i];
+    const def = rs && registry.get(rs.step);
+    return Boolean(def && rs.enabled !== false && def.input !== def.output);
+  };
+  const next = recipe.steps.findIndex((_, i) => i >= gap && converts(i));
+  return [gap - 1, next]
+    .filter((i) => i >= 0 && converts(i) && !hidden.has(i))
+    .map((index) => ({
+      index,
+      title: registry.get(recipe.steps[index]!.step)!.title,
+      options: registry.list().filter((def) => "recipe" in swapStep(recipe, index, def.id, registry)).map(option),
+    }))
+    .filter((g) => g.options.length > 0);
+}
+
+/** The steps a "+" at `gap` offers: those that can go there (`addAt` accepts), and those that can replace a step beside it (`swapAt`). */
 export function addMenu(recipe: Recipe, registry: StepRegistry, gap: number): AddMenu {
   const stage = stageAt(recipe, registry, gap);
   const options: AddOption[] = registry
     .list()
     .filter((def) => "recipe" in place(recipe, registry, gap, def.id))
-    .map((def) => ({
-      id: def.id,
-      title: def.title,
-      icon: stepIcon(def.id),
-      summary: def.summary,
-      output: def.output as StageKind,
-      experimental: Boolean(def.experimental),
-      split: isSplitStep(def),
-    }));
-  if (options.length) return { stage, options, reason: null };
+    .map(option);
+  const swaps = swapsAt(recipe, registry, gap);
+  if (options.length || swaps.length) return { stage, options, swaps, reason: null };
   const issue = checkChain(recipe.input, recipe.steps, registry)[0];
-  if (issue) return { stage, options, reason: `Nothing fits here until the chain fits together: ${issue.reason}` };
+  if (issue) return { stage, options, swaps, reason: `Nothing fits here until the chain fits together: ${issue.reason}` };
   const takes = registry.list().some((d) => d.input === stage);
   const reason = takes
     ? `Nothing fits here: at this point the chain has ${STAGE_WORDS[stage]}, and no step that works on ${STAGE_WORDS[stage]} keeps the steps after it working. ${ORDER}`
     : `Nothing fits here: at this point the chain has ${STAGE_WORDS[stage]}, and no step works on ${STAGE_WORDS[stage]}. ${ORDER}`;
-  return { stage, options, reason };
+  return { stage, options, swaps, reason };
 }
 
 /**
@@ -88,6 +125,12 @@ export function addAt(recipe: Recipe, registry: StepRegistry, gap: number, stepI
   const res = place(recipe, registry, gap, stepId);
   if ("reason" in res) return res;
   return { recipe: res.recipe, id: res.recipe.steps[res.index]!.id, split: res.split };
+}
+
+/** Use step `stepId` instead of the one at `index`; `id` is the new step's stable id, `replaced` the old one's name. */
+export function swapAt(recipe: Recipe, registry: StepRegistry, index: number, stepId: string): { recipe: Recipe; id: string; replaced: string } | { reason: string } {
+  const res = swapStep(recipe, index, stepId, registry);
+  return "reason" in res ? res : { recipe: res.recipe, id: res.recipe.steps[index]!.id, replaced: res.replaced };
 }
 
 /** Move the step at `from` into `gap` (the gap's index is counted before the move). */

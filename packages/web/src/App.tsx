@@ -15,7 +15,7 @@ import { canvasNotices } from "./notices.ts";
 import { EdgeKnob, ModeSwitch, SetupChip } from "./Shell.tsx";
 import { canvasTarget, clickBox, lookingBand, compareTargetsOf, fitView, fromViewBlock, initialView, isPinned, openSetup, pin, readThumbSize, resizeThumbs, RESULT, select, selectedIndex, setCompare, setZoom, pictureSpan, presetView, afterTravel, type PresetMark, setInkMix, setMode, sidebarSteps, SOURCE, stepSelection, toggleCompare, toggleSelect, togglePin, toggleSolo, toViewBlock, writeThumbSize, type ViewState } from "./view.ts";
 import { Strip } from "./Strip.tsx";
-import { addAt, moveToGap } from "./gaps.ts";
+import { addAt, moveToGap, swapAt } from "./gaps.ts";
 import { STACK_KEY, STEP_DRAG, staleThumbKeys, stripBoxes, thumbRenderSide, toggleBypass, type StripBox } from "./strip.ts";
 import { isSplit, linkInks, markSplit, splitIntoCmyk, undoSplit, type SplitMark } from "./split.ts";
 import { laneProps } from "./laneProps.ts";
@@ -1406,6 +1406,12 @@ function Editor(props: { hidden: boolean }) {
             if ("reason" in res) setNotice(res.reason);
             else if (res.split) void split(gap);
             else applySelecting(res.recipe, res.id);
+          }}
+          onSwap={(index, stepId) => {
+            const res = swapAt(recipe, registry, index, stepId);
+            if ("reason" in res) return setNotice(res.reason);
+            applySelecting(res.recipe, res.id);
+            setNotice(`${registry.get(stepId)?.title ?? stepId} is in place of ${res.replaced}. Back undoes it.`);
           }}
           onMove={(from, gap) => {
             const id = recipe.steps[from]?.id;

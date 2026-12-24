@@ -37,6 +37,10 @@ listed in §6.2.
 - **Add a step.** Click the **+** between two boxes. The menu offers only the steps that fit
   at that point. For example, between Threshold and Centerline it offers Levels and
   Pixelate.
+- **Use one step instead of another.** The same **+** menu lists, under *Use instead of*, the
+  steps that can take over from the one beside it. For example, next to Threshold it offers
+  **Dither** and **Cell dither (mosaic)**. The new step starts with its default settings;
+  **Back** brings the old one back.
 - **Move a step.** Drag its box along the strip, or select it and press **Alt+←** or
   **Alt+→**, or use the **↑** and **↓** on its card in the sidebar. Some moves are refused,
   with a message saying why. For example, a step that works on lines can't go before the

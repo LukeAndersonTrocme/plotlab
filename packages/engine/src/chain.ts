@@ -1,6 +1,6 @@
 import { defaultParams } from "./params.ts";
 import { newStepId, type Recipe, type RecipeStep } from "./recipe.ts";
-import { newLaneIssue } from "./lanes.ts";
+import { isSplitStep, newLaneIssue } from "./lanes.ts";
 import { stageAfter, stageMismatch, stageOf } from "./stages.ts";
 import type { AnyStep, StepRegistry } from "./step.ts";
 import type { Ink, StageKind } from "./types.ts";
@@ -112,6 +112,35 @@ export function withStepInks(recipe: Recipe, def: AnyStep): Recipe {
     if (!(layer in layerInks)) layerInks[layer] = ink.id;
   }
   return { ...recipe, inks, layerInks };
+}
+
+/**
+ * Put the step `stepId` (default settings) in the place of the one at `index`. Only a step
+ * that does the same conversion can take over (image → layers for Threshold), which is what
+ * "+" can't add: the chain already has a step doing it. Steps that split the picture into
+ * inks go through `splitWith`, and a step with settings for single inks stays put.
+ */
+export function swapStep(
+  recipe: Recipe,
+  index: number,
+  stepId: string,
+  registry: StepRegistry,
+): { recipe: Recipe; index: number; replaced: string } | { reason: string } {
+  const def = registry.get(stepId);
+  if (!def) return { reason: `Unknown step "${stepId}".` };
+  const old = recipe.steps[index];
+  const oldDef = old && registry.get(old.step);
+  if (!old || !oldDef) return { reason: `There is no step ${index + 1}.` };
+  const no = `${def.title} can't take the place of ${oldDef.title}: `;
+  if (def.id === oldDef.id) return { reason: `${no}it's the same step.` };
+  if (def.input === def.output || def.input !== oldDef.input || def.output !== oldDef.output) return { reason: `${no}they don't do the same job.` };
+  if (isSplitStep(def) || isSplitStep(oldDef)) return { reason: `${no}splitting the picture into inks changes the steps after it too.` };
+  if (old.enabled === false) return { reason: `${no}it's switched off.` };
+  if (old.layers !== undefined || Object.keys(old.layerParams ?? {}).length) return { reason: `${no}it has its own settings for some inks.` };
+  const others = recipe.steps.filter((_, i) => i !== index).map((s) => s.id);
+  const fresh: RecipeStep = { id: newStepId(others, def.id), step: def.id, version: def.version, params: defaultParams(def.params), enabled: true };
+  const res = validated(recipe, recipe.steps.map((s, i) => (i === index ? fresh : s)), registry, no);
+  return "reason" in res ? res : { recipe: withStepInks(res.recipe, def), index, replaced: oldDef.title };
 }
 
 export function removeStep(recipe: Recipe, index: number, registry: StepRegistry): ChainResult {

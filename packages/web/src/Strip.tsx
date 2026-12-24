@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { STAGE_WORDS, type Recipe, type StageKind, type StepRegistry } from "@plotlab/engine";
-import { addMenu, dragHint, dropGaps, liveMenu, movedText, nudge, shownPlace, type AddMenu, type DropGap } from "./gaps.ts";
+import { addMenu, dragHint, dropGaps, liveMenu, movedText, nudge, shownPlace, type AddMenu, type AddOption, type DropGap } from "./gaps.ts";
 import { laneAddMenu, laneNudge, parseLaneKey, stripHidden, type LaneRow } from "./lanes.ts";
 import { LaneRows } from "./LaneRows.tsx";
 import { useBlobUrl } from "./StageView.tsx";
@@ -106,6 +106,8 @@ export function Strip(props: {
   onNotice: (msg: string) => void;
   /** Add the step `stepId` at gap `gap` (just before chain position `gap`). */
   onAdd: (gap: number, stepId: string) => void;
+  /** Use a step instead of the one at chain position `index`. */
+  onSwap: (index: number, stepId: string) => void;
   /** Move the step at chain position `from` into gap `gap`. */
   onMove: (from: number, gap: number) => void;
   /** The CMYK lane row when the picture is split (`stripLanes`), else null. */
@@ -467,6 +469,10 @@ export function Strip(props: {
             setMenu(null);
             props.onAdd(menu.gap, id);
           }}
+          onSwap={(index, id) => {
+            setMenu(null);
+            props.onSwap(index, id);
+          }}
           onClose={() => setMenu(null)}
         />
       )}
@@ -606,8 +612,8 @@ function StackBox(props: { png: Blob | undefined; stale: boolean; names: string[
 
 /**
  * The menu a "+" opens: only the steps that fit at that gap (`addMenu`, or a lane's `laneAddMenu`),
- * or why nothing does. The heading, the reason and Close sit outside the `role=menu` list, which
- * holds only the steps. ↑ / ↓ move through them; Escape closes it and Tab leaves it (both close
+ * or why nothing does, then the steps to use instead of one beside the gap. The headings, the
+ * reason and Close sit outside the `role=menu` lists, which hold only the steps. ↑ / ↓ move through them; Escape closes it and Tab leaves it (both close
  * it, back on its "+", Tab then going on from there).
  */
 export function AddMenuPop(props: {
@@ -619,6 +625,8 @@ export function AddMenuPop(props: {
   left: number;
   bottom: number;
   onPick: (stepId: string) => void;
+  /** Use a step instead of the one at `index`; a lane's menu offers none. */
+  onSwap?: (index: number, stepId: string) => void;
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -661,35 +669,46 @@ export function AddMenuPop(props: {
     items[(i + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length]?.focus();
   };
   const label = `Steps that fit after ${props.after}`;
+  const item = (o: AddOption, pick: (stepId: string) => void) => (
+    <button key={o.id} role="menuitem" data-step={o.id} title={o.summary} onClick={() => pick(o.id)}>
+      <span className="ic" aria-hidden="true">
+        {o.icon}
+      </span>
+      <span className="add-text">
+        <span className="add-title">
+          <strong>{o.title}</strong>
+          <span className="pill" style={{ "--st": stageVar(o.output) } as CSSProperties} title={`Gives ${STAGE_NAMES[o.output].toLowerCase()}`}>
+            {STAGE_NAMES[o.output]}
+          </span>
+          {o.experimental && <span className="badge experimental">experimental</span>}
+        </span>
+        <small>{o.split ? `Splits the picture into inks: the steps after it apply to every ink. ${o.summary}` : o.summary}</small>
+      </span>
+    </button>
+  );
   return (
-    <div ref={ref} className="add-menu" role="group" aria-label={label} style={{ left: props.left, bottom: props.bottom }} onKeyDown={onKey}>
+    <div ref={ref} className="add-menu" role="group" aria-label={label} style={{ left: props.left, bottom: props.bottom, maxHeight: `min(78vh, calc(100vh - ${props.bottom}px - 12px))` }} onKeyDown={onKey}>
       <div className="add-head">
         <strong>Add after {props.after}</strong>
         <span>The chain has {STAGE_WORDS[m.stage]} here.</span>
       </div>
       {m.options.length > 0 && (
         <div role="menu" aria-label={label}>
-          {m.options.map((o) => (
-            <button key={o.id} role="menuitem" data-step={o.id} onClick={() => props.onPick(o.id)}>
-              <span className="ic" aria-hidden="true">
-                {o.icon}
-              </span>
-              <span className="add-text">
-                <span className="add-title">
-                  <strong>{o.title}</strong>
-                  <span className="pill" style={{ "--st": stageVar(o.output) } as CSSProperties} title={`Gives ${STAGE_NAMES[o.output].toLowerCase()}`}>
-                    {STAGE_NAMES[o.output]}
-                  </span>
-                  {o.experimental && <span className="badge experimental">experimental</span>}
-                </span>
-                <small>{o.split ? `Splits the picture into inks: the steps after it apply to every ink. ${o.summary}` : o.summary}</small>
-              </span>
-            </button>
-          ))}
+          {m.options.map((o) => item(o, props.onPick))}
         </div>
       )}
+      {m.swaps.map((g) => (
+        <Fragment key={g.index}>
+          <div className="add-head swap">
+            <strong>Use instead of {g.title}</strong>
+          </div>
+          <div role="menu" aria-label={`Steps to use instead of ${g.title}`} data-swap={g.index}>
+            {g.options.map((o) => item(o, (id) => props.onSwap?.(g.index, id)))}
+          </div>
+        </Fragment>
+      ))}
       {m.reason && <p className="add-none">{m.reason}</p>}
-      {m.options.length === 0 && (
+      {m.options.length === 0 && m.swaps.length === 0 && (
         <button className="add-close" onClick={close_}>
           Close
         </button>

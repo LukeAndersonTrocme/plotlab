@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { checkChain, lanesOf, loadRecipe, type Recipe } from "@plotlab/engine";
-import { createRegistry } from "@plotlab/steps";
-import { addAt, addMenu, dragHint, dropGaps, liveMenu, movedText, moveToGap, nudge, shownPlace, stageAt } from "../src/gaps.ts";
+import { applyPreset, createRegistry, presets } from "@plotlab/steps";
+import { addAt, addMenu, dragHint, dropGaps, liveMenu, movedText, moveToGap, nudge, shownPlace, stageAt, swapAt } from "../src/gaps.ts";
 import { createHistory, commit, redo, undo } from "../src/history.ts";
 
 const reg = createRegistry();
@@ -95,6 +95,63 @@ describe("addMenu: the steps a '+' offers", () => {
     const m = addMenu(r, reg, 2);
     expect(m.options).toEqual([]);
     expect(m.reason).toMatch(/^Nothing fits here until the chain fits together: Pixelate needs layers, but at that point the chain has an image\./);
+  });
+});
+
+describe("swaps: what a '+' offers instead of a step beside it", () => {
+  const swaps = (r: Recipe, gap: number) => Object.fromEntries(addMenu(r, reg, gap).swaps.map((g) => [g.title, g.options.map((o) => o.id).sort()]));
+  const makers = ["cell-dither", "dither", "tone"];
+  const liners = ["bands", "cells", "stipple"];
+
+  it("the default recipe offers Dither and Cell dither instead of Threshold, on both sides of it", () => {
+    expect(swaps(base, 0)).toEqual({ Threshold: makers });
+    expect(swaps(base, 1)).toEqual({ Threshold: makers, Centerline: liners });
+    expect(swaps(base, 2)).toEqual({ Centerline: liners });
+    expect(swaps(base, 3)).toEqual({});
+  });
+
+  it("looks past steps that keep the kind of data (Adjust) to the one that changes it", () => {
+    expect(swaps(recipe(["adjust", "threshold", "centerline", "order"]), 0)).toEqual({ Threshold: makers });
+  });
+
+  it("skips a switched-off step", () => {
+    expect(swaps(recipe([{ step: "threshold", enabled: false }, "tone", "bands", "order"]), 0)).toEqual({ "Ink density": ["cell-dither", "dither", "threshold"] });
+  });
+
+  it("every preset offers both dithers somewhere, unless it splits the picture into inks", () => {
+    for (const p of presets) {
+      const r = applyPreset(base, p.id);
+      if (lanesOf(r, reg).split !== null) continue;
+      const all = r.steps.flatMap((_, g) => [...addMenu(r, reg, g).options, ...addMenu(r, reg, g).swaps.flatMap((s) => s.options)].map((o) => o.id));
+      const has = r.steps.map((s) => s.step);
+      for (const id of ["dither", "cell-dither"]) expect(all.includes(id) || has.includes(id), `${p.id}: ${id}`).toBe(true);
+    }
+  });
+
+  it("every swap offered works: same place, the other steps untouched, the chain valid", () => {
+    for (let gap = 0; gap <= base.steps.length; gap++)
+      for (const g of addMenu(base, reg, gap).swaps)
+        for (const o of g.options) {
+          const res = swapAt(base, reg, g.index, o.id);
+          if ("reason" in res) throw new Error(res.reason);
+          expect(res.recipe.steps[g.index]).toMatchObject({ id: res.id, step: o.id });
+          expect(res.recipe.steps.filter((_, i) => i !== g.index)).toEqual(base.steps.filter((_, i) => i !== g.index));
+          expect(res.replaced).toBe(g.title);
+          fitsEverywhere(res.recipe);
+        }
+  });
+
+  it("refuses a step that does another job, a split, and a step with settings for one ink", () => {
+    expect(swapAt(base, reg, 0, "bands")).toEqual({ reason: "Bands can't take the place of Threshold: they don't do the same job." });
+    expect("reason" in swapAt(base, reg, 0, "cmyk")).toBe(true);
+    const own = { ...base, steps: base.steps.map((s) => (s.step === "centerline" ? { ...s, layers: ["K"] } : s)) };
+    expect(swapAt(own, reg, 1, "stipple")).toEqual({ reason: "Stipple can't take the place of Centerline: it has its own settings for some inks." });
+  });
+
+  it("a split picture keeps its split: nothing is offered instead of Separate CMYK", () => {
+    const res = addAt(base, reg, 0, "cmyk");
+    if ("reason" in res) throw new Error(res.reason);
+    expect(Object.keys(swaps(res.recipe, 0))).not.toContain("Separate CMYK");
   });
 });
 

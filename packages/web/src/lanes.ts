@@ -149,9 +149,9 @@ export function laneAddMenu(recipe: Recipe, registry: StepRegistry, layer: strin
     .list()
     .filter((def) => "recipe" in addInLane(recipe, registry, layer, def.id, at))
     .map((def) => ({ id: def.id, title: def.title, icon: stepIcon(def.id), summary: def.summary, output: def.output as StageKind, experimental: Boolean(def.experimental), split: false }));
-  if (options.length) return { stage, options, reason: null };
+  if (options.length) return { stage, options, swaps: [], reason: null };
   const issue = laneIssues(recipe, registry)[0];
-  return { stage, options, reason: issue ? `Nothing fits here until this lane fits together: ${issue.reason}` : `Nothing fits here in the ${layer} lane: no step that works on one ink keeps the steps after it working.` };
+  return { stage, options, swaps: [], reason: issue ? `Nothing fits here until this lane fits together: ${issue.reason}` : `Nothing fits here in the ${layer} lane: no step that works on one ink keeps the steps after it working.` };
 }
 
 /**

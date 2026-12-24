@@ -221,7 +221,11 @@ try {
     // "+" after Threshold offers only steps that work on layers; picking one adds a box and selects it.
     await page.click('.strip .gap[data-gap="1"] .plus');
     await page.waitForSelector(".add-menu [role=menu]");
-    const offered = await page.$$eval(".add-menu [role=menuitem]", (els) => els.map((e) => e.dataset.step).sort());
+    const offered = await page.$$eval(".add-menu [role=menu]:not([data-swap]) [role=menuitem]", (els) => els.map((e) => e.dataset.step).sort());
+    const instead = await page.$$eval('.add-menu [data-swap="0"] [role=menuitem]', (els) => els.map((e) => e.dataset.step).sort());
+    check(instead.join(",") === "cell-dither,dither,tone", `it also offers what to use instead of Threshold (${instead.join(", ")})`);
+    const cut = await page.$$eval('.add-menu [data-swap="0"] [role=menuitem]', (els) => els.filter((e) => e.getBoundingClientRect().bottom > e.closest(".add-menu").getBoundingClientRect().bottom).map((e) => e.dataset.step));
+    check(cut.length === 0, `those are in view without scrolling the menu (${cut.join(", ") || "none cut off"})`);
     check(offered.join(",") === "levels,pixelate", `"+" after Threshold offers only the steps that fit there (${offered.join(", ")})`);
     check(!(await page.$("aside.side select.add-step")), "the sidebar has no separate add-step list");
     await page.click('.add-menu [role=menuitem][data-step="pixelate"]');
