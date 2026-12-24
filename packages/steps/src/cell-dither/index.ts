@@ -30,7 +30,7 @@ function earlierNote(from: number): string {
 export const cellDither = defineStep({
   id: "cell-dither",
   version: 7,
-  title: "Cell dither",
+  title: "Cell dither (mosaic)",
   summary: "Dither the image over cells of any shape (squares, hexagons, triangles, irregular Voronoi tiles or, experimentally, named tilings, patterns, moiré and random dots): each cell becomes full ink or bare paper, or, with a palette, one of your paints.",
   experimental: true,
   input: "image",
