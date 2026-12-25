@@ -1,11 +1,13 @@
-import { Pipeline, placementKey, type Recipe, type RecipeStep, type Source, type StageData, type StepRegistry } from "@plotlab/engine";
+import { Pipeline, placementKey, type PlacedStage, type Recipe, type RecipeStep, type Source, type StageData, type StepRegistry, type StepResult } from "@plotlab/engine";
 import type { FromViewWorker, PlacedPicture, ViewRequest } from "./dragProtocol.ts";
 import type { InspectView } from "./protocol.ts";
 
 /** Longest side of the low-res proxy used while dragging. */
 export const PROXY_SIDE = 400;
-/** While dragging, a stage is drawn at full size when its steps take no longer than this. */
+/** While dragging, a stage is drawn at full size when the steps that change with the slider take no longer than this. */
 export const VIEW_BUDGET_MS = 25;
+/** The steps before those run once, for a drag's first picture, and are kept: it may wait this long for them. */
+export const SETUP_BUDGET_MS = 200;
 /** Largest placed picture the view worker keeps at full size (24 MB in colour). */
 export const VIEW_MAX_PIXELS = 2_000_000;
 
@@ -49,8 +51,8 @@ export class DragViews {
   private picture: PlacedPicture | null = null;
   /** Each step's time here at full size, by id: a running average that starts from `hint`, its time in the full run. */
   private fullMs = new Map<string, { hint: number; ms: number }>();
-  /** The same at preview size. */
-  private previewMs = new Map<string, number>();
+  /** The same at preview size (`hint` is still the time at full size). */
+  private previewMs = new Map<string, { hint: number; ms: number }>();
   /** What was last sent for each place, to skip a stage that didn't change. */
   private sent = new Map<number, { data: StageData; look: string }>();
 
@@ -71,9 +73,11 @@ export class DragViews {
   async answer(req: ViewRequest, draw: (s: DrawnStage, recipe: Recipe) => Promise<InspectView>, post: (m: FromViewWorker) => void): Promise<void> {
     if (req.first) this.sent.clear();
     const left: number[] = [];
+    // Placed differently (a request that waited while the margin changed): this picture isn't it.
+    if (this.picture?.placement !== placementKey(req.recipe)) return post({ type: "viewed", id: req.id, left: [...req.targets.keys()] });
     for (const [at, target] of req.targets.entries()) {
       // The full run that handed the picture over also put it on screen, at full size.
-      if (target === "source" && this.picture) continue;
+      if (target === "source") continue;
       try {
         const stage = typeof target === "number" && req.recipe.steps[target] ? await this.stage(req, target) : null;
         if (!stage) {
@@ -99,54 +103,62 @@ export class DragViews {
     const p = this.picture;
     if (!p) return null;
     const { recipe } = req;
-    const fullEst = (id: string) => {
-      const hint = req.fullMs[id] ?? Infinity, own = this.fullMs.get(id);
-      return own?.hint === hint ? own.ms : hint;
+    const hintOf = (id: string) => req.fullMs[id] ?? Infinity;
+    // What this worker measured counts until the step's next full run says something new.
+    const measured = (times: Map<string, { hint: number; ms: number }>, id: string) => {
+      const t = times.get(id);
+      return t?.hint === hintOf(id) ? t.ms : undefined;
+    };
+    const fullEst = (id: string) => measured(this.fullMs, id) ?? hintOf(id);
+    const previewEst = (id: string) => measured(this.previewMs, id) ?? fullEst(id) * p.scale;
+    const learn = (times: Map<string, { hint: number; ms: number }>, estimate: (id: string) => number, results: StepResult[]) => {
+      for (const x of results) {
+        if (x.cached) continue;
+        const id = recipe.steps[x.index]!.id;
+        times.set(id, { hint: hintOf(id), ms: average(estimate(id), x.ms) });
+      }
     };
     if (p.full) {
-      const r = await this.upTo(this.full, p.full, recipe, target, fullEst, VIEW_BUDGET_MS);
+      const r = await this.upTo(this.full, p.full, req, target, fullEst);
       if (r) {
-        for (const x of r.results) {
-          if (x.cached) continue;
-          const id = recipe.steps[x.index]!.id;
-          this.fullMs.set(id, { hint: req.fullMs[id] ?? Infinity, ms: average(fullEst(id), x.ms) });
-        }
+        learn(this.fullMs, fullEst, r.results);
         return { data: r.output, target, size: "full" };
       }
     }
-    const previewEst = (id: string) => this.previewMs.get(id) ?? fullEst(id) * p.scale;
-    const r = await this.upTo(this.preview, p.preview, recipe, target, previewEst, req.targets.length > 1 ? VIEW_BUDGET_MS : Infinity);
+    const r = await this.upTo(this.preview, p.preview, req, target, req.targets.length > 1 ? previewEst : null);
     if (!r) return null;
-    for (const x of r.results) if (!x.cached) this.previewMs.set(recipe.steps[x.index]!.id, average(previewEst(recipe.steps[x.index]!.id), x.ms));
+    learn(this.previewMs, previewEst, r.results);
     return { data: r.output, target, size: "preview" };
   }
 
-  /** Run up to `target`; null, without running anything, when the steps that need it would take longer than `budgetMs`. */
-  private async upTo(pipe: Pipeline, from: PlacedPicture["preview"], recipe: Recipe, target: number, estimate: (id: string) => number, budgetMs: number) {
+  /** Run up to `target`; null, without running anything, when `estimate` says that's too slow. No estimate: run it anyway. */
+  private async upTo(pipe: Pipeline, from: PlacedStage, { recipe, changed }: ViewRequest, target: number, estimate: ((id: string) => number) | null) {
     let asked = false, over = false;
     const r = await pipe.runFrom(from, recipe, {
       runOnDemand: false,
       before: (index, cached) => {
         if (index > target) return false;
-        if (cached || asked) return true;
+        if (cached || asked || !estimate) return true;
         // The first step that has to run: every step after it has to as well.
         asked = true;
-        over = this.cost(recipe.steps.slice(index, target + 1), estimate) > budgetMs;
+        over = this.tooSlow(recipe.steps.slice(index, target + 1), changed - index, estimate);
         return !over;
       },
     });
     return over ? null : r;
   }
 
-  /** What these steps would take together; an on-demand step never runs here, and nothing runs after it. */
-  private cost(steps: RecipeStep[], estimate: (id: string) => number): number {
-    let ms = 0;
-    for (const s of steps) {
+  /** Whether these steps are too slow for a drag: those from `changed` on run for every picture, those before it once. */
+  private tooSlow(steps: RecipeStep[], changed: number, estimate: (id: string) => number): boolean {
+    let once = 0, always = 0;
+    for (const [i, s] of steps.entries()) {
       if (s.enabled === false) continue;
+      // Never run here, so nothing after it runs either.
       if (this.registry.get(s.step)?.cost === "on-demand") break;
-      ms += estimate(s.id);
+      if (i < changed) once += estimate(s.id);
+      else always += estimate(s.id);
     }
-    return ms;
+    return once > SETUP_BUDGET_MS || always > VIEW_BUDGET_MS;
   }
 }
 

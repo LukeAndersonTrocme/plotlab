@@ -30,7 +30,7 @@ beforeEach(() => {
 
 describe("the view worker's end on the main thread (#223)", () => {
   it("makes no worker until it's given a picture, and sends nothing before that", () => {
-    channel.request(r, [0], {});
+    channel.request(r, [0], {}, 0);
     expect(eye()).toBeUndefined();
     expect(channel.holds(0)).toBe(false);
     channel.take(picture());
@@ -45,8 +45,8 @@ describe("the view worker's end on the main thread (#223)", () => {
 
   it("sends one request at a time, and only the newest waits", () => {
     channel.take(picture());
-    for (const k of [1, 2, 3]) expect(channel.request(at(k), [0], { threshold: k })).toBe(k);
-    expect(requests()).toEqual([{ type: "view", id: 1, recipe: at(1), targets: [0], fullMs: { threshold: 1 }, first: true }]);
+    for (const k of [1, 2, 3]) expect(channel.request(at(k), [0], { threshold: k }, k)).toBe(k);
+    expect(requests()).toEqual([{ type: "view", id: 1, recipe: at(1), targets: [0], fullMs: { threshold: 1 }, changed: 1, first: true }]);
     eye().reply({ type: "view", id: 1, at: 0, view: view("one") });
     expect(requests()).toHaveLength(1);
     eye().reply({ type: "viewed", id: 1, left: [] });
@@ -56,29 +56,42 @@ describe("the view worker's end on the main thread (#223)", () => {
 
   it("holds every place from the first request, and lets go of those left", () => {
     channel.take(picture());
-    channel.request(r, [0, 1], {});
+    channel.request(r, [0, 1], {}, 0);
     expect([channel.holds(0), channel.holds(1), channel.holds(2)]).toEqual([true, true, false]);
     eye().reply({ type: "viewed", id: 1, left: [1] });
     expect([channel.holds(0), channel.holds(1)]).toEqual([true, false]);
     expect(left).toEqual([[[1], 1]]);
-    channel.request(r, [0, 1], {});
+    channel.request(r, [0, 1], {}, 0);
     eye().reply({ type: "view", id: 2, at: 1, view: view("quick again") });
     expect(channel.holds(1)).toBe(true);
   });
 
   it("sends nothing and holds nothing when the picture lands elsewhere on the paper", () => {
     channel.take(picture());
-    channel.request(r, [0], {});
+    channel.request(r, [0], {}, 0);
     eye().reply({ type: "viewed", id: 1, left: [] });
-    channel.request({ ...r, layout: { ...r.layout, marginMm: r.layout.marginMm + 1 } }, [0], {});
+    channel.request({ ...r, layout: { ...r.layout, marginMm: r.layout.marginMm + 1 } }, [0], {}, 0);
     expect(requests()).toHaveLength(1);
     expect(channel.holds(0)).toBe(false);
   });
 
+  it("a slider passing back through where it started is still on the same step, until the drag is over", () => {
+    channel.take(picture());
+    const changed = [1, 3, 0, 2].map((k, i) => {
+      channel.request(r, [0], {}, k);
+      eye().reply({ type: "viewed", id: i + 1, left: [] });
+      return requests().at(-1)!.changed;
+    });
+    expect(changed).toEqual([1, 1, 0, 0]);
+    channel.stop();
+    channel.request(r, [0], {}, 2);
+    expect(requests().at(-1)!.changed).toBe(2);
+  });
+
   it("other targets start over", () => {
     channel.take(picture());
-    channel.request(r, [0], {});
-    channel.request(r, [1, 0], {});
+    channel.request(r, [0], {}, 0);
+    channel.request(r, [1, 0], {}, 0);
     eye().reply({ type: "view", id: 1, at: 0, view: view("the other step") });
     eye().reply({ type: "viewed", id: 1, left: [0] });
     expect([seen, left]).toEqual([[], []]);
@@ -89,24 +102,24 @@ describe("the view worker's end on the main thread (#223)", () => {
 
   it.each(["stop", "forget"] as const)("after %s(), an answer still on its way is ignored, and nothing is held", (how) => {
     channel.take(picture());
-    channel.request(at(1), [0], {});
-    channel.request(at(2), [0], {});
+    channel.request(at(1), [0], {}, 0);
+    channel.request(at(2), [0], {}, 0);
     channel[how]();
     eye().reply({ type: "view", id: 1, at: 0, view: view("late") });
     eye().reply({ type: "viewed", id: 1, left: [0] });
     expect([seen, left, channel.holds(0)]).toEqual([[], [], false]);
     expect(requests()).toHaveLength(1); // position 2 was dropped
-    channel.request(at(3), [0], {});
+    channel.request(at(3), [0], {}, 0);
     expect(requests().slice(1).map((m) => [m.id, m.first])).toEqual(how === "stop" ? [[3, true]] : []); // forget: no picture
   });
 
   it("gives up for good when the worker can't start, so dragging works as it did without it", () => {
     channel.take(picture());
-    channel.request(r, [0], {});
+    channel.request(r, [0], {}, 0);
     eye().onerror?.({});
     expect(channel.holds(0)).toBe(false);
     channel.take(picture());
-    channel.request(r, [0], {});
+    channel.request(r, [0], {}, 0);
     expect(channel.holds(0)).toBe(false);
     expect(FakeWorker.made).toHaveLength(1);
   });
@@ -125,6 +138,7 @@ describe("mergeStages: the marks' stages, except the places held", () => {
     expect(mergeStages({ inspected: null, compared: null }, marks, () => true)).toEqual(marks);
     expect(mergeStages({ ...now, inspected: view("sharp", "adjust") }, marks, () => true).inspected).toBe(marks.inspected);
     expect(mergeStages({ ...now, compared: [view("sharp 0")] }, marks, () => true).compared).toEqual(marks.compared);
+    expect(names(mergeStages({ ...now, compared: [view("sharp 0", "source"), null, view("sharp 2")] }, marks, () => true)).slice(1)).toEqual(["small 0", "small 1", "sharp 2"]);
     expect(mergeStages(now, { inspected: null, compared: null }, () => true)).toEqual({ inspected: null, compared: null });
   });
 });

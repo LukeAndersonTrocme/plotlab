@@ -16,7 +16,7 @@ export function mergeStages(now: Stages, marks: Stages, holds: (at: number) => b
   const strips = now.compared?.length === marks.compared?.length ? now.compared : null;
   return {
     inspected: holds(0) && same ? now.inspected : marks.inspected,
-    compared: marks.compared?.map((v, at) => (holds(at) && strips?.[at] ? strips[at] : v)) ?? null,
+    compared: marks.compared?.map((v, at) => (holds(at) && strips?.[at] && strips[at].step === v?.step ? strips[at] : v)) ?? null,
   };
 }
 
@@ -50,6 +50,8 @@ export class ViewChannel {
   private targets: string | null = null;
   private held = new Set<number>();
   private begun = false;
+  /** The first step this drag has changed: it stays that one when the slider passes back through where it started. */
+  private changed = Infinity;
   /** Answers to requests before this one are of an earlier drag. */
   private since = 1;
 
@@ -72,10 +74,10 @@ export class ViewChannel {
   }
 
   /**
-   * Draw these stages of `recipe`; returns the request's number. When the picture handed over
+   * Draw these stages of `recipe` (`fullMs` and `changed`: see ViewRequest); returns the request's number. When the picture handed over
    * doesn't fit the recipe (or there is none), nothing is sent and nothing is held.
    */
-  request(recipe: Recipe, targets: InspectTarget[], fullMs: Record<string, number>): number {
+  request(recipe: Recipe, targets: InspectTarget[], fullMs: Record<string, number>, changed: number): number {
     const id = ++this.lastId;
     if (this.placement === null || this.placement !== placementKey(recipe)) {
       this.stop();
@@ -87,7 +89,8 @@ export class ViewChannel {
       this.targets = JSON.stringify(targets);
       this.held = new Set(targets.keys());
     }
-    this.waiting = { type: "view", id, recipe, targets, fullMs: { ...fullMs } };
+    this.changed = Math.min(this.changed, changed);
+    this.waiting = { type: "view", id, recipe, targets, fullMs: { ...fullMs }, changed: this.changed };
     this.pump();
     return id;
   }
@@ -108,6 +111,7 @@ export class ViewChannel {
     this.held.clear();
     this.waiting = null;
     this.begun = false;
+    this.changed = Infinity;
     this.since = this.lastId + 1;
   }
 

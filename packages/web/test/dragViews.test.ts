@@ -46,9 +46,10 @@ const draw = async (s: DrawnStage): Promise<InspectView> => {
   const name = `${s.size} ${(s.data as Image).width}`;
   return { kind: "image", index: s.target, step: "", rasters: [{ id: "image", name, color: null, mix: "normal", frame: (s.data as Image).frame, png: new Blob() }], plot: null };
 };
-const ask = async (recipe: Recipe, targets: InspectTarget[], fullMs: Record<string, number>, first = false): Promise<FromViewWorker[]> => {
+/** `changed`: the first step that differs from the last full run (0: as if every step did). */
+const ask = async (recipe: Recipe, targets: InspectTarget[], fullMs: Record<string, number>, { first = false, changed = 0 } = {}): Promise<FromViewWorker[]> => {
   const out: FromViewWorker[] = [];
-  await views.answer({ type: "view", id: 1, recipe, targets, fullMs, first }, draw, (m) => out.push(m));
+  await views.answer({ type: "view", id: 1, recipe, targets, fullMs, first, changed }, draw, (m) => out.push(m));
   return out;
 };
 /** Exactly the same pixels (toEqual takes seconds on pictures this size). */
@@ -81,6 +82,20 @@ describe("while a slider moves: what the view worker draws, and how big (#223)",
   it("when the steps are too slow together, none of them runs at full size", async () => {
     await ask(r, [1], { a: 20, b: 10 });
     expect(ran).toEqual(["a", "b"]); // once each, at 400 px
+  });
+
+  it("steps before the one that changed are paid for once: they don't count against its 25 ms", async () => {
+    const ms = { a: 30, b: 3 };
+    expect(names(await ask(withParam(r, "b", 1), [1], ms, { changed: 1 }))).toEqual(["full 800"]);
+    expect(names(await ask(withParam(r, "b", 2), [1], ms, { changed: 1 }))).toEqual(["full 800"]);
+    expect(ran).toEqual(["a", "b", "b"]);
+    expect(names(await ask(withParam(r, "b", 3), [1], { a: 30, b: 26 }, { changed: 1 }))).toEqual(["preview 400"]);
+  });
+
+  it("unless they'd hold the first picture up for more than 200 ms", async () => {
+    expect(names(await ask(withParam(r, "b", 1), [1], { a: 200, b: 3 }, { changed: 1 }))).toEqual(["full 800"]);
+    views.take(placed(photo, r));
+    expect(names(await ask(withParam(r, "b", 1), [1], { a: 201, b: 3 }, { changed: 1 }))).toEqual(["preview 400"]);
   });
 
   it("steps after the one looked at never run", async () => {
@@ -118,7 +133,7 @@ describe("while a slider moves: what the view worker draws, and how big (#223)",
   it("a new drag sends its first picture even when it's the last one drawn: other runs may have changed the canvas", async () => {
     await ask(r, [0], { a: 1 });
     expect(places(await ask(r, [0], { a: 1 }))).toEqual([[]]);
-    expect(places(await ask(r, [0], { a: 1 }, true))).toEqual([0, []]);
+    expect(places(await ask(r, [0], { a: 1 }, { first: true }))).toEqual([0, []]);
   });
 
   it("a new ink colour counts as a change: layers are drawn in it", async () => {
@@ -141,6 +156,19 @@ describe("while a slider moves: what the view worker draws, and how big (#223)",
 
   it("a place with nothing to look at is left: no target, or a step that isn't in the recipe", async () => {
     expect(places(await ask(r, [null, 9, 0], { a: 1 }))).toEqual([2, [0, 1]]);
+  });
+
+  it("Compare: one slow moment at 400 px doesn't leave a strip to the marks after its next full run", async () => {
+    spin.b = 300;
+    expect(places(await ask(withParam(r, "b", 1), [0, 1], { a: 1, b: 60 }))).toEqual([0, 1, []]); // b at preview size: 15 ms, it says
+    expect(places(await ask(withParam(r, "b", 2), [0, 1], { a: 1, b: 60 }))).toEqual([[1]]);
+    spin.b = 0;
+    expect(places(await ask(withParam(r, "b", 3), [0, 1], { a: 1, b: 61 }))).toEqual([1, []]);
+  });
+
+  it("a recipe that places the picture differently is left to the marks", async () => {
+    expect(places(await ask({ ...r, layout: { ...r.layout, marginMm: 9 } }, ["source", 0], { a: 1 }))).toEqual([[0, 1]]);
+    expect(ran).toEqual([]);
   });
 
   it("without a picture everything is left", async () => {

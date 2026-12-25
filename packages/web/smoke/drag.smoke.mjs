@@ -173,6 +173,28 @@ try {
   await settled();
   await page.click(".canvas-tools button:has-text('Done comparing')").catch(() => page.click("button:has-text('Done comparing')"));
 
+  // A quick step behind a slower one: Adjust with Sharpen is over the time limit, but it isn't what moves.
+  await page.click('.strip .box[data-key="adjust"] .pic');
+  await page.locator("aside.side details.more summary").first().click();
+  const sharpen = page.locator('aside.side [data-param="sharpen"] input.num');
+  await sharpen.fill("150");
+  await sharpen.press("Enter");
+  await sharpen.blur();
+  await page.click('.strip .box[data-key="threshold"] .pic');
+  await settled();
+  await page.locator('aside.side [data-param="mode"] select').selectOption("fixed").catch(() => {});
+  await settled();
+  to = await grab('aside.side [data-param="level"] input[type=range]');
+  for (let i = 0; i < 30; i++) {
+    await to(0.5 + 0.2 * Math.sin(i / 10));
+    await page.waitForTimeout(16);
+  }
+  await page.waitForTimeout(500);
+  l = await log();
+  check(sizes(l).join() === String(sharp), `Threshold's Level stays sharp behind a slower Adjust (${sizes(l).join(", ")} px)`);
+  await page.mouse.up();
+  await settled();
+
   // Page mode shows the end result, which only the marks draw; the margin moves the picture on the paper.
   await page.getByRole("button", { name: "Page", exact: true }).click();
   await settled();

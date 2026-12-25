@@ -26,6 +26,8 @@ export interface ViewRequest {
   targets: InspectTarget[];
   /** Each step's time in its last full run (ms), by step id. */
   fullMs: Record<string, number>;
+  /** Place of the first step that differs from the last full run: the one whose slider moves. The steps before it only have to run once. */
+  changed: number;
   /** The first request of a drag: what was sent before may no longer be on screen, so send every stage again. */
   first: boolean;
 }

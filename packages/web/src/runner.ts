@@ -60,6 +60,12 @@ export const EMPTY_RUN: RunState = {
   error: null,
 };
 
+/** Place of the first step of `recipe` that isn't the same in `was`; past the end when none differs. */
+function firstChanged(was: Recipe | null, recipe: Recipe): number {
+  const i = recipe.steps.findIndex((s, k) => JSON.stringify(s) !== JSON.stringify(was?.steps[k]));
+  return i < 0 ? recipe.steps.length : i;
+}
+
 /**
  * Talks to the pipeline worker. Coalesces requests: at most one run in flight, and only
  * the latest pending request is kept, so dragging a slider never builds a queue.
@@ -90,6 +96,9 @@ export class Runner {
   private marks: { stages: Stages; position: number } | null = null;
   /** Each step's time in its last full run, by step id. */
   private fullMs: Record<string, number> = {};
+  /** The recipe in flight, and that of the last full result: a drag's slider is on the first step that differs. */
+  private inFlightRecipe: Recipe | null = null;
+  private fullRecipe: Recipe | null = null;
   /** The first run id that can be of the current source. */
   private sourceSince = 1;
   /** The last run asked for was a drag preview: the canvas shows (or is about to show) a low-res picture. */
@@ -169,7 +178,7 @@ export class Runner {
     const keep = !proxy && (runOnDemand || (this.pending?.runOnDemand ?? false));
     const targets = this.compare ?? (this.inspect !== null ? [this.inspect] : null);
     // Letting go keeps the drag's picture until the full result, unless another stage is looked at.
-    if (proxy && targets) this.position = this.views?.request(recipe, targets, this.fullMs) ?? 0;
+    if (proxy && targets) this.position = this.views?.request(recipe, targets, this.fullMs, firstChanged(this.fullRecipe, recipe)) ?? 0;
     else if (proxy || !this.views?.isFor(targets)) this.views?.stop();
     this.pending = { recipe, proxy, runOnDemand: keep, position: this.position };
     this.previewing = proxy;
@@ -181,6 +190,7 @@ export class Runner {
     const { recipe, proxy, runOnDemand, position } = this.pending;
     this.pending = null;
     this.inFlightPosition = position;
+    this.inFlightRecipe = recipe;
     const id = this.nextId++;
     this.inFlight = id;
     this.latestRun = id;
@@ -317,9 +327,13 @@ export class Runner {
       this.set({ error: { message: m.message, index: m.index }, estimate: null, busy: false, progress: null, freshThumbs: [], thumbsPending: false });
     } else {
       const { type: _t, id, proxy, working, inspected, compared, ...rest } = m;
-      if (!proxy) for (const s of m.steps) if (!s.cached) this.fullMs[s.id] = s.ms;
-      // The final word: a full result with nothing newer asked. Any other leaves the drag's pictures alone.
-      const final = !proxy && !this.previewing && !this.pending;
+      if (!proxy) {
+        for (const s of m.steps) if (!s.cached) this.fullMs[s.id] = s.ms;
+        this.fullRecipe = this.inFlightRecipe;
+      }
+      // The final word on a drag: a full result with no drag on, asked for after the last one's
+      // latest position. Any other leaves the drag's pictures alone.
+      const final = !proxy && !this.previewing && this.inFlightPosition === this.position;
       if (final) this.views?.stop();
       this.marks = final ? null : { stages: { inspected, compared }, position: this.inFlightPosition };
       const stages = mergeStages(this.state, { inspected, compared }, (at) => this.views?.holds(at) ?? false);

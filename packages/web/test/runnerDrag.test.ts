@@ -70,6 +70,14 @@ describe("while a slider moves, the picture comes from the view worker and the r
     expect(Object.keys((asked()[0] as { fullMs: object }).fullMs)).toEqual(["threshold"]);
   });
 
+  it("tells it which step the slider is on: the first that differs from the last full run", () => {
+    const step = (k: number, params: object) => ({ ...r, steps: r.steps.map((s, i) => (i === k ? { ...s, params: { ...s.params, ...params } } : s)) }) as Recipe;
+    runner.request(step(1, { simplify: 3 }), true);
+    eye().reply(viewed(1));
+    runner.request(step(0, { level: 0.1 }), true);
+    expect(asked().map((m) => (m as { changed: number }).changed)).toEqual([1, 0]);
+  });
+
   it("marks that land first never blur the picture, and still bring the lines and steps", () => {
     runner.request(r, true);
     pipe().reply(marks(lastId(), "small"));
@@ -126,6 +134,17 @@ describe("while a slider moves, the picture comes from the view worker and the r
     expect(shown()).toBe("second drag");
     pipe().reply(full(lastId(), "second release"));
     expect(shown()).toBe("second release");
+  });
+
+  it("a full result shows even when another edit already waits behind it", () => {
+    runner.request(r, true);
+    eye().reply(view(1, 0, "400 px"));
+    pipe().reply(marks(lastId(), "small"));
+    runner.request(r, false);
+    runner.request(r, false, true); // Run pressed before the release's own result
+    pipe().reply(full(lastId(), "release"));
+    expect(shown()).toBe("release");
+    expect(runner.state).toMatchObject({ busy: true, refining: false });
   });
 
   it("dragging the margin shows the marks' picture: the one handed over no longer fits", () => {
