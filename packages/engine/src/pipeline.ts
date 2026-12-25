@@ -5,7 +5,7 @@ import { MAX_WORKING_SIDE, placeOnPaper, resample, workingSize } from "./layout.
 import { inkFor, toPlot, withoutBudget, workingMmPerPx } from "./project.ts";
 import type { Recipe } from "./recipe.ts";
 import type { StepContext, StepRegistry, StepWarning } from "./step.ts";
-import { sourceStage, type Geometry, type GeoFeature, type Image, type Layer, type Layers, type Plot, type Position, type RawGeometry, type RawImage, type Source, type StageData } from "./types.ts";
+import { sourceStage, type Geometry, type GeoFeature, type Image, type Layer, type Layers, type Plot, type Position, type RawGeometry, type RawImage, type Source, type StageData, type StageKind } from "./types.ts";
 
 /** A source as placed on the paper: what step 1 receives. */
 export type Placed = Image | Layers | Geometry;
@@ -48,6 +48,23 @@ export interface RunOptions {
   runOnDemand?: boolean;
   /** How far a slow step has got (0..1), by its place in the chain (#114): for a progress bar. */
   onProgress?: (index: number, fraction: number) => void;
+  /**
+   * Asked before each step that's about to run or be reused (`cached`); false ends the run
+   * there, with what the chain has made so far as the output. For a run that only needs the
+   * first few steps, or only the quick ones.
+   */
+  before?: (index: number, cached: boolean) => boolean;
+}
+
+/** A source placed on the paper (`Pipeline.placeStage`), ready to run a recipe from (`Pipeline.runFrom`). */
+export interface PlacedStage {
+  data: Placed;
+  /** What it was placed from and how: the start of every step's cache key. */
+  key: string;
+  /** Project-level warnings from placing (e.g. working resolution capped). */
+  warnings: string[];
+  /** Smaller than the recipe's working size (`maxSidePx` made a difference). */
+  preview?: true;
 }
 
 export interface RunOutput<P extends Placed = Placed> {
@@ -72,6 +89,11 @@ export class StepError extends Error {
   }
 }
 
+function checkEntry(stage: StageKind, recipe: Recipe): void {
+  if (recipe.input === stage) return;
+  throw new Error(`This source enters as ${STAGE_WORDS[stage]}, but the recipe starts at ${STAGE_WORDS[recipe.input]}. Set the recipe's "input" to "${stage}".`);
+}
+
 /**
  * Runs recipes. The source is first placed on paper at the working resolution, then each
  * step's output is cached keyed on (upstream key, step, version, params), so changing
@@ -90,7 +112,8 @@ export class Pipeline {
     this.placed = null;
   }
 
-  private place(source: Source, recipe: Recipe, opts: RunOptions): { data: Placed; key: string; warnings: string[]; preview?: true } {
+  /** The source on the paper at the working size, which `run` starts from. Kept, so asking again for the same is free. */
+  placeStage(source: Source, recipe: Recipe, opts: Pick<RunOptions, "sourceKey" | "maxSidePx"> = {}): PlacedStage {
     if (sourceStage(source) === "geometry") return this.placeGeometry(source as RawGeometry, recipe, opts);
     const src = source as Exclude<Source, RawGeometry>;
     const { frame, crop } = placeOnPaper(src, recipe.paper, recipe.layout);
@@ -133,7 +156,7 @@ export class Pipeline {
   }
 
   /** Lines are scaled into the frame like an image would be (ADR 0005); there is no working resolution. */
-  private placeGeometry(src: RawGeometry, recipe: Recipe, opts: RunOptions): { data: Placed; key: string; warnings: string[] } {
+  private placeGeometry(src: RawGeometry, recipe: Recipe, opts: Pick<RunOptions, "sourceKey">): PlacedStage {
     const { frame, crop } = placeOnPaper({ width: src.widthMm, height: src.heightMm }, recipe.paper, recipe.layout);
     const key = JSON.stringify([opts.sourceKey ?? "source", "geometry", frame, crop]);
     const warnings = crop.w < src.widthMm - 1e-9 || crop.h < src.heightMm - 1e-9 ? ["Fill crops images, but lines outside the frame aren't cut off yet: use Fit for SVG sources."] : [];
@@ -151,13 +174,15 @@ export class Pipeline {
   }
 
   async run<S extends Source>(source: S, recipe: Recipe, opts: RunOptions = {}): Promise<RunOutput<PlacedOf<S>>> {
-    const stage = sourceStage(source);
-    if (recipe.input !== stage) {
-      throw new Error(`This source enters as ${STAGE_WORDS[stage]}, but the recipe starts at ${STAGE_WORDS[recipe.input]}. Set the recipe's "input" to "${stage}".`);
-    }
+    checkEntry(sourceStage(source), recipe); // before placing, which can be slow
+    return (await this.runFrom(this.placeStage(source, recipe, opts), recipe, opts)) as RunOutput<PlacedOf<S>>;
+  }
+
+  /** Run a recipe from a picture already on the paper, without its source (`sourceKey` and `maxSidePx` have done their work). */
+  async runFrom(placed: PlacedStage, recipe: Recipe, opts: RunOptions = {}): Promise<RunOutput> {
+    checkEntry(placed.data.kind, recipe);
     // Print screen angles only mean something once the picture is split into inks.
     const angles = recipe.screenAngles === true && lanesOf(recipe, this.registry).split !== null;
-    const placed = this.place(source, recipe, opts);
     const ctx: StepContext = {
       paper: recipe.paper,
       target: recipe.target,
@@ -190,6 +215,7 @@ export class Pipeline {
         stale.push(index);
         break;
       }
+      if (opts.before && !opts.before(index, hit?.key === key)) break;
       const t0 = performance.now();
       let cached = false;
       let warnings: StepWarning[] = [];
@@ -215,6 +241,6 @@ export class Pipeline {
     // Drop cache entries past the end of a shortened recipe.
     for (const k of this.cache.keys()) if (k >= recipe.steps.length) this.cache.delete(k);
     const plot = data.kind === "plot" ? data : data.kind === "geometry" ? toPlot(data, ctx) : null;
-    return { output: data, results, placed: placed.data as PlacedOf<S>, plot, warnings: placed.warnings, stale };
+    return { output: data, results, placed: placed.data, plot, warnings: placed.warnings, stale };
   }
 }

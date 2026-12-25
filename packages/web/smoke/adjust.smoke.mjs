@@ -1,6 +1,6 @@
 // The Adjust step's card (#223): adds Adjust right after the source from the strip's "+", checks which
 // settings are up front and which fold under More settings, that adding it leaves Threshold's result
-// alone, its slider still previews and letting go brings the sharp picture back, and that Brightness 40 changes the canvas and 0 brings it back.
+// alone, its slider still previews and the picture stays sharp throughout, and that Brightness 40 changes the canvas and 0 brings it back.
 // Run after a build:
 //   BASE=/plotlab/ pnpm exec vite build && PORT=5299 node smoke/adjust.smoke.mjs
 // SHOT=path.png also saves a picture of the window.
@@ -93,7 +93,7 @@ try {
   // While Threshold's own slider is dragged, its box still shows its result, not the traced photo.
   await page.locator('aside.side [data-param="mode"] select').selectOption("fixed").catch(() => {});
   await settled();
-  /** The canvas picture's long side in pixels: a drag preview has fewer than the full result. */
+  /** The canvas picture's long side in pixels: a drag preview (400) has fewer than the full result. */
   const picPx = () =>
     page.evaluate(async () => {
       const i = new Image();
@@ -113,7 +113,7 @@ try {
   await page.mouse.up();
   await page.waitForFunction(() => !document.querySelector(".chip-status"), null, { timeout: 20000 }).catch(() => {});
   const released = await picPx();
-  check(dragged < sharp && released === sharp, `letting go brings the sharp picture back (${sharp} px, ${dragged} while dragging, ${released} after)`);
+  check(dragged === sharp && released === sharp, `the picture stays sharp while Level moves and after (${sharp} px, ${dragged} while dragging, ${released} after)`);
 } finally {
   await browser?.close();
   server.kill();

@@ -135,7 +135,7 @@ function Editor(props: { hidden: boolean }) {
   const [exporting, setExporting] = useState<ExportFormat | null>(null);
   /** The export in flight is Send to plotter, so only Send shows busy. */
   const [sending, setSending] = useState(false);
-  const runner = useMemo(() => new Runner(setRun), []);
+  const runner = useMemo(() => new Runner(setRun, { dragViews: true }), []);
   const recipeRef = useRef(recipe);
   recipeRef.current = recipe;
   /** The latest history, for handlers that wait on storage (Undo the split), like `recipeRef`. */

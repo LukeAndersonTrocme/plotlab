@@ -123,6 +123,11 @@ export function workingMmPerPx(recipe: Pick<Recipe, "target" | "inks" | "working
   return Number.isFinite(narrowest) ? narrowest / 2 : 0.25;
 }
 
+/** Equal for two recipes exactly when they put a source on the paper in the same place, at the same working size. */
+export function placementKey(recipe: Pick<Recipe, "paper" | "layout" | "target" | "inks" | "workingMmPerPx">): string {
+  return JSON.stringify([recipe.paper, recipe.layout, workingMmPerPx(recipe)]);
+}
+
 /** The ink a layer is drawn with: `layerInks[layerId]`, else the first ink. */
 export function inkFor(recipe: Pick<Recipe, "inks" | "layerInks">, layerId: string): Ink {
   const id = recipe.layerInks[layerId];

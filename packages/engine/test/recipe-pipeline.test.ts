@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { defineStep, loadRecipe, Pipeline, placeOnPaper, RecipeError, StepRegistry, type Layers, type RawImage } from "../src/index.ts";
+import { defineStep, loadRecipe, Pipeline, placementKey, placeOnPaper, RecipeError, StepRegistry, type Layers, type RawImage } from "../src/index.ts";
 
 const img: RawImage = { width: 1, height: 1, channels: 1, data: new Float32Array([0]) };
 
@@ -192,5 +192,52 @@ describe("StepContext.preview", () => {
     const img: RawImage = { width: 50, height: 50, channels: 1, data: new Float32Array(2500) };
     for (const maxSidePx of [undefined, 20, 4000]) await new Pipeline(reg).run(img, recipe, { maxSidePx });
     expect(seen).toEqual([undefined, true, undefined]);
+  });
+});
+
+describe("running from a picture that's already on the paper (#223)", () => {
+  const previews: Array<boolean | undefined> = [];
+  const double = defineStep({
+    id: "double", version: 1, title: "Double", summary: "", input: "image", output: "image", cost: "live", params: {}, help: "",
+    run: (i, _p, ctx) => (previews.push(ctx.preview), { ...i, data: i.data.map((v) => v * 2) }),
+  });
+  const reg = new StepRegistry([...makeRegistry().list(), double]);
+  const src: RawImage = { width: 40, height: 40, channels: 1, data: Float32Array.from({ length: 1600 }, (_, i) => ((i * 7919) % 101) / 101) };
+  const recipe = loadRecipe({ ...base, steps: [{ step: "double" }, { step: "b" }] }, reg).recipe;
+
+  it("runs from a placed picture exactly as it runs from the source", async () => {
+    const opts = { sourceKey: "s", maxSidePx: 20 };
+    const whole = await new Pipeline(reg).run(src, recipe, opts);
+    const placed = new Pipeline(reg).placeStage(src, recipe, opts);
+    previews.length = 0;
+    const from = await new Pipeline(reg).runFrom(placed, recipe);
+    expect(from.results.map((r) => r.output)).toEqual(whole.results.map((r) => r.output));
+    expect(from.output).toEqual(whole.output);
+    expect(from.placed).toBe(placed.data);
+    expect(placed.preview).toBe(true);
+    expect(previews).toEqual([true]);
+  });
+  it("refuses a recipe that starts at another stage, like run does", async () => {
+    const placed = new Pipeline(reg).placeStage(src, recipe);
+    await expect(new Pipeline(reg).runFrom(placed, { ...recipe, input: "layers" })).rejects.toThrow(/Set the recipe's "input" to "image"/);
+  });
+  it("before(): false ends the run ahead of that step, and it's told what's cached", async () => {
+    const asked: Array<[number, boolean]> = [];
+    const p = new Pipeline(reg);
+    const r = await p.run(src, recipe, { before: (i, cached) => (asked.push([i, cached]), i < 1) });
+    expect(asked).toEqual([[0, false], [1, false]]);
+    expect(r.results.map((x) => x.index)).toEqual([0]);
+    expect(r.output.kind).toBe("image");
+    asked.length = 0;
+    await p.run(src, recipe, { before: (i, cached) => (asked.push([i, cached]), true) });
+    expect(asked).toEqual([[0, true], [1, false]]);
+  });
+  it("placementKey changes with paper, layout and pen width, not with a step's settings", () => {
+    const k = placementKey(recipe);
+    const bare = { ...recipe, steps: [] };
+    expect(placementKey(bare)).toBe(k);
+    expect(placementKey({ ...recipe, layout: { ...recipe.layout, marginMm: recipe.layout.marginMm + 3 } })).not.toBe(k);
+    expect(placementKey({ ...recipe, paper: { widthMm: 90, heightMm: 100 } })).not.toBe(k);
+    expect(placementKey({ ...recipe, inks: [{ ...recipe.inks[0]!, widthMm: 1 }] })).not.toBe(k);
   });
 });

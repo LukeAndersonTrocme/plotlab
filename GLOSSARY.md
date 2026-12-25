@@ -85,7 +85,8 @@ still to be argued over with Nick. Change a term here first, then rename it ever
 | **Raster layers** (UI: "not lines yet") | Layers whose chain stopped before becoming lines; they ride along to the end (`rasterLayers`). |
 | **Pass** | One ink's strokes in a plot; passes are separated by pen changes. |
 | **On-demand step** | A slow step (e.g. Stroke order) that runs when you press Run, not on every change. |
-| **Proxy** | A downscaled copy of the Source used while a slider is being dragged. |
+| **Proxy** | A downscaled copy of the Source (400 px) used while a slider is being dragged: for the marks, and for the picture you're looking at when its step is too slow to draw at full size. |
+| **Marks** | While a slider is being dragged, everything but the picture you're looking at: the lines, the strip's pictures, the time. They come a moment after it. |
 | **Step id** | A step's stable name within its recipe (`RecipeStep.id`, e.g. `fill`, `fill-2`). It survives reordering, setting changes, undo and save/load, so the UI refers to steps by id, not by position. |
 | **Step contract** | A step = `run` function + param declarations + `help.md` + tests (`defineStep`). |
 | **Cost** | A step's `live` / `on-demand` hint for the UI. |

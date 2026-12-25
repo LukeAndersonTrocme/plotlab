@@ -1,6 +1,7 @@
 import type { ExportFormat, Plot, Recipe, Source } from "@plotlab/engine";
 import type { PlotEstimate } from "@plotlab/machines";
 import type { FromWorker, InspectTarget, InspectView, RasterView, StepInfo, ToWorker } from "./protocol.ts";
+import { mergeStages, ViewChannel, type Stages } from "./viewChannel.ts";
 
 export interface RunState {
   plot: Plot | null;
@@ -28,7 +29,7 @@ export interface RunState {
   thumbsPending: boolean;
   /** Plot mode's strip: one picture per pass, by layer id; drawn in the background, so they may lag. */
   passThumbs: Record<string, Blob>;
-  /** True while the preview shows a low-res proxy result (full resolution comes on release). */
+  /** True while a slider's drag is on the canvas: the lines, at least, are a low-res proxy's (full resolution comes on release). */
   refining: boolean;
   busy: boolean;
   /** A slow step's progress in the run in flight (#114): its place in the chain, 0..1; null when none reported. */
@@ -59,9 +60,19 @@ export const EMPTY_RUN: RunState = {
   error: null,
 };
 
+/** Place of the first step of `recipe` that isn't the same in `was`; past the end when none differs. */
+function firstChanged(was: Recipe | null, recipe: Recipe): number {
+  const i = recipe.steps.findIndex((s, k) => JSON.stringify(s) !== JSON.stringify(was?.steps[k]));
+  return i < 0 ? recipe.steps.length : i;
+}
+
 /**
  * Talks to the pipeline worker. Coalesces requests: at most one run in flight, and only
  * the latest pending request is kept, so dragging a slider never builds a queue.
+ *
+ * With `dragViews`, a second worker draws the stage being looked at while a slider moves
+ * (`viewChannel.ts`, ADR 0018), so the canvas doesn't wait for the rest of the chain. The
+ * proxy run still brings everything else: the lines, the strip, the time (the *marks*).
  */
 export class Runner {
   private worker = Runner.spawn();
@@ -75,7 +86,21 @@ export class Runner {
   private inFlightThumbs = false;
   /** The ended run whose thumbnails are still to come; null when none. */
   private thumbsFor: number | null = null;
-  private pending: { recipe: Recipe; proxy: boolean; runOnDemand: boolean } | null = null;
+  private pending: { recipe: Recipe; proxy: boolean; runOnDemand: boolean; position: number } | null = null;
+  /** Draws the stage looked at while a slider moves; null when not asked for. */
+  private readonly views: ViewChannel | null;
+  /** The latest request to `views`: how far the drag has got. */
+  private position = 0;
+  private inFlightPosition = 0;
+  /** The stages of the last result that wasn't the final word, for places `views` lets go of later. */
+  private marks: { stages: Stages; position: number } | null = null;
+  /** Each step's time in its last full run, by step id. */
+  private fullMs: Record<string, number> = {};
+  /** The recipe in flight, and that of the last full result: a drag's slider is on the first step that differs. */
+  private inFlightRecipe: Recipe | null = null;
+  private fullRecipe: Recipe | null = null;
+  /** The first run id that can be of the current source. */
+  private sourceSince = 1;
   /** The last run asked for was a drag preview: the canvas shows (or is about to show) a low-res picture. */
   previewing = false;
   /** Which stage the view shows; sent with every run. */
@@ -94,7 +119,10 @@ export class Runner {
   private gallerySeen: { id: number; onThumb: (key: string, png: Blob | null) => void } | null = null;
   state: RunState = EMPTY_RUN;
 
-  constructor(private onChange: (s: RunState) => void) {
+  constructor(private onChange: (s: RunState) => void, opts: { dragViews?: boolean } = {}) {
+    this.views = opts.dragViews
+      ? new ViewChannel({ view: (at, view) => this.showView(at, view), left: (places, id) => this.showMarks(places, id) })
+      : null;
     this.listen();
   }
 
@@ -108,6 +136,9 @@ export class Runner {
 
   setSource(source: Source, key: string): void {
     this.source = { source, key };
+    this.sourceSince = this.nextId;
+    this.views?.forget();
+    this.marks = null;
     const msg: ToWorker = { type: "source", source, key };
     this.worker.postMessage(msg);
   }
@@ -145,20 +176,26 @@ export class Runner {
   request(recipe: Recipe, proxy: boolean, runOnDemand = false): void {
     // A pending Run press survives being superseded by a later edit.
     const keep = !proxy && (runOnDemand || (this.pending?.runOnDemand ?? false));
-    this.pending = { recipe, proxy, runOnDemand: keep };
+    const targets = this.compare ?? (this.inspect !== null ? [this.inspect] : null);
+    // Letting go keeps the drag's picture until the full result, unless another stage is looked at.
+    if (proxy && targets) this.position = this.views?.request(recipe, targets, this.fullMs, firstChanged(this.fullRecipe, recipe)) ?? 0;
+    else if (proxy || !this.views?.isFor(targets)) this.views?.stop();
+    this.pending = { recipe, proxy, runOnDemand: keep, position: this.position };
     this.previewing = proxy;
     this.pump();
   }
 
   private pump(): void {
     if (this.inFlight !== null || !this.pending) return;
-    const { recipe, proxy, runOnDemand } = this.pending;
+    const { recipe, proxy, runOnDemand, position } = this.pending;
     this.pending = null;
+    this.inFlightPosition = position;
+    this.inFlightRecipe = recipe;
     const id = this.nextId++;
     this.inFlight = id;
     this.latestRun = id;
     this.inFlightThumbs = !!this.thumbs;
-    const msg: ToWorker = { type: "run", id, recipe, proxy, inspect: this.inspect, compare: this.compare, runOnDemand, proof: this.proof && !this.compare, thumbs: this.thumbs, passes: this.passes };
+    const msg: ToWorker = { type: "run", id, recipe, proxy, inspect: this.inspect, compare: this.compare, runOnDemand, proof: this.proof && !this.compare, thumbs: this.thumbs, passes: this.passes, placed: this.views !== null && !proxy };
     this.worker.postMessage(msg);
     this.set({ busy: true, freshThumbs: [] });
   }
@@ -211,7 +248,26 @@ export class Runner {
     this.gallerySeen = null;
   }
 
+  /** A stage from the view worker: straight onto the canvas. The rest of the drag's result is still to come. */
+  private showView(at: number, view: InspectView): void {
+    if (!this.compare) return this.set({ inspected: view, refining: true });
+    const now = this.state.compared;
+    const compared = now?.length === this.compare.length ? [...now] : this.compare.map(() => null);
+    compared[at] = view;
+    this.set({ compared, refining: true });
+  }
+
+  /** The view worker left these places to the marks at request `id`: show theirs, if marks that new have landed already. */
+  private showMarks(places: number[], id: number): void {
+    if (this.marks && this.marks.position >= id) this.set(mergeStages(this.state, this.marks.stages, (at) => !places.includes(at)));
+  }
+
   private receive(m: FromWorker): void {
+    if (m.type === "placed") {
+      const { id, type: _t, ...picture } = m;
+      if (id >= this.sourceSince) this.views?.take(picture);
+      return;
+    }
     if (m.type === "progress") {
       if (m.id === this.inFlight || this.exports.has(m.id)) this.set({ progress: { index: m.index, fraction: m.fraction } });
       return;
@@ -270,11 +326,21 @@ export class Runner {
       this.thumbsFor = null;
       this.set({ error: { message: m.message, index: m.index }, estimate: null, busy: false, progress: null, freshThumbs: [], thumbsPending: false });
     } else {
-      const { type: _t, id, proxy, working, ...rest } = m;
+      const { type: _t, id, proxy, working, inspected, compared, ...rest } = m;
+      if (!proxy) {
+        for (const s of m.steps) if (!s.cached) this.fullMs[s.id] = s.ms;
+        this.fullRecipe = this.inFlightRecipe;
+      }
+      // The final word on a drag: a full result with no drag on, asked for after the last one's
+      // latest position. Any other leaves the drag's pictures alone.
+      const final = !proxy && !this.previewing && this.inFlightPosition === this.position;
+      if (final) this.views?.stop();
+      this.marks = final ? null : { stages: { inspected, compared }, position: this.inFlightPosition };
+      const stages = mergeStages(this.state, { inspected, compared }, (at) => this.views?.holds(at) ?? false);
       // The strip stays stale until this run's thumbnails land (they come after the result).
       this.thumbsFor = this.inFlightThumbs ? id : null;
       // The readout describes full-resolution work; proxies would make it flicker.
-      this.set({ ...rest, ...(proxy ? {} : { working }), error: null, busy: false, refining: proxy, progress: null, thumbsPending: this.inFlightThumbs });
+      this.set({ ...rest, ...stages, ...(proxy ? {} : { working }), error: null, busy: false, refining: proxy || (this.views !== null && this.previewing), progress: null, thumbsPending: this.inFlightThumbs });
     }
     this.pump();
   }
@@ -285,6 +351,7 @@ export class Runner {
   }
 
   dispose(): void {
+    this.views?.dispose();
     this.worker.terminate();
   }
 }
