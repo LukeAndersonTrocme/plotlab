@@ -1479,6 +1479,7 @@ function Editor(props: { hidden: boolean }) {
           onPut={savePens}
           onDelete={deletePen}
           onClose={() => setPenDialog(false)}
+          onLateError={setNotice}
         />
       )}
       {shortcuts && <ShortcutsDialog mod={mod} onClose={() => setShortcuts(false)} />}

@@ -61,7 +61,15 @@ function PenRow(props: { entry: PenEntry; onPage: boolean; onEdit: (v: Parameter
       <button disabled={props.onPage} onClick={props.onAdd}>
         {props.onPage ? "On the page" : "Add to page"}
       </button>
-      <button onBlur={() => setSure(false)} onClick={() => (sure ? props.onDelete() : setSure(true))}>
+      <button
+        onBlur={() => setSure(false)}
+        onClick={(e) => {
+          // The second click of a double-click isn't an answer to the question.
+          if (e.detail > 1) return;
+          if (sure) props.onDelete();
+          else setSure(true);
+        }}
+      >
         {sure ? "Delete for good?" : "Delete"}
       </button>
       <div className="pen-more">
@@ -126,18 +134,25 @@ export function PenLibraryDialog(props: {
   onPut: (entries: PenEntry[]) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
   onClose: () => void;
+  /** Something failed after the dialog closed (saving the field that was being typed in). */
+  onLateError: (message: string) => void;
 }) {
   const dialog = useRef<HTMLDivElement>(null);
   const done = useRef<HTMLButtonElement>(null);
   const file = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState("");
+  const open = useRef(true);
+  const late = useRef(props.onLateError);
+  late.current = props.onLateError;
   // The latest pens, for edits that land one right after the other (leaving one field for the next).
   const pens = useRef(props.pens);
   pens.current = props.pens;
   useEffect(() => {
     const back = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    open.current = true;
     done.current?.focus();
     return () => {
+      open.current = false;
       if (back?.isConnected) back.focus();
     };
   }, []);
@@ -146,9 +161,13 @@ export function PenLibraryDialog(props: {
     try {
       setMessage(await work());
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : String(e));
+      const said = e instanceof Error ? e.message : String(e);
+      if (open.current) setMessage(said);
+      else late.current(`Your pen library couldn't be saved. ${said}`);
     }
   };
+  /** The button just used is about to be disabled or removed: keep the focus, and so Escape and Tab, in here. */
+  const keepFocus = () => dialog.current?.focus();
   const put = (entries: PenEntry[]) => attempt(() => props.onPut(entries).then(() => ""));
   const edit = (id: string, v: Parameters<typeof editPen>[1]) => {
     const e = pens.current.find((x) => x.pen.id === id);
@@ -198,8 +217,14 @@ export function PenLibraryDialog(props: {
             entry={e}
             onPage={props.onPage.has(e.pen.id)}
             onEdit={(v) => edit(e.pen.id, v)}
-            onAdd={() => props.onAdd(pens.current.find((x) => x.pen.id === e.pen.id) ?? e)}
-            onDelete={() => void attempt(() => props.onDelete(e.pen.id).then(() => ""))}
+            onAdd={() => {
+              keepFocus();
+              props.onAdd(pens.current.find((x) => x.pen.id === e.pen.id) ?? e);
+            }}
+            onDelete={() => {
+              keepFocus();
+              void attempt(() => props.onDelete(e.pen.id).then(() => ""));
+            }}
           />
         ))}
         <p className="pens-status" role="status">

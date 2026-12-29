@@ -1,9 +1,9 @@
 import type { Recipe } from "@plotlab/engine";
 
-/** Everything but the labels, to tell a real change from a rename. */
-const look = ({ title: _t, preset: _p, edited: _e, ...rest }: Recipe) => JSON.stringify(rest);
+/** Everything but the labels, to tell a real change from a rename. A pen's library link is a label too (#221). */
+const look = ({ title: _t, preset: _p, edited: _e, ...rest }: Recipe) => JSON.stringify({ ...rest, inks: rest.inks.map(({ penId: _id, ...ink }) => ink) });
 
-/** Only the title, preset or edited mark changed: nothing to run again. */
+/** Only the title, preset, edited mark or a pen's library link changed: nothing to run again. */
 export const labelOnlyChange = (prev: Recipe, next: Recipe) => look(prev) === look(next);
 
 /**

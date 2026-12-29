@@ -15,6 +15,13 @@ describe("work title (#108)", () => {
     expect(markEdited(fromPreset, renamed).edited).toBeUndefined();
   });
 
+  it("linking a pen to the library isn't an edit, changing its width is (#221)", () => {
+    const inks = fromPreset.inks.map((i) => ({ ...i, penId: "pen-x" }));
+    expect(markEdited(fromPreset, { ...fromPreset, inks }).edited).toBeUndefined();
+    expect(labelOnlyChange(fromPreset, { ...fromPreset, inks })).toBe(true);
+    expect(markEdited(fromPreset, { ...fromPreset, inks: inks.map((i) => ({ ...i, widthMm: 9 })) }).edited).toBe(true);
+  });
+
   it("picking another preset starts clean", () => {
     const other = { ...fromPreset, edited: false, preset: "turing", title: "Turing pattern", steps: [] };
     expect(markEdited({ ...fromPreset, edited: true }, other).edited).toBe(false);

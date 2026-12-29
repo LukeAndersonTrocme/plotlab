@@ -81,7 +81,8 @@ try {
   await until(() => has(rows.first().getByRole("button", { name: "On the page" })), "the pen says it's on the page");
   check(await rows.first().getByRole("button", { name: "On the page" }).isDisabled(), "and can't be added twice");
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
-  await close();
+  await page.keyboard.press("Escape");
+  await until(() => gone(dialog), "Escape still closes the library right after adding a pen");
   check((await inks.count()) === before + 1, "Page has one more pen");
   const mine = inks.last();
   check((await mine.getByLabel("Ink name").inputValue()) === "Sharpie black" && (await mine.getByLabel(/pen width$/).inputValue()) === "0.4", "with the library's name and width");
@@ -122,12 +123,19 @@ try {
   const path = await file.path();
   check(JSON.parse(await readFile(path, "utf8")).pens.length === 2, "with both pens");
   const pageBefore = await inks.count();
+  await rows.first().getByRole("button", { name: "Delete", exact: true }).dblclick();
+  await page.waitForTimeout(300);
+  check((await rows.count()) === 2, "a double-click on Delete deletes nothing");
+  await dialog.getByRole("button", { name: "Export" }).focus();
   for (let left = 1; left >= 0; left--) {
     await rows.first().getByRole("button", { name: "Delete", exact: true }).click();
     await rows.first().getByRole("button", { name: "Delete for good?" }).click();
     await page.waitForFunction((n) => document.querySelectorAll(".pen-row").length === n, left);
   }
   check((await inks.count()) === pageBefore && (await inks.last().getByLabel("Ink name").inputValue()) === "Blue", "deleting library pens leaves the page alone");
+  await page.keyboard.press("Escape");
+  await until(() => gone(dialog), "Escape still closes the library right after deleting a pen");
+  await open();
   const pick = dialog.locator('input[type="file"]');
   await pick.setInputFiles(path);
   await until(() => has(status.getByText("Added 2 pens")), "Import brings both back");
@@ -147,6 +155,17 @@ try {
   check(await from.evaluate((b) => b === document.activeElement), "Escape closes it and the focus is back on From library");
   await open();
   check((await rows.first().getByLabel("Notes").inputValue()) === "press lightly", "a note being typed when it closed is kept");
+
+  // 10. A save that fails as the library closes is still reported.
+  await page.evaluate(() => {
+    IDBObjectStore.prototype.put = () => {
+      throw new DOMException("The disk is full", "QuotaExceededError");
+    };
+  });
+  await rows.first().getByLabel("Notes").fill("lost");
+  await page.keyboard.press("Escape");
+  await gone(dialog);
+  await until(() => has(page.getByText("The disk is full").first()), "a note that couldn't be saved on closing is reported on the page");
   check(errors.length === 0, `no errors on the page ${errors.join("; ")}`);
 } catch (e) {
   check(false, `stopped: ${e}`);
