@@ -47,6 +47,14 @@ workspace. A reader ignores what it can't read and keeps fields it doesn't know.
 preferences (the thumbnail size) stay in the browser. The IndexedDB adapter keeps it in a
 `views` store (database version 2).
 
+**The pen library** (2026-12-29, #221): the pens someone owns belong to them, not to a project, so
+they are kept per browser, outside the project folder and the bundle. `Library.pens` reaches them.
+Pens and their swatches are separate records (IndexedDB stores `pens` and `swatches`, database
+version 3), so a pen can later hold measured swatches for several papers and line spacings. They move
+between devices as their own JSON file, `{ "kind": "pens", "version": 1, "pens": […] }`. A recipe
+keeps a full copy of each pen it uses, plus an optional `penId` (recipe schema 5), so it never needs
+anyone's library.
+
 ## Consequences
 - The source image now survives a reload (IndexedDB), fixing the recipe-only autosave.
 - A backend or Drive sync can be added as an adapter without changing the format.

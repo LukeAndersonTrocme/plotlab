@@ -31,7 +31,10 @@ still to be argued over with Nick. Change a term here first, then rename it ever
 | **Centerline** | A single stroke down the middle of a shape | centerline trace | medial axis / skeleton |
 | **Fill** | Strokes that cover a shape's area (hatch, halftone, pattern) | fill | area coverage |
 | **Ink** | A layer's colour, mix mode (multiply/normal) and width | ink, colour | render style |
-| **Pen** | Plotter wording for an ink with a physical width | marker, pen | stroke width parameter |
+| **Pen** | Plotter wording for an ink with a physical width. A pen on the page can be a copy of a library pen | marker, pen | stroke width parameter |
+| **Library pen** | A pen you own, kept across projects: name, width, notes, tip and swatches | my pens | reference record |
+| **Pen library** | All your library pens, kept in the browser and moved with Export and Import | my pen box | reference table |
+| **Swatch** | The colour a library pen gives on a paper, solid or as parallel lines at one spacing | swatch, test patch | calibration sample |
 | **Plot** | Lines on paper in mm, one pass per ink, in pass order | the print, the file for the machine | path / job |
 | **Travel** | Pen-up moves between strokes | | TSP edges |
 | **Time estimate** | Predicted plot duration from the machine profile | how long it'll take (and cost) | runtime estimate |

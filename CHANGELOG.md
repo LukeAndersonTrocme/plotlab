@@ -8,6 +8,7 @@
 - **Apply to several images (#222).** In the main menu, pick several images (or a folder) and get one .zip with the current recipe applied to each, the same files as exporting each image by hand. A recipe with a slow step is flagged, and Cancel saves nothing. The default recipe saved inside an export is now the same from the app and from the command line.
 - **Dragging a slider is smoother (#223).** The picture you're looking at now follows the slider at full detail instead of waiting for the lines, and Compare's quick strips update first. Slow steps still show a coarser picture until you let go.
 - **Fixed: the picture stayed blurry after moving a slider.** Letting go now always draws it again at full detail; before, it stayed on the low-res preview until the next edit.
+- **Pen library (#221).** Keep the pens you own, with their colour, width, tip and notes, and add them to any project from Page → Pens. A pen on the page is a copy: it says when it differs from your library and can be updated, and nothing changes by itself. Export and Import move the library between devices.
 
 ## 0.1.0 (2026-11-27)
 

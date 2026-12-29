@@ -148,6 +148,23 @@ Click **Page** in the top bar, or click the setup chip.
   the width for each direction. Changing the tip redraws the canvas but doesn't run the
   steps again. Thumbnails and exported files still show the pen's centre line.
 - **Which ink each layer uses** gives each layer its pen.
+- **From library** opens your **pen library**: the pens you own, kept for every project.
+
+**Your pen library**
+
+1. Click **From library**, then **New pen**. Give it a name, a colour and a width, and a note if
+   you like ("needs light pressure"). Or click **Save to library** under a pen that is already on
+   the page.
+2. Click **Add to page** to use a pen in this drawing.
+
+A pen on the page is a copy. If you edit or delete a pen in the library, your drawings stay as
+they are. When a pen on the page has another colour, width or tip than the one in your library,
+the page says **Differs from your library**, and **Update from library** brings the library's
+values in.
+
+The library is kept in this browser, on this device. To move it, click **Export** in the
+library, which saves `pens.json`, then click **Import** in the other browser. Importing adds the
+pens you don't have; for a pen you have in both places, the one edited last wins.
 
 **Machine**
 
