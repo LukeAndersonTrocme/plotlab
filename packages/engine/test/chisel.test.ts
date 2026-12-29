@@ -79,4 +79,20 @@ describe("a tip is only the preview", () => {
     expect(runs).toBe(1);
     expect(again.stale).toEqual([]);
   });
+  it("linking a pen to the library keeps the plot step done", async () => {
+    const { defineStep, Pipeline } = await import("../src/index.ts");
+    let runs = 0;
+    const plotStep = defineStep({
+      id: "p", version: 1, title: "P", summary: "", input: "image", output: "plot", cost: "on-demand", help: "", params: {},
+      run: (_i, _p, ctx) => (runs++, { kind: "plot", paper: ctx.paper, layers: [], ordered: true }),
+    });
+    const reg = new StepRegistry([plotStep]);
+    const img = { width: 1, height: 1, channels: 1 as const, data: new Float32Array([0]) };
+    const make = (penId?: string) => loadRecipe({ schemaVersion: 5, paper: { widthMm: 10, heightMm: 10 }, inks: [{ id: "k", color: "#000", widthMm: 0.4, penId }], steps: [{ step: "p" }] }, reg).recipe;
+    const pipe = new Pipeline(reg);
+    await pipe.run(img, make());
+    const again = await pipe.run(img, make("pen-x"), { runOnDemand: false });
+    expect(runs).toBe(1);
+    expect(again.stale).toEqual([]);
+  });
 });

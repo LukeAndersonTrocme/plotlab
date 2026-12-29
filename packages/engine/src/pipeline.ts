@@ -192,8 +192,9 @@ export class Pipeline {
       screenAngle: (id, i) => (angles ? printScreenAngle(id, i) : 0),
       ...(placed.preview && { preview: true as const }),
     };
-    // A pen's chisel tip is only the preview (#122): leaving it out keeps a slow plot step done.
-    const inkKey = JSON.stringify([recipe.inks.map(({ tip: _tip, ...ink }) => ink), recipe.layerInks, recipe.passOrder]);
+    // A pen's chisel tip is only the preview (#122) and its library link only a label (#221):
+    // leaving them out keeps a slow plot step done.
+    const inkKey = JSON.stringify([recipe.inks.map(({ tip: _tip, penId: _penId, ...ink }) => ink), recipe.layerInks, recipe.passOrder]);
     const widthKey = JSON.stringify([recipe.inks.map((i) => [i.id, i.widthMm]), recipe.layerInks]);
     let key = `${placed.key}|${JSON.stringify(withoutBudget(recipe.target))}`;
     let data: StageData = placed.data;

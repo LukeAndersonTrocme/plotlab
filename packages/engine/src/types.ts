@@ -111,6 +111,8 @@ export interface Ink {
   widthMm: number;
   /** A flat chisel tip held at a fixed angle (#122): lines are wider or thinner by direction. Preview only. */
   tip?: ChiselTip;
+  /** The library pen this one was copied from. A link only: output never depends on it. */
+  penId?: string;
 }
 
 /** One pass of the plot: one ink's ordered strokes. */
