@@ -1,6 +1,6 @@
 # Pen library and "Suggest from my pens"
 
-Date: 2026-12-29. Issue: #221. Status: draft, waiting for Luke's approval.
+Date: 2026-12-29. Issue: #221. Status: approved by Luke, 2026-12-29.
 
 Items marked **(call)** are Claude's decisions that Luke has not discussed. Everything else was agreed in conversation or is written in the issue.
 
