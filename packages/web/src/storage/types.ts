@@ -3,6 +3,7 @@
  * recipe and its checkpoints, the same thing a project folder or a bundle holds.
  *
  *   Library        all projects: list, create (from a source), open, delete
+ *   PenStore       the pens you own, shared by all projects; not part of a project folder
  *   ProjectStore   one project:  source.<ext>, recipe.json, view.json, checkpoints/<id>.json + .png
  *
  * Adapters: IndexedDB (every browser) and memory (tests; the fallback when IndexedDB is
@@ -81,6 +82,7 @@ export interface ProjectStore {
 export interface Library {
   /** False when nothing survives a reload (memory). The UI says so. */
   readonly persistent: boolean;
+  readonly pens: PenStore;
   listProjects(): Promise<ProjectInfo[]>;
   /** The project for this source: new, or the existing one if these bytes were opened before. */
   createProject(source: NewSource): Promise<ProjectInfo>;
@@ -123,3 +125,16 @@ export interface PenEntry {
   pen: LibraryPen;
   swatches: Swatch[];
 }
+
+/** The pens you own, shared by all projects. Not part of the project folder (ADR 0014). */
+export interface PenStore {
+  /** By name, ignoring case. */
+  list(): Promise<PenEntry[]>;
+  /** Adds or replaces these pens, each with all its swatches, all or nothing. */
+  put(entries: PenEntry[]): Promise<void>;
+  delete(id: string): Promise<void>;
+}
+
+/** The order `PenStore.list` gives. */
+export const byPenName = (a: PenEntry, b: PenEntry): number =>
+  a.pen.name.localeCompare(b.pen.name, undefined, { sensitivity: "base", numeric: true }) || (a.pen.id < b.pen.id ? -1 : 1);

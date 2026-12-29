@@ -1,9 +1,10 @@
 import { sha256Hex } from "./hash.ts";
-import type { Checkpoint, Library, ProjectInfo, ProjectStore, SavedRecipe, Source } from "./types.ts";
+import { byPenName, type Checkpoint, type Library, type LibraryPen, type ProjectInfo, type ProjectStore, type SavedRecipe, type Source, type Swatch } from "./types.ts";
 
 const DB_NAME = "plotlab";
 // 1: projects, sources, recipes, checkpoints, thumbnails, kv. 2: adds views.
-const VERSION = 2;
+// 3: adds pens, swatches.
+const VERSION = 3;
 // Metadata and bytes live in separate stores so listing never loads images.
 const PROJECTS = "projects"; // { id, name, type }, key: id
 const SOURCES = "sources"; // Uint8Array, key: project id
@@ -12,7 +13,9 @@ const CHECKPOINTS = "checkpoints"; // Checkpoint, key: id, index byProject (sour
 const THUMBNAILS = "thumbnails"; // Uint8Array, key: checkpoint id
 const KV = "kv"; // "lastOpened" → project id
 const VIEWS = "views"; // the view block (plain JSON), key: project id
-const ALL = [PROJECTS, SOURCES, RECIPES, CHECKPOINTS, THUMBNAILS, KV, VIEWS];
+const PENS = "pens"; // LibraryPen, key: id
+const SWATCHES = "swatches"; // Swatch with its place among the pen's, key: [penId, id], index byPen
+const ALL = [PROJECTS, SOURCES, RECIPES, CHECKPOINTS, THUMBNAILS, KV, VIEWS, PENS, SWATCHES];
 
 const LOST = "Storage was upgraded in another tab. Reload this page to keep saving.";
 
@@ -32,6 +35,7 @@ const done = (t: IDBTransaction) =>
   });
 
 type Meta = ProjectInfo & { type: string };
+type StoredSwatch = Swatch & { order: number };
 
 /**
  * IndexedDB adapter. Rejects (so the caller can fall back to memory) if IndexedDB is
@@ -69,7 +73,11 @@ export async function indexedDbLibrary(
         d.createObjectStore(KV);
       }
       if (e.oldVersion < 2) d.createObjectStore(VIEWS);
-      // Version 3 adds its stores here, under `if (e.oldVersion < 3)`.
+      if (e.oldVersion < 3) {
+        d.createObjectStore(PENS, { keyPath: "id" });
+        d.createObjectStore(SWATCHES, { keyPath: ["penId", "id"] }).createIndex("byPen", "penId");
+      }
+      // Version 4 adds its stores here, under `if (e.oldVersion < 4)`.
     };
     open.onsuccess = () => {
       if (settled) return open.result.close(); // too late: we already fell back
@@ -164,8 +172,34 @@ export async function indexedDbLibrary(
     };
   };
 
+  const clearSwatches = async (t: IDBTransaction, penId: string) => {
+    for (const key of await req(t.objectStore(SWATCHES).index("byPen").getAllKeys(penId))) t.objectStore(SWATCHES).delete(key);
+  };
+
   return {
     persistent: true,
+    pens: {
+      list: () =>
+        tx("readonly", async (t) => {
+          const pens = await req(t.objectStore(PENS).getAll() as IDBRequest<LibraryPen[]>);
+          const stored = await req(t.objectStore(SWATCHES).getAll() as IDBRequest<StoredSwatch[]>);
+          const swatches = stored.sort((a, b) => a.order - b.order);
+          return pens.map((pen) => ({ pen, swatches: swatches.filter((s) => s.penId === pen.id).map(({ order: _order, ...s }) => s) })).sort(byPenName);
+        }),
+      put: (entries) =>
+        tx("readwrite", async (t) => {
+          for (const { pen, swatches } of entries) {
+            await clearSwatches(t, pen.id);
+            t.objectStore(PENS).put(pen);
+            swatches.forEach((s, order) => t.objectStore(SWATCHES).put({ ...s, order } satisfies StoredSwatch));
+          }
+        }),
+      delete: (id) =>
+        tx("readwrite", async (t) => {
+          await clearSwatches(t, id);
+          t.objectStore(PENS).delete(id);
+        }),
+    },
     listProjects: () => tx("readonly", async (t) => (await req(t.objectStore(PROJECTS).getAll() as IDBRequest<Meta[]>)).map(({ id, name }) => ({ id, name }))),
     async createProject(src) {
       const id = await sha256Hex(src.bytes);

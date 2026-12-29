@@ -1,5 +1,5 @@
 import { sha256Hex } from "./hash.ts";
-import type { Checkpoint, Library, ProjectInfo, ProjectStore, SavedRecipe, Source } from "./types.ts";
+import { byPenName, type Checkpoint, type Library, type PenEntry, type ProjectInfo, type ProjectStore, type SavedRecipe, type Source } from "./types.ts";
 
 interface Project {
   info: ProjectInfo;
@@ -13,6 +13,7 @@ interface Project {
 /** Everything in memory: for tests, and when the browser blocks IndexedDB. */
 export function memoryLibrary(opts: { onSetRecipe?: (saved: SavedRecipe) => void } = {}): Library {
   const projects = new Map<string, Project>();
+  const pens = new Map<string, PenEntry>();
   let last: string | undefined;
 
   const store = (id: string): ProjectStore => {
@@ -71,6 +72,18 @@ export function memoryLibrary(opts: { onSetRecipe?: (saved: SavedRecipe) => void
 
   return {
     persistent: false,
+    pens: {
+      async list() {
+        return [...pens.values()].map((e) => structuredClone(e)).sort(byPenName);
+      },
+      async put(entries) {
+        // Copy them all first, so one that can't be copied leaves the library as it was.
+        for (const e of entries.map((x) => structuredClone(x))) pens.set(e.pen.id, e);
+      },
+      async delete(id) {
+        pens.delete(id);
+      },
+    },
     async listProjects() {
       return [...projects.values()].map((p) => ({ ...p.info }));
     },
