@@ -3,7 +3,8 @@ import { MARK_INSET_MM, retarget, screenAngle, type Ink, type LayerInfo, type Re
 import { builtinMachines } from "@plotlab/machines";
 import { PAPERS } from "./defaults.ts";
 import { ChiselHelper, NEW_TIP, withTip } from "./ChiselTip.tsx";
-import { newInkId } from "./penLibrary.ts";
+import { differs, entryFromInk, newInkId, sameTip, solidColor, updateFromLibrary } from "./penLibrary.ts";
+import type { PenEntry } from "./storage/index.ts";
 import { fitsBed, maxMarginMm, paperName as namedPaper, parsePaperMm, PAPER_MM, TARGETS, withPaperSize } from "./setup.ts";
 
 
@@ -90,6 +91,27 @@ function PaperSideField(props: { label: string; valueMm: number; onCommit: (mm: 
 
 const ANCHORS: Array<[number, number]> = [0, 0.5, 1].flatMap((y) => [0, 0.5, 1].map((x): [number, number] => [x, y]));
 
+/** What a page pen has to do with the library: nothing to say, an update, or a pen the library lacks. */
+function InkLibrary(props: { ink: Ink; entry: PenEntry | undefined; onUpdate: (ink: Ink) => void; onSave: () => void }) {
+  const { ink, entry } = props;
+  if (!entry)
+    return (
+      <div className="ink-library">
+        <button title="Keep this pen in your library, to use it in other projects" onClick={props.onSave}>
+          Save to library
+        </button>
+      </div>
+    );
+  if (!differs(ink, entry)) return null;
+  const tip = sameTip(ink.tip, entry.pen.tip) ? "" : entry.pen.tip ? `, chisel tip ${entry.pen.tip.widthMm} mm at ${entry.pen.tip.angleDeg}°` : ", round tip";
+  return (
+    <div className="ink-library">
+      <span>Differs from your library</span>
+      <button onClick={() => props.onUpdate(updateFromLibrary(ink, entry))}>{`Update from library (${entry.pen.widthMm} mm, ${solidColor(entry)}${tip})`}</button>
+    </div>
+  );
+}
+
 /**
  * Page mode (ADR 0005, 0007, 0008, 0011): paper and placement, inks (pens on a plotter)
  * and which layer uses which, the machine or output target, and print prep folded.
@@ -100,6 +122,10 @@ export function PagePanel(props: {
   /** Layers at the end of the chain (from the last run). */
   layers: LayerInfo[];
   working: { width: number; height: number; mmPerPx: number } | null;
+  /** The pen library; null until it is read. */
+  pens: PenEntry[] | null;
+  onOpenPens: () => void;
+  onSavePen: (e: PenEntry) => void;
 }) {
   const { recipe: r, onChange } = props;
   const set = (patch: Partial<Recipe>, proxy = false) => onChange({ ...r, ...patch }, proxy);
@@ -314,8 +340,23 @@ export function PagePanel(props: {
                 )}
               </div>
             )}
+            {props.pens && (
+              <InkLibrary
+                ink={ink}
+                entry={props.pens.find((e) => e.pen.id === ink.penId)}
+                onUpdate={(next) => set({ inks: r.inks.map((k, j) => (j === i ? next : k)) })}
+                onSave={() => {
+                  const e = entryFromInk(ink, Date.now());
+                  setInk(i, { penId: e.pen.id });
+                  props.onSavePen(e);
+                }}
+              />
+            )}
           </div>
         ))}
+        <button disabled={!props.pens} title="Add a pen you own, or edit your pens" onClick={props.onOpenPens}>
+          From library
+        </button>{" "}
         <button onClick={() => set({ inks: [...r.inks, { id: newInkId(r.inks), name: `Ink ${r.inks.length + 1}`, color: "#2f5d8a", mix: "multiply", widthMm: r.inks[0]?.widthMm ?? 0.5 }] })}>
           {plotter ? "+ Add pen" : "+ Add ink"}
         </button>

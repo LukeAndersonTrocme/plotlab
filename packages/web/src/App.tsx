@@ -6,6 +6,8 @@ import { defaultRecipe } from "./defaults.ts";
 import { HelpPanel } from "./Help.tsx";
 import { wikiLinks } from "./wikiLinks.generated.ts";
 import { PagePanel } from "./PagePanel.tsx";
+import { PenLibraryDialog } from "./PenLibraryDialog.tsx";
+import { addToPage } from "./penLibrary.ts";
 import { PassStrip, PlotPanel, usePlayback } from "./PlotPanel.tsx";
 import { useLive } from "./useLive.ts";
 import { fitSolo, framePlot, passBoxes, soloPlot } from "./plotmode.ts";
@@ -57,7 +59,7 @@ import { presetFromUrl } from "./presetUrl.ts";
 import { PresetGallery, type GalleryThumb } from "./PresetGallery.tsx";
 import { openImage, readView, SAMPLE_NAME, saveView, startSession } from "./session.ts";
 import { barsOf, readBars, showBar, toggleAll, toggleBar, writeBars, type Bar, type BarsHidden } from "./bars.ts";
-import { defaultLocalStorage, openLibrary, type Checkpoint, type Library, type ProjectStore, type Source as StoredSource } from "./storage/index.ts";
+import { defaultLocalStorage, openLibrary, type Checkpoint, type Library, type PenEntry, type ProjectStore, type Source as StoredSource } from "./storage/index.ts";
 
 const registry = createRegistry();
 /** A checkpoint's picture, in pixels on the paper's long side (the sidebar shows it ~200 px wide). */
@@ -583,9 +585,32 @@ function Editor(props: { hidden: boolean }) {
   // ⌘S saves a checkpoint, S shows the checkpoints, ⌘O opens a file, ⌘Z / ⇧⌘Z go Back / Forward (keys.ts).
   // While the preset gallery or shortcuts dialog is open only ⌘S works (Escape closes it).
   const [shortcuts, setShortcuts] = useState(false);
+  // The pen library (#221). Null until it is read; read again on opening it, as another tab may have changed it.
+  const [pens, setPens] = useState<PenEntry[] | null>(null);
+  const [penDialog, setPenDialog] = useState(false);
+  const loadPens = () => library?.pens.list().then(setPens, (e) => setNotice(errText(e))) ?? Promise.resolve();
+  useEffect(() => void loadPens(), [library]);
+  /** Shown at once and in place (the open dialog's rows don't move); if saving fails, back to what is stored. */
+  const savePens = async (entries: PenEntry[]) => {
+    if (!library) throw new Error(STILL_LOADING);
+    setPens((have) => {
+      const next = new Map(entries.map((e) => [e.pen.id, e]));
+      const kept = (have ?? []).map((e) => next.get(e.pen.id) ?? e);
+      return [...kept, ...entries.filter((e) => !kept.includes(e))];
+    });
+    await library.pens.put(entries).catch(async (e) => {
+      await loadPens();
+      throw e;
+    });
+  };
+  const deletePen = async (id: string) => {
+    if (!library) throw new Error(STILL_LOADING);
+    await library.pens.delete(id);
+    setPens((have) => (have ?? []).filter((e) => e.pen.id !== id));
+  };
   const [batchOpen, setBatchOpen] = useState(false);
   const keys = useRef({ back, forward, open: openPicker, save: () => void saveCheckpoint(), checkpoints: () => setSidebar((o) => !o), bars: toggleBars, help: () => setShortcuts(true), modal: false, hidden: props.hidden });
-  keys.current = { back, forward, open: openPicker, save: () => void saveCheckpoint(), checkpoints: () => setSidebar((o) => !o), bars: toggleBars, help: () => setShortcuts(true), modal: gallery !== null || shortcuts, hidden: props.hidden };
+  keys.current = { back, forward, open: openPicker, save: () => void saveCheckpoint(), checkpoints: () => setSidebar((o) => !o), bars: toggleBars, help: () => setShortcuts(true), modal: gallery !== null || shortcuts || penDialog, hidden: props.hidden };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (keys.current.hidden) return;
@@ -1327,6 +1352,9 @@ function Editor(props: { hidden: boolean }) {
               onChange={(r, proxy) => apply(r, proxy ?? false)}
               layers={finalLayers}
               working={run.working}
+              pens={pens}
+              onOpenPens={() => void loadPens().then(() => setPenDialog(true))}
+              onSavePen={(e) => void savePens([e]).catch((err) => setNotice(errText(err)))}
             />
           )}
           {view.mode === "plot" && (
@@ -1442,6 +1470,17 @@ function Editor(props: { hidden: boolean }) {
       )}
       {gallery && <PresetGallery items={gallery} thumbs={galleryThumbs} stale={galleryStale} onPick={(id) => void choosePreset(id)} onClose={closeGallery} />}
       {batchOpen && <BatchPanel recipe={recipe} onClose={() => setBatchOpen(false)} />}
+      {penDialog && pens && (
+        <PenLibraryDialog
+          pens={pens}
+          onPage={new Set(recipe.inks.flatMap((i) => i.penId ?? []))}
+          persistent={persistent}
+          onAdd={(e) => apply({ ...recipe, inks: addToPage(recipe.inks, e) }, false)}
+          onPut={savePens}
+          onDelete={deletePen}
+          onClose={() => setPenDialog(false)}
+        />
+      )}
       {shortcuts && <ShortcutsDialog mod={mod} onClose={() => setShortcuts(false)} />}
       {help && <HelpPanel markdown={help.help} links={wikiLinks[help.id]} onClose={() => setHelp(null)} />}
     </div>
