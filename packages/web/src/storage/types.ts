@@ -12,6 +12,8 @@
  * `loadRecipe` (ADR 0002). No Node- or React-only code here, so this can become a package.
  */
 
+import type { ChiselTip } from "@plotlab/engine";
+
 /** SHA-256 of a project's source bytes, lowercase hex. The same image is the same project. */
 export type ProjectId = string;
 
@@ -88,4 +90,36 @@ export interface Library {
   /** Which project to reopen after a reload (a browser preference, not part of the format). */
   getLastOpened(): Promise<ProjectId | undefined>;
   setLastOpened(id: ProjectId): Promise<void>;
+}
+
+/** A pen you own (GLOSSARY: Library pen). Its colour lives in its swatches. */
+export interface LibraryPen {
+  id: string;
+  name: string;
+  /** Nominal width; for a chisel tip, the thinnest line. */
+  widthMm: number;
+  notes: string;
+  tip?: ChiselTip;
+  /** When it or its swatches were last edited (ms). Import keeps the newest. */
+  updatedAt: number;
+}
+
+/** What a pen looks like on paper: solid, or as parallel lines at one spacing. */
+export interface Swatch {
+  id: string;
+  penId: string;
+  /** Empty = any paper. */
+  paper: string;
+  mark: "solid" | "lines";
+  /** Only for lines. */
+  spacingMm?: number;
+  /** Lower-case #rrggbb. */
+  color: string;
+  source: "typed" | "measured";
+}
+
+/** A library pen with its swatches. */
+export interface PenEntry {
+  pen: LibraryPen;
+  swatches: Swatch[];
 }

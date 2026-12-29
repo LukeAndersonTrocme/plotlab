@@ -3,6 +3,7 @@ import { MARK_INSET_MM, retarget, screenAngle, type Ink, type LayerInfo, type Re
 import { builtinMachines } from "@plotlab/machines";
 import { PAPERS } from "./defaults.ts";
 import { ChiselHelper, NEW_TIP, withTip } from "./ChiselTip.tsx";
+import { newInkId } from "./penLibrary.ts";
 import { fitsBed, maxMarginMm, paperName as namedPaper, parsePaperMm, PAPER_MM, TARGETS, withPaperSize } from "./setup.ts";
 
 
@@ -88,14 +89,6 @@ function PaperSideField(props: { label: string; valueMm: number; onCommit: (mm: 
 }
 
 const ANCHORS: Array<[number, number]> = [0, 0.5, 1].flatMap((y) => [0, 0.5, 1].map((x): [number, number] => [x, y]));
-
-let inkCounter = 0;
-const newInkId = (inks: Ink[]) => {
-  let id: string;
-  do id = `ink-${inks.length + 1 + inkCounter++}`;
-  while (inks.some((i) => i.id === id));
-  return id;
-};
 
 /**
  * Page mode (ADR 0005, 0007, 0008, 0011): paper and placement, inks (pens on a plotter)
