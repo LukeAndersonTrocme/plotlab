@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type InputHTMLAttributes, type KeyboardEvent } from "react";
-import type { ChiselTip } from "@plotlab/engine";
+import type { ChiselTip, Paper, PenFit, SwatchSheet } from "@plotlab/engine";
 import { NEW_TIP } from "./ChiselTip.tsx";
 import { ColourField } from "./ColourField.tsx";
 import { download } from "./download.ts";
 import { trapTab } from "./keys.ts";
-import { editPen, mergePens, newPenEntry, parsePenFile, parseWidthMm, penFile, solidColor } from "./penLibrary.ts";
+import { editPen, forgetMeasurement, measuredOf, mergePens, newPenEntry, parsePenFile, parseWidthMm, penFile, scanLooksOld, solidColor, withMeasurement } from "./penLibrary.ts";
 import type { PenEntry } from "./storage/index.ts";
+import { MakeSheet, ReadScan } from "./SwatchSheetViews.tsx";
 
 /**
  * A field that keeps its own draft, so "0." on the way to "0.4" is never saved. It hands over
@@ -21,8 +22,8 @@ function DraftField({ value, onCommit, ...rest }: { value: string; onCommit: (te
   return <input {...rest} value={draft ?? value} onChange={(e) => setDraft(e.target.value)} onBlur={settle} onKeyDown={(e) => e.key === "Enter" && settle()} />;
 }
 
-function PenRow(props: { entry: PenEntry; onPage: boolean; onEdit: (v: Parameters<typeof editPen>[1]) => void; onAdd: () => void; onDelete: () => void }) {
-  const { pen } = props.entry;
+function PenRow(props: { entry: PenEntry; onPage: boolean; onEdit: (v: Parameters<typeof editPen>[1]) => void; onAdd: () => void; onDelete: () => void; onForget: (paper: string) => void }) {
+  const { pen } = props.entry, measured = measuredOf(props.entry);
   const [sure, setSure] = useState(false);
   const editTip = (v: Partial<ChiselTip>) => props.onEdit({ tip: { ...pen.tip!, ...v } });
   return (
@@ -92,6 +93,16 @@ function PenRow(props: { entry: PenEntry; onPage: boolean; onEdit: (v: Parameter
             </span>
           </>
         )}
+        {measured && (
+          <span className="pen-measured">
+            Measured on {measured.paper || "paper"}: <span className="pen-swatch" style={{ background: measured.solid }} />
+            {measured.widthMm !== undefined && ` ${measured.widthMm.toFixed(2)} mm wide`}{" "}
+            <button className="link" title="Remove this scan from the library. Drawings that already use it keep it." onClick={() => props.onForget(measured.paper)}>
+              Forget
+            </button>
+            {scanLooksOld(props.entry) && <span className="hint warn"> This scan doesn't look like the pen as it is now. Forget it, or scan the pen again.</span>}
+          </span>
+        )}
       </div>
     </div>
   );
@@ -119,7 +130,14 @@ export function PenLibraryDialog(props: {
   onClose: () => void;
   /** Something failed after the dialog closed (saving the field that was being typed in). */
   onLateError: (message: string) => void;
+  /** For swatch sheets: the drawing's machine and paper size, the sheets made so far (newest first), and keeping new ones (false: only until a reload). */
+  machine: string;
+  paper: Paper;
+  sheets: SwatchSheet[];
+  onSheets: (made: SwatchSheet[]) => boolean;
+  onCompare: (fits: PenFit[], ids: string[]) => Promise<string | null>;
 }) {
+  const [view, setView] = useState<"pens" | "make" | "scan">("pens");
   const dialog = useRef<HTMLDivElement>(null);
   const done = useRef<HTMLButtonElement>(null);
   const file = useRef<HTMLInputElement>(null);
@@ -140,6 +158,18 @@ export function PenLibraryDialog(props: {
     };
   }, []);
 
+  /** Measurements that would be lost; leaving them takes a second try. */
+  const unsaved = useRef(false);
+  const [leaving, setLeaving] = useState(false);
+  const show = (v: typeof view) => {
+    if (unsaved.current && !leaving) return setLeaving(true);
+    unsaved.current = false;
+    setLeaving(false);
+    // The button used goes away with its screen: keep the focus in here. Leaving a field saves it.
+    dialog.current?.focus();
+    setMessage("");
+    setView(v);
+  };
   const attempt = async (work: () => Promise<string>) => {
     try {
       setMessage(await work());
@@ -175,17 +205,58 @@ export function PenLibraryDialog(props: {
     if (e.key === "Escape") {
       e.preventDefault();
       e.stopPropagation();
-      close();
+      if (view === "pens") close();
+      else show("pens");
       return;
     }
     if (e.key !== "Tab") return;
-    const items = [...(dialog.current?.querySelectorAll<HTMLElement>("button:not(:disabled), input:not(:disabled):not([hidden])") ?? [])];
-    const active = document.activeElement instanceof HTMLElement && items.includes(document.activeElement) ? document.activeElement : null;
+    const items = [...(dialog.current?.querySelectorAll<HTMLElement | SVGElement>("button:not(:disabled), input:not(:disabled):not([hidden]), select, [tabindex='0']") ?? [])];
+    const active = items.find((i) => i === document.activeElement) ?? null;
     const next = trapTab(items, active, e.shiftKey);
     if (!next) return;
     e.preventDefault();
     next.focus();
   };
+
+  const back = (
+    <button className="pens-done" onClick={() => show("pens")}>
+      {leaving ? "Leave without saving" : "Back to pens"}
+    </button>
+  );
+  if (view !== "pens")
+    return (
+      // A stray click outside would lose the marked corners, so it doesn't close these.
+      <div className="modal-bg">
+        <div className={`modal pens-dialog${view === "scan" ? " scan" : ""}`} role="dialog" aria-modal="true" aria-label={view === "make" ? "Make a swatch sheet" : "Read a scan"} ref={dialog} tabIndex={-1} onKeyDown={onKey}>
+          {view === "make" ? (
+            <MakeSheet pens={props.pens} machine={props.machine} paper={props.paper} onMade={props.onSheets} back={back} />
+          ) : (
+            <ReadScan
+              sheets={props.sheets}
+              pens={props.pens}
+              onCompare={props.onCompare}
+              onSave={async (fits) => {
+                const now = Date.now();
+                const next = fits.flatMap((f) => pens.current.filter((e) => e.pen.id === f.pen.id).map((e) => withMeasurement(e, f.measured, now)));
+                try {
+                  await props.onPut(next);
+                  return "";
+                } catch (e) {
+                  return e instanceof Error ? e.message : String(e);
+                }
+              }}
+              onUnsaved={(u) => {
+                unsaved.current = u;
+                setLeaving(false);
+              }}
+              leaving={leaving}
+              keepFocus={keepFocus}
+              back={back}
+            />
+          )}
+        </div>
+      </div>
+    );
 
   return (
     <div className="modal-bg" onClick={(e) => e.target === e.currentTarget && close()}>
@@ -208,11 +279,24 @@ export function PenLibraryDialog(props: {
               keepFocus();
               void attempt(() => props.onDelete(e.pen.id).then(() => ""));
             }}
+            onForget={(paper) => {
+              keepFocus();
+              const now = pens.current.find((x) => x.pen.id === e.pen.id);
+              if (now) void put([forgetMeasurement(now, paper, Date.now())]);
+            }}
           />
         ))}
         <p className="pens-status" role="status">
           {message}
         </p>
+        <div className="pens-sheet">
+          <button disabled={!props.pens.some((e) => !e.pen.tip)} title="A page of test patches to plot and scan, so colours come from what your pens really do" onClick={() => show("make")}>
+            Make a swatch sheet
+          </button>
+          <button disabled={props.pens.length === 0} title="Measure your pens from a scanned swatch sheet" onClick={() => show("scan")}>
+            Read a scan
+          </button>
+        </div>
         <div className="pens-foot">
           <button onClick={() => void put([newPenEntry({ name: "New pen", color: "#1a1a1a", widthMm: 0.5 }, Date.now())])}>New pen</button>
           <button onClick={() => file.current?.click()}>Import</button>

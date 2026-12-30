@@ -36,6 +36,9 @@ still to be argued over with Nick. Change a term here first, then rename it ever
 | **Pen library** | All your library pens, kept in the browser and moved with Export and Import | my pen box | reference table |
 | **Swatch** | The colour a library pen gives on a paper, solid or as parallel lines at one spacing | swatch, test patch | calibration sample |
 | **Predicted hatch colour** | The colour a pen's parallel lines give at one spacing, worked out from the pen's width and the paper, not measured | how the hatch will look | area coverage × ink + the rest × paper, in linear light |
+| **Swatch sheet** | A plotted page of test patches, one row per pen, that is scanned to measure the pens on one paper | test page | calibration target |
+| **Drawn width** | The line width a pen really gave on a swatch sheet, fitted from its lines 0.8 mm apart (3 mm for a wide pen) | how thick it really draws | fitted parameter |
+| **Measured** (pen) | A pen that carries its scan: solid colour, paper, patches and drawn width. Its hatch colours come from these | measured | calibrated |
 | **Plot** | Lines on paper in mm, one pass per ink, in pass order | the print, the file for the machine | path / job |
 | **Travel** | Pen-up moves between strokes | | TSP edges |
 | **Time estimate** | Predicted plot duration from the machine profile | how long it'll take (and cost) | runtime estimate |

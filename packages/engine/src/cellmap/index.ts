@@ -10,5 +10,7 @@ export * from "./rasterise.ts";
 export * from "./dither.ts";
 export * from "./nearest.ts";
 export * from "./palette.ts";
+export { hatchColour, hexOf, linearOf } from "./hatch.ts";
+export * from "./measured.ts";
 export * from "./pens.ts";
 export * from "./families/index.ts";

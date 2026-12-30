@@ -118,6 +118,8 @@ export interface Swatch {
   /** Lower-case #rrggbb. */
   color: string;
   source: "typed" | "measured";
+  /** Only on a measured one: the bare paper in the same scan. */
+  paperColor?: string;
 }
 
 /** A library pen with its swatches. */

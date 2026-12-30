@@ -56,6 +56,7 @@ only for 1-bit plates.
 - A recipe (`recipe.json`), to use its steps on the current image.
 - A bundle (.zip), from **Open project bundle…** (§5.11).
 - A pen library (`pens.json`), from **Import** in the pen library (§5.7).
+- A scanned swatch sheet (PNG, TIFF or JPEG), from **Read a scan** in the pen library (§5.7).
 
 **What Plot mode downloads**
 

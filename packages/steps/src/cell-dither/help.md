@@ -25,12 +25,15 @@ screens…)
   To change a pen's colour or width, go to Page.
 - **Bare paper (pens only):** lets cells stay empty. Nothing is drawn there.
 - **Paper colour (pens only):** the colour of your paper. It counts as a paint when Bare paper
-  is ticked, and it shows between the lines of a hatch.
+  is ticked, and it shows between the lines of a hatch. After a scan, a button offers the
+  scanned paper's colour.
 - **Cells will be (pens only):** *Solid* matches the picture to each pen's own colour.
   *Hatched* matches it to the colour a hatch gives, which is lighter because paper shows
   between the lines. A 0.4 mm black pen with a line every 0.8 mm covers half the paper, so
-  it looks mid grey. Each ticked pen shows this predicted colour. It is worked out from the pen's width,
-  not measured, and it assumes ink that covers and doesn't spread. A chisel tip has no
+  it looks mid grey. Each ticked pen shows this colour. *Predicted* means it is worked out from the
+  pen's width, for ink that covers and doesn't spread. *Measured* means it comes from a swatch
+  sheet you scanned (Page → Pens → From library), and then solid cells use the scanned colour
+  too. A chisel tip has no
   prediction, so it is matched by its own colour.
 - **Lines every (hatched only):** the distance between those lines. It should be the spacing
   Fill draws. When it isn't, a note says so, with a button to use Fill's.

@@ -1,4 +1,4 @@
-import { linearToOklab, parsePalette, penPaint, type CellMark, type Ink, type Paint, type PenChoice, type Recipe, type StepRegistry } from "@plotlab/engine";
+import { linearToOklab, parsePalette, penPaint, type CellMark, type Ink, type MeasuredPen, type Paint, type PenChoice, type PenFit, type Recipe, type StepRegistry } from "@plotlab/engine";
 import { cellMarkOf, paperPaint, penLayerId, tickedPens, wholeCellMark, type FillMark, type FillParams } from "@plotlab/steps";
 import { addToPage, newInkId } from "./penLibrary.ts";
 import type { PenEntry } from "./storage/index.ts";
@@ -217,9 +217,34 @@ export function applySuggested(recipe: Recipe, at: number, library: PenEntry[], 
   const chosen = choice.ids.flatMap((id) => library.find((e) => e.pen.id === id) ?? []);
   const inks = chosen.reduce(addToPage, recipe.inks);
   const picked = chosen.flatMap((e): Ink[] => inks.filter((i) => i.penId === e.pen.id).slice(0, 1));
+  const paints = picked.map((i) => penPaint(i, asked.paper.hex, asked.mark)), named = (from: string) => picked.filter((_, k) => (paints[k]!.from === "measured") === (from === "measured")).map((i) => i.name).join(", ");
+  const sources = paints.some((c) => c.from === "measured") ? [`Colours measured on paper: ${named("measured")}.`, named("other") && `${asked.mark.kind === "lines" ? "Predicted" : "Not measured"}: ${named("other")}.`].filter(Boolean).join(" ") : undefined;
   const share = Math.round(choice.darker * 100);
   const darker = share >= 1 ? `About ${share}% of the picture is darker than these pens can reach; ${asked.mark.kind === "lines" ? "closer lines would help" : "a darker pen would help"}.` : undefined;
   const next = setParams({ ...recipe, inks }, at, { pens: picked.map((i) => i.id), paper: true, ...markParams(asked.mark) });
   const all = toAllPens(next, at, registry);
-  return edited(all.recipe, join(`Picked ${picked.map((i) => i.name).join(", ")} for cells that are ${markText(asked.mark)}.`, darker, chisels, all.notice));
+  return edited(all.recipe, join(`Picked ${picked.map((i) => i.name).join(", ")} for cells that are ${markText(asked.mark)}.`, sources, darker, chisels, all.notice));
+}
+
+/**
+ * Whether drawn width and "between the swatches" make Suggest pick different pens for the open
+ * picture. Null when there is nothing to ask: no hatched Cell dither with pens, or no pen with both.
+ */
+export async function compareMethods(recipe: Recipe, library: PenEntry[], fits: PenFit[], ids: string[], rank: (step: string, asked: PenRequest, n: number) => Promise<PenChoice>): Promise<string | null> {
+  const at = recipe.steps.findIndex((s) => s.step === "cell-dither" && s.enabled !== false && s.params.use === "pens");
+  if (at < 0 || !fits.some((f) => f.check?.width && f.check.between)) return null;
+  // The library's pens as each method sees them, not the copies on the page.
+  const asked = (method: MeasuredPen["method"]) => {
+    const pens = library.map((e) => {
+      const f = fits[ids.indexOf(e.pen.id)], ink = addToPage([], e)[0]!;
+      return f ? { ...ink, measured: { ...f.measured, method: f.check?.[method] ? method : f.measured.method } } : ink;
+    });
+    return penRequest({ ...recipe, inks: pens }, at, library);
+  };
+  const [byWidth, between] = [asked("width"), asked("between")];
+  if (byWidth.mark.kind !== "lines") return null;
+  const step = recipe.steps[at]!, n = Number(step.params.penCount);
+  const names = async (q: PenRequest) => (await rank(step.id, q, n)).ids.map((id) => library.find((e) => e.pen.id === id)?.pen.name ?? id).join(", ") || "no pens";
+  const a = await names(byWidth), b = await names(between);
+  return a === b ? `With these scans, Suggest would pick the same pens for the open picture either way: ${a}.` : `For the open picture the choice matters. With these scans, Suggest would pick ${a} by line width, and ${b} between the swatches.`;
 }

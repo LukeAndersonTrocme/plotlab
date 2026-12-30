@@ -22,7 +22,7 @@ import {
 } from "@plotlab/engine";
 import { LayerScope } from "./LayerScope.tsx";
 import { applySuggested, drawWithOneInk, drawWithPens, penRequest, pictureColours, turnIntoPens, type Edited } from "./cellPens.ts";
-import { FillNote, PenTicks, SuggestPens } from "./CellPenControls.tsx";
+import { FillNote, PenTicks, ScannedPaper, SuggestPens } from "./CellPenControls.tsx";
 import { ParamControl, ParamLabel } from "./ParamControl.tsx";
 import type { PenEntry } from "./storage/index.ts";
 import { isShown, splitSettings } from "./settings.ts";
@@ -467,6 +467,7 @@ export function StepList(props: {
           const after = (name: string) => {
             if (rs.step !== "cell-dither" || values.use !== "pens") return null;
             if (name === "hatchMm") return <FillNote key="fill-note" recipe={recipe} at={index} onChange={(r) => change(r, false, def)} />;
+            if (name === "paperColour") return <ScannedPaper key="scanned-paper" recipe={recipe} at={index} onUse={(c) => setParam(index, name, c, false)} />;
             if (name === "penCount" && props.onSuggest && props.onSuggestPens)
               return (
                 <SuggestPens

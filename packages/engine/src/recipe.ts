@@ -1,3 +1,4 @@
+import { readMeasured } from "./cellmap/measured.ts";
 import { readTip } from "./chisel.ts";
 import { DEFAULT_LAYOUT, type Layout } from "./layout.ts";
 import { resolveParams } from "./params.ts";
@@ -7,7 +8,7 @@ import type { StepRegistry } from "./step.ts";
 import type { Ink, Paper, StageKind } from "./types.ts";
 
 /** Bump when the recipe envelope changes shape. Add an upgrader to `UPGRADERS`. */
-export const RECIPE_SCHEMA_VERSION = 5;
+export const RECIPE_SCHEMA_VERSION = 6;
 
 export interface RecipeStep {
   /**
@@ -128,9 +129,10 @@ export function withStepIds<S extends { step: string; id?: unknown }>(steps: S[]
 /**
  * Upgrades (by the version they start from) that lose and change nothing the person made,
  * so there is nothing to tell them: v2 → v3 only adds step ids; v3 → v4 adds print screen
- * angles, switched off; v4 → v5 only lets a pen name its library pen.
+ * angles, switched off; v4 → v5 only lets a pen name its library pen;
+ * v5 → v6 only lets a pen carry its measurement.
  */
-const SILENT_UPGRADES = new Set([2, 3, 4]);
+const SILENT_UPGRADES = new Set([2, 3, 4, 5]);
 
 const UPGRADERS: Record<number, (r: Raw) => Raw> = {
   // v1 → v2: pens become inks; the plot step's margin moves to the project layout and
@@ -162,6 +164,8 @@ const UPGRADERS: Record<number, (r: Raw) => Raw> = {
   3: (r) => ({ ...r, schemaVersion: 4, screenAngles: false }),
   // v4 → v5: an ink may carry `penId`, the library pen it was copied from. None did before.
   4: (r) => ({ ...r, schemaVersion: 5 }),
+  // v5 → v6: an ink may carry `measured`, what a swatch sheet said about it. None did before.
+  5: (r) => ({ ...r, schemaVersion: 6 }),
 };
 
 function readTarget(v: unknown, errors: RecipeWarning[], warnings: RecipeWarning[]): Target {
@@ -223,6 +227,7 @@ function readInks(v: unknown, errors: RecipeWarning[]): Ink[] {
       widthMm: typeof k.widthMm === "number" && k.widthMm > 0 ? k.widthMm : 0.5,
       ...(readTip(k.tip) && { tip: readTip(k.tip) }),
       ...(typeof k.penId === "string" && k.penId !== "" && { penId: k.penId }),
+      ...(readMeasured(k.measured) && { measured: readMeasured(k.measured) }),
     });
   });
   return inks;

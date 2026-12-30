@@ -20,7 +20,8 @@
     "smoke:adjust": "BASE=/plotlab/ vite build && node smoke/adjust.smoke.mjs",
     "smoke:drag": "BASE=/plotlab/ vite build && node smoke/drag.smoke.mjs",
     "smoke:pens": "BASE=/plotlab/ vite build && node smoke/pens.smoke.mjs",
-    "smoke:cell-pens": "BASE=/plotlab/ vite build && node smoke/cell-pens.smoke.mjs"
+    "smoke:cell-pens": "BASE=/plotlab/ vite build && node smoke/cell-pens.smoke.mjs",
+    "smoke:swatch-sheet": "BASE=/plotlab/ vite build && node smoke/swatch-sheet.smoke.mjs"
   },
   "dependencies": {
     "@plotlab/engine": "workspace:*",

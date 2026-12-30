@@ -25,3 +25,4 @@ export * from "./cellmap/index.ts";
 export * from "./geometry/index.ts";
 export * from "./hpgl.ts";
 export * from "./chisel.ts";
+export * from "./swatches/index.ts";

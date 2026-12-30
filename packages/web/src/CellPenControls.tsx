@@ -1,5 +1,5 @@
 import { penPaint, type Ink, type Recipe } from "@plotlab/engine";
-import { cellMarkOf } from "@plotlab/steps";
+import { cellMarkOf, tickedPens } from "@plotlab/steps";
 import { fillNote, matchFill } from "./cellPens.ts";
 
 /** Which of the page's pens the cells may use: each with its own colour and, for a hatch, the colour it is predicted to give. */
@@ -7,12 +7,14 @@ export function PenTicks(props: { recipe: Recipe; at: number; label: JSX.Element
   const { inks } = props.recipe, p = props.recipe.steps[props.at]!.params as { pens: string[]; paperColour: string; cells: string; hatchMm: number };
   const mark = cellMarkOf(p as never);
   const note = (i: Ink) => {
-    if (mark.kind === "solid") return null;
-    const paint = penPaint(i, p.paperColour, mark);
-    if (!paint.predicted) return <span className="pen-tick-note">chisel tip: no hatch prediction, matched by its own colour</span>;
+    const paint = penPaint(i, p.paperColour, mark), on = `measured on ${i.measured?.paper || "paper"}`;
+    const swatch = <span className="pen-swatch" style={{ background: paint.hex }} />;
+    if (mark.kind === "solid") return paint.from === "measured" ? <span className="pen-tick-note" title="This pen's solid colour in your swatch sheet scan">→ {swatch} {on}</span> : null;
+    if (paint.from === "own") return <span className="pen-tick-note">chisel tip: no hatch prediction, matched by its own colour</span>;
+    const why = paint.from === "measured" ? `Colour of its lines every ${mark.spacingMm} mm, worked out from your swatch sheet scan` : `Predicted colour of lines ${i.widthMm} mm wide, every ${mark.spacingMm} mm, on this paper`;
     return (
-      <span className="pen-tick-note" title={`Predicted colour of lines ${i.widthMm} mm wide, every ${mark.spacingMm} mm, on this paper`}>
-        → <span className="pen-swatch" style={{ background: paint.hex }} /> hatched (predicted)
+      <span className="pen-tick-note" title={why}>
+        → {swatch} hatched ({paint.from === "measured" ? on : "predicted"})
       </span>
     );
   };
@@ -70,6 +72,20 @@ export function SuggestPens(props: { pens: number | null; busy: boolean; onLibra
           </button>
         </p>
       )}
+    </div>
+  );
+}
+
+/** Under "Paper colour": the paper of the ticked pens' scan, when it isn't the colour set. */
+export function ScannedPaper(props: { recipe: Recipe; at: number; onUse: (color: string) => void }) {
+  const p = props.recipe.steps[props.at]!.params as { pens: string[]; paperColour: string };
+  const m = tickedPens(p.pens, props.recipe.inks).find((i) => i.measured && !i.tip)?.measured;
+  if (!m || m.paperColor === p.paperColour.toLowerCase()) return null;
+  return (
+    <div className="param">
+      <button className="param-action" title="Set the paper colour to the bare paper in your swatch sheet scan" onClick={() => props.onUse(m.paperColor)}>
+        Use the scanned colour of {m.paper || "the paper"} <span className="pen-swatch" style={{ background: m.paperColor }} />
+      </button>
     </div>
   );
 }
