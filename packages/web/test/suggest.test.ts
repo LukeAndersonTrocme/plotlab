@@ -81,6 +81,10 @@ describe("suggest from picture", () => {
     void r.export(recipe, "svg", "x").catch(() => {});
     expect(r.cancel()).toBe(true);
     await expect(waiting).rejects.toThrow(/cancelled/);
+    r.setSource(threeColours(), "one");
+    const old = r.suggestPens(recipe, "s1", [], paint, 3);
+    r.setSource(threeColours(), "two");
+    await expect(old).rejects.toThrow(/picture changed/);
   });
 });
 

@@ -4,7 +4,7 @@ import { suggestPalette, suggestPens, type Paint, type PenChoice, type Pipeline,
 export function suggestText(source: Source, n: number, seed: number): string {
   if ("kind" in source) throw new Error("Suggest needs a picture: this source is not one");
   const paints = suggestPalette(source, n, seed);
-  if (paints.length < 2) throw new Error("The picture has only one colour, so there is no palette to suggest: write the paints yourself");
+  if (paints.length < 2) throw new Error("The picture has only one colour, so there are no colours to suggest");
   return paints
     .map((p) => (p.name === p.hex ? p.hex : `${p.hex} ${p.name}`))
     .join(", ");

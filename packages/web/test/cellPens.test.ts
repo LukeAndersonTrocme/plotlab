@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { defaultParams, loadRecipe, Pipeline, type Ink, type RawImage, type Recipe } from "@plotlab/engine";
 import { cellDither, createRegistry } from "@plotlab/steps";
-import { applySuggested, dropInk, drawWithPens, fillAfter, fillNote, matchFill, penRequest, pictureColours, turnIntoPens } from "../src/cellPens.ts";
+import { applySuggested, dropInk, drawWithOneInk, drawWithPens, fillAfter, fillNote, matchFill, penRequest, pictureColours, turnIntoPens } from "../src/cellPens.ts";
 import { newPenEntry } from "../src/penLibrary.ts";
 import { isShown } from "../src/settings.ts";
 import { rankPens } from "../src/suggest.ts";
@@ -75,7 +75,7 @@ describe("pens leaving and arriving", () => {
     expect(() => turnIntoPens(p("#f0d020 yellow, nope"), 0, reg)).toThrow(/Not a colour/);
   });
   it("the picture's colours are added as pens, with paper", () => {
-    const { recipe } = pictureColours(recipeOf([{ step: "cell-dither", params: { use: "pens", pens: ["a"], paper: false } }]), 0, "#fafafa, #2040c0");
+    const { recipe } = pictureColours(recipeOf([{ step: "cell-dither", params: { use: "pens", pens: ["a"], paper: false } }]), 0, "#fafafa, #2040c0", reg);
     expect(pensOf(recipe)).toMatchObject({ pens: [recipe.inks[2]!.id], paper: true, paperColour: "#fafafa" });
   });
 });
@@ -89,7 +89,7 @@ describe("Suggest from my pens", () => {
   const pick = async (r: Recipe, library = lib) => {
     const asked = penRequest(r, 0, library);
     const choice = await rankPens(new Pipeline(reg), { source: flat, key: "k" }, { recipe: r, step: "s0", pens: asked.pens, paper: asked.paper, n: 1 });
-    return { asked, choice, ...applySuggested(r, 0, library, choice, asked) };
+    return { asked, choice, ...applySuggested(r, 0, library, choice, asked, reg) };
   };
   it("picks by the hatch Fill will draw: grey for solid cells, black at 0.8 mm", async () => {
     expect((await pick(chain(null))).choice.ids).toEqual(["grey"]);
@@ -126,10 +126,71 @@ describe("Suggest from my pens", () => {
   });
   it("says what the pens can't reach, and when none helps", () => {
     const r = chain(0.8), asked = penRequest(r, 0, lib);
-    expect(applySuggested(r, 0, lib, { ids: ["grey"], darker: 0.123 }, asked).notice).toMatch(/About 12% of the picture is darker.*closer lines/);
-    const none = applySuggested(r, 0, lib, { ids: [], darker: 0 }, asked);
+    expect(applySuggested(r, 0, lib, { ids: ["grey"], darker: 0.123 }, asked, reg).notice).toMatch(/About 12% of the picture is darker.*closer lines/);
+    const none = applySuggested(r, 0, lib, { ids: [], darker: 0 }, asked, reg);
     expect(none.recipe).toBe(r);
     expect(none.notice).toMatch(/None of your pens/);
+  });
+});
+
+describe("later steps that were kept to some layers", () => {
+  const typed = (more: Record<string, unknown>) =>
+    recipeOf([{ step: "cell-dither", params: { palette: "#ffffff white, #000000 black, #2040c0 blue", cellMm: 3 } }, { step: "bands", ...more }, { step: "fill", ...more }]);
+  const img: RawImage = { width: 60, height: 60, channels: 3, data: Float32Array.from({ length: 10800 }, (_, i) => (i < 5400 ? [0.1, 0.1, 0.1] : [0.13, 0.25, 0.75])[i % 3]!) }; // black, then blue
+  const passes = async (r: Recipe) => (await new Pipeline(reg).run(img, r)).plot!.layers.filter((l) => l.paths.length).length;
+  it("still draw every pen after Turn into pens", async () => {
+    const { recipe } = turnIntoPens(typed({ layers: ["paint-2", "paint-3"] }), 0, reg);
+    expect(recipe.steps.slice(1).map((s) => s.layers)).toEqual(["all", "all"]);
+    expect(await passes(recipe)).toBe(2);
+  });
+  it("a choice of one paint and its settings go to that paint's pen", () => {
+    const { recipe } = turnIntoPens(typed({ layers: ["paint-3"], layerParams: { "paint-3": {}, "paint-1": {} } }), 0, reg);
+    const blue = `pen-${recipe.inks.find((i) => i.color === "#2040c0")!.id}`;
+    expect(recipe.steps[2]!.layers).toEqual([blue]);
+    expect(Object.keys(recipe.steps[2]!.layerParams!)).toEqual([blue]);
+  });
+  it("draw with pens after one ink, and with one ink after pens", async () => {
+    const one = recipeOf([{ step: "cell-dither", params: { cellMm: 3 } }, { step: "bands", layers: ["cell-dither"] }, { step: "fill", layers: ["cell-dither"] }]);
+    const pens = drawWithPens(one, 0, reg).recipe;
+    expect(pens.steps.slice(1).map((s) => s.layers)).toEqual(["all", "all"]);
+    expect(await passes(pens)).toBeGreaterThan(0);
+    const some = { ...pens, steps: pens.steps.map((s, i) => (i ? { ...s, layers: ["pen-a"] } : s)) };
+    expect(drawWithOneInk(some, 0).recipe.steps.map((s) => s.layers)[2]).toBe("all");
+  });
+  it("take suggested pens too, and say so", () => {
+    const base = drawWithPens(recipeOf(CHAIN), 0, reg).recipe, r = { ...base, steps: base.steps.map((s, i) => (i === 3 ? { ...s, layers: ["pen-a"] } : s)) };
+    const lib = [newPenEntry({ id: "g", name: "Green", color: "#208040", widthMm: 0.4 }, 1)];
+    const next = applySuggested(r, 0, lib, { ids: ["g"], darker: 0 }, penRequest(r, 0, lib), reg);
+    expect(next.recipe.steps[3]!.layers).toBe("all");
+    expect(next.notice).toMatch(/Fill now applies to every pen/);
+  });
+});
+
+describe("answers and notes that must stay true", () => {
+  const lib = [newPenEntry({ id: "g", name: "Green", color: "#208040", widthMm: 0.4 }, 1)];
+  const pens = (fill: Record<string, unknown>, params = {}) => recipeOf([{ step: "cell-dither", params: { use: "pens", pens: ["a"], ...params } }, { step: "bands" }, { step: "fill", ...fill }]);
+  it("a late answer isn't used once Fill's spacing has changed", () => {
+    const asked = penRequest(pens({}), 0, lib), now = pens({ params: { minSpacing: 1.5 } });
+    const next = applySuggested(now, 0, lib, { ids: ["g"], darker: 0 }, asked, reg);
+    expect(next.recipe).toBe(now);
+    expect(next.notice).toMatch(/Suggest again/);
+  });
+  it("pens are ranked for what Fill draws for every pen, not for one pen's own setting", () => {
+    expect(penRequest(pens({ layerParams: { "pen-a": { minSpacing: 2 } } }), 0, lib).mark).toEqual({ kind: "lines", spacingMm: 0.6 });
+  });
+  it("a tick for a pen that is gone doesn't stop the fix", () => {
+    const r = pens({ layerParams: { "pen-gone": { minSpacing: 2 } } }, { pens: ["a", "gone"] });
+    expect(fillNote(r, 0)!.fix).toBeDefined();
+    expect(fillNote(matchFill(r, 0), 0)).toBeNull();
+  });
+  it("Grid cells and paper have their own notes", () => {
+    const grid = recipeOf([{ step: "cell-dither", params: { use: "pens", pens: ["a"] } }, { step: "cells" }, { step: "fill" }]);
+    expect(fillNote(grid, 0)!.text).toMatch(/Grid cells/);
+    expect(fillNote(pens({ params: { overrides: { "2": { texture: "paper" } } } }), 0)!.text).toMatch(/nothing will be drawn/);
+  });
+  it("Suggest from picture keeps to Pens to use", () => {
+    const { recipe } = pictureColours(pens({}, { penCount: 1 }), 0, "#e0a020, #2040c0", reg);
+    expect(recipe.steps[0]!.params.pens).toHaveLength(1);
   });
 });
 

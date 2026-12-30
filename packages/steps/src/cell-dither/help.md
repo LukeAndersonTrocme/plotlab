@@ -157,7 +157,8 @@ screens…)
 
 **From cells to lines:** with pens, put Bands and then Fill after this step. Cells go to
 Bands whole, so Levels isn't needed; choosing pens switches off a Levels step in between.
-Fill draws every cell at its darkest spacing. Centerline and Stipple can't take whole cells.
+Fill draws every cell alike: at its Darkest spacing, or with Cycle directions at its
+Lightest spacing, since there is only one band to cycle through. Centerline and Stipple can't take whole cells.
 
 **Limits:** some things cells cannot do, whatever the settings.
 - Cells too big for the distance you view from can't show a grey: they no longer

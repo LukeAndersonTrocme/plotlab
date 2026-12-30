@@ -70,6 +70,6 @@ describe("suggestPens", () => {
     const noisy: RawImage = { width: 300, height: 200, channels: 3, data: Float32Array.from({ length: 180000 }, (_, i) => ((i * i * 7919 + i * 104729) % 65521) / 65521) };
     const t = performance.now();
     suggest(noisy, [...colours, ...Array.from({ length: 35 }, (_, i) => pen(`p${i}`, hexOf([(i % 5) / 5, (i % 7) / 7, (i % 3) / 3])))], lines(0.8), 8);
-    expect(performance.now() - t).toBeLessThan(20000);
+    expect(performance.now() - t).toBeLessThan(5000);
   });
 });

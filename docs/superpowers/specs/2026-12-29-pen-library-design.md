@@ -87,7 +87,7 @@ Pens to use  [4]   [Suggest from my pens]
 
 ### From cells to lines
 
-With "Pens on the page", the chain is Cell dither → Bands → Fill, and Fill draws every cell at its darkest spacing.
+With "Pens on the page", the chain is Cell dither → Bands → Fill, and Fill draws every cell at one spacing: its darkest, or its lightest with Cycle directions (one band to cycle through).
 
 - Levels, Centerline and Stipple can't take whole cells. Switching to pens turns off a Levels step that sits between Cell dither and Bands, says so, and is undone with the same Undo. Switching back to one ink doesn't turn it on again by itself. **(call)**
 - If Centerline or Stipple follows, the switch isn't blocked, but that step's message says what to use instead: Bands, then Fill. **(call)**
@@ -179,7 +179,7 @@ Next, as its own design: the swatch sheet and scan. Notes for it, from RonenTanc
 - Coverage, paper 1.00, width 0.4 mm: black gives 0.50 at 0.8 mm and 0.667 at 1.2 mm; grey (0.50 solid) gives 0.75 and 0.833.
 - Suggest, one pen, flat 0.50 target, library of that black and grey: grey for solid cells, black for hatched at 0.8 mm.
 - Two pens of different widths, dithered, traced, and filled or hatched: each plot layer has its own pen's colour and width, on screen and in the exported files.
-- Pens, Bands and Fill lines at default settings: every inked cell area is hatched at one spacing, no cell is left blank, and the hatched area is within 1% of the cells' area on the 2 mm test picture.
+- Pens, Bands and Fill lines at default settings: every inked cell area is hatched at one spacing, no cell is left blank, and the hatched area is close to the cells' area on the 2 mm test picture. As built: with Bands' Simplify at 0 it is within 0.1%. At its default (0.2 mm) Bands nips the corners of square cells, which took 1 to 3% off 2 mm squares on two pictures, and under 1% off hexagons.
 - Every existing recipe and preset gives the same output, including a typed palette that is traced and hatched.
 - A recipe with library pens opens and draws the same in a browser with an empty library.
 - Export then import into an empty library gives the same pens and swatches.

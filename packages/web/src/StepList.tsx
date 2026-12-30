@@ -21,7 +21,7 @@ import {
   type StepRegistry,
 } from "@plotlab/engine";
 import { LayerScope } from "./LayerScope.tsx";
-import { applySuggested, drawWithPens, penRequest, pictureColours, turnIntoPens, type Edited } from "./cellPens.ts";
+import { applySuggested, drawWithOneInk, drawWithPens, penRequest, pictureColours, turnIntoPens, type Edited } from "./cellPens.ts";
 import { FillNote, PenTicks, SuggestPens } from "./CellPenControls.tsx";
 import { ParamControl, ParamLabel } from "./ParamControl.tsx";
 import type { PenEntry } from "./storage/index.ts";
@@ -137,7 +137,8 @@ export function StepList(props: {
       .then(
         (answer) => {
           const now = latest.current.recipe, at = suggestTarget(now, id);
-          if (at !== null) latest.current.editCells(at, () => apply(now, at, answer));
+          // Gone back to one ink meanwhile: the answer has nowhere to go.
+          if (at !== null && now.steps[at]!.params.use === "pens") latest.current.editCells(at, () => apply(now, at, answer));
         },
         (e: Error) => props.onNotice(e.message),
       )
@@ -146,11 +147,11 @@ export function StepList(props: {
   const suggestFromPens = (index: number) => {
     const { id, params } = recipe.steps[index]!, library = props.pens!, asked = penRequest(recipe, index, library);
     if (asked.pens.length === 0) return props.onNotice("Every pen in your library has a chisel tip, and a chisel's hatch can't be predicted. Match the cells as solid, or add a round pen.");
-    askForCells(index, () => props.onSuggestPens!(recipe, id, asked.pens, asked.paper, Number(params.penCount)), (r, at, choice) => applySuggested(r, at, library, choice, asked));
+    askForCells(index, () => props.onSuggestPens!(recipe, id, asked.pens, asked.paper, Number(params.penCount)), (r, at, choice) => applySuggested(r, at, library, choice, asked, registry));
   };
   const suggestColours = (index: number) => {
     const { params } = recipe.steps[index]!;
-    askForCells(index, () => props.onSuggest!(Math.max(2, Number(params.penCount)), Number(params.seed)), pictureColours);
+    askForCells(index, () => props.onSuggest!(Math.max(2, Number(params.penCount)), Number(params.seed)), (r, at, text) => pictureColours(r, at, text, registry));
   };
   /**
    * Suggest from picture for the step at `index`: the answer comes back after a worker round trip, so it is written
@@ -439,7 +440,7 @@ export function StepList(props: {
                 decl={def.params[name] as ParamDecl}
                 value={values[name]}
                 onDrag={(v) => setParam(index, name, v, true)}
-                onCommit={(v) => (rs.step === "cell-dither" && name === "use" && v === "pens" ? editCells(index, () => drawWithPens(recipe, index, registry)) : setParam(index, name, v, false))}
+                onCommit={(v) => (rs.step === "cell-dither" && name === "use" ? editCells(index, () => (v === "pens" ? drawWithPens(recipe, index, registry) : drawWithOneInk(recipe, index))) : setParam(index, name, v, false))}
                 changed={changedHere(name, def.params[name] as ParamDecl)}
                 onReset={() => resetHere(name)}
                 {...((def.params[name] as ParamDecl).type === "ranges" && {

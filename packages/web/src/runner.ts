@@ -135,6 +135,8 @@ export class Runner {
   }
 
   setSource(source: Source, key: string): void {
+    // Answers about the old picture must not reach the new one's recipe.
+    if (this.source && this.source.key !== key) this.dropSuggests("The picture changed, so Suggest stopped. Try it again.");
     this.source = { source, key };
     this.sourceSince = this.nextId;
     this.views?.forget();
@@ -158,8 +160,7 @@ export class Runner {
     if (this.source) this.setSource(this.source.source, this.source.key);
     for (const p of this.exports.values()) p.reject(new Error("Export cancelled."));
     this.exports.clear();
-    for (const p of this.suggests.values()) p.reject(new Error("Suggest was cancelled."));
-    this.suggests.clear();
+    this.dropSuggests("Suggest was cancelled.");
     for (const done of this.pictures.values()) done(null);
     this.pictures.clear();
     this.gallerySeen = null;
@@ -210,6 +211,11 @@ export class Runner {
   /** The library pens (`cellPens.ts` `penRequest`) that suit the picture as it reaches step `step`. */
   suggestPens(recipe: Recipe, step: string, pens: Array<{ id: string; paint: Paint }>, paper: Paint, n: number): Promise<PenChoice> {
     return this.ask({ type: "suggest-pens", id: this.nextId++, recipe, step, pens, paper, n }) as Promise<PenChoice>;
+  }
+
+  private dropSuggests(why: string): void {
+    for (const p of this.suggests.values()) p.reject(new Error(why));
+    this.suggests.clear();
   }
 
   private ask(msg: Extract<ToWorker, { type: "suggest" | "suggest-pens" }>): Promise<unknown> {
