@@ -43,7 +43,10 @@ describe("cellDitherJson", () => {
     expect(cellDitherJson(grey(20, 10, 0.5), { family: "square", cellMm: 2, order: "hilbert" }).fallback).toBe(true);
     expect(cellDitherJson(grey(20, 10, 0.5), { family: "voronoi", cellMm: 2, shareByArea: true }).kernelConstants.areaWeighted).toBe(true);
     expect(cellDitherJson(grey(20, 10, 0.5), { family: "voronoi", cellMm: 2 }).kernelConstants.areaWeighted).toBe(false);
-    expect(cellDitherJson(grey(20, 10, 0.5), { family: "hex", cellMm: 2 }).version).toBe(7);
+    expect(cellDitherJson(grey(20, 10, 0.5), { family: "hex", cellMm: 2 }).version).toBe(8);
+  });
+  it("refuses pens on the page: it has no page", () => {
+    expect(() => cellDitherJson(grey(4, 4, 0.5), { use: "pens", pens: ["a"] })).toThrow(/no page/);
   });
   it("--width-mm scales the frame", () => {
     const j = cellDitherJson(grey(20, 10, 0.5), { family: "hex", cellMm: 2 }, 100);

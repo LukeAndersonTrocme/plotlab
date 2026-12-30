@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { IDBFactory } from "fake-indexeddb";
-import { indexedDbLibrary, memoryLibrary, sha256Hex, type Checkpoint, type Library } from "../src/storage/index.ts";
+import { indexedDbLibrary, memoryLibrary, sha256Hex, type Checkpoint, type Library, type PenEntry } from "../src/storage/index.ts";
 
 const bytes = (...b: number[]) => new Uint8Array(b);
 const src = (name: string, ...b: number[]) => ({ bytes: bytes(...b), name, type: "image/png" });
 const cp = (id: string, sourceHash: string, createdAt = 1): Checkpoint => ({ id, sourceHash, createdAt, recipe: { id }, name: "", note: "" });
+
+const pen = (id: string, name: string, ...colors: string[]): PenEntry => ({
+  pen: { id, name, widthMm: 0.4, notes: "", updatedAt: 1 },
+  swatches: colors.map((color, i) => ({ id: `${id}-${i}`, penId: id, paper: "", mark: "solid", color, source: "typed" })),
+});
 
 /**
  * The storage contract (ADR 0014). Every adapter runs it, the project-folder adapter (#7)
@@ -152,6 +157,36 @@ describe.each(adapters)("storage contract: %s adapter", (_name, open) => {
     ((await p.getView()) as { pins: string[] }).pins.push("c");
     expect(await p.getView()).toEqual({ version: 1, pins: ["a"] });
   });
+
+  it("keeps pens with their swatches, apart from projects", async () => {
+    const lib = await open();
+    expect(await lib.pens.list()).toEqual([]);
+    await lib.pens.put([pen("2", "red", "#ff0000"), pen("1", "Black", "#000000", "#111111")]);
+    expect((await lib.pens.list()).map((e) => e.pen.name)).toEqual(["Black", "red"]);
+    // Replacing a pen replaces its swatches, and only its own.
+    await lib.pens.put([pen("1", "Black", "#222222")]);
+    expect(await lib.pens.list()).toEqual([pen("1", "Black", "#222222"), pen("2", "red", "#ff0000")]);
+    const { id } = await lib.createProject(src("a.png", 1));
+    await lib.deleteProject(id);
+    await lib.pens.delete("1");
+    expect(await lib.pens.list()).toEqual([pen("2", "red", "#ff0000")]);
+  });
+  it("returns copies of pens", async () => {
+    const lib = await open();
+    const e = pen("1", "Black", "#000000");
+    await lib.pens.put([e]);
+    e.pen.name = "changed";
+    (await lib.pens.list())[0]!.swatches[0]!.color = "#ffffff";
+    expect(await lib.pens.list()).toEqual([pen("1", "Black", "#000000")]);
+  });
+
+  it("saves none of the pens when one can't be saved", async () => {
+    const lib = await open();
+    const bad = pen("2", "Bad", "#000000");
+    (bad.pen as unknown as { notes: unknown }).notes = () => 1;
+    await expect(lib.pens.put([pen("1", "Good", "#000000"), bad])).rejects.toThrow();
+    expect(await lib.pens.list()).toEqual([]);
+  });
 });
 
 /** An IDBFactory whose open() hands back a request we control. */
@@ -220,6 +255,51 @@ describe("indexeddb adapter", () => {
     expect(await p.getView()).toBeUndefined();
     await p.setView({ version: 1, pins: ["x"] });
     expect(await p.getView()).toEqual({ version: 1, pins: ["x"] });
+  });
+
+  it("upgrades a version 2 database, keeping its projects", async () => {
+    const factory = new IDBFactory();
+    const open2 = factory.open("plotlab", 2);
+    open2.onupgradeneeded = () => {
+      const d = open2.result;
+      d.createObjectStore("projects", { keyPath: "id" });
+      d.createObjectStore("sources");
+      d.createObjectStore("recipes");
+      d.createObjectStore("checkpoints", { keyPath: "id" }).createIndex("byProject", "sourceHash");
+      d.createObjectStore("thumbnails");
+      d.createObjectStore("kv");
+      d.createObjectStore("views");
+    };
+    const db = await new Promise<IDBDatabase>((r) => (open2.onsuccess = () => r(open2.result)));
+    const t = db.transaction(["projects", "sources", "recipes", "views"], "readwrite");
+    t.objectStore("projects").put({ id: "p1", name: "old.png", type: "image/png" });
+    t.objectStore("sources").put(bytes(1), "p1");
+    t.objectStore("recipes").put({ recipe: { old: true }, savedAt: 3 }, "p1");
+    t.objectStore("views").put({ version: 1, pins: ["x"] }, "p1");
+    await new Promise((r) => (t.oncomplete = r));
+    db.close();
+
+    const lib = await indexedDbLibrary({ factory });
+    const p = (await lib.openProject("p1"))!;
+    expect(await p.getRecipe()).toEqual({ recipe: { old: true }, savedAt: 3 });
+    expect(await p.getView()).toEqual({ version: 1, pins: ["x"] });
+    expect(await lib.pens.list()).toEqual([]);
+    await lib.pens.put([pen("1", "Black", "#000000")]);
+    expect(await lib.pens.list()).toEqual([pen("1", "Black", "#000000")]);
+  });
+
+  it("pens survive a reload", async () => {
+    const factory = new IDBFactory();
+    await (await indexedDbLibrary({ factory })).pens.put([pen("1", "Black", "#000000", "#111111")]);
+    expect(await (await indexedDbLibrary({ factory })).pens.list()).toEqual([pen("1", "Black", "#000000", "#111111")]);
+  });
+
+  it("two pens may hold swatches with the same id", async () => {
+    const lib = await indexedDbLibrary({ factory: new IDBFactory() });
+    const a = pen("1", "A", "#000000"), b = pen("2", "B", "#ffffff");
+    a.swatches[0]!.id = b.swatches[0]!.id = "same";
+    await lib.pens.put([a, b]);
+    expect(await lib.pens.list()).toEqual([a, b]);
   });
 
   it("rejects with an Error when IndexedDB isn't there", async () => {

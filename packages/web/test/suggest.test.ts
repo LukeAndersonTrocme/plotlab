@@ -69,6 +69,23 @@ describe("suggest from picture", () => {
     w.reply({ type: "suggested", id: sent2.id, text: null, error: "No picture" });
     await expect(bad).rejects.toThrow("No picture");
   });
+
+  it("pens are asked for the same way; cancelling a run answers what was waiting", async () => {
+    const r = new Runner(() => {}), w = FakeWorker.last, recipe = { steps: [] } as never, paint = {} as never;
+    const ok = r.suggestPens(recipe, "s1", [{ id: "p", paint }], paint, 3);
+    const sent = w.sent.find((m) => m.type === "suggest-pens")!;
+    expect(sent).toMatchObject({ step: "s1", n: 3, pens: [{ id: "p" }] });
+    w.reply({ type: "suggested-pens", id: (sent as { id: number }).id, choice: { ids: ["p"], darker: 0 }, error: null });
+    expect(await ok).toEqual({ ids: ["p"], darker: 0 });
+    const waiting = r.suggestPens(recipe, "s1", [], paint, 3);
+    void r.export(recipe, "svg", "x").catch(() => {});
+    expect(r.cancel()).toBe(true);
+    await expect(waiting).rejects.toThrow(/cancelled/);
+    r.setSource(threeColours(), "one");
+    const old = r.suggestPens(recipe, "s1", [], paint, 3);
+    r.setSource(threeColours(), "two");
+    await expect(old).rejects.toThrow(/picture changed/);
+  });
 });
 
 describe("paint inks in the ink list", () => {

@@ -179,6 +179,8 @@ function cellDitherRun(img: RawImage, rawParams: Record<string, unknown>, widthM
   const bad = issues.find((i) => REFUSE_BAD.includes(i.param));
   if (bad) throw new Error(`${bad.param}: ${bad.message}`);
   for (const i of issues) warn(`${i.param}: ${i.message}`);
+  // Pens come from a recipe's page, which this command doesn't have.
+  if (values.use === "pens") throw new Error("celldither has no page, so it can't draw with its pens: give the colours with --palette, or use plotlab run with a recipe");
   const frame: Frame = { xMm: 0, yMm: 0, widthMm, heightMm: (widthMm * img.height) / img.width };
   const grid = { width: img.width, height: img.height, frame };
   const stepOptions = cellDitherOptions(values);

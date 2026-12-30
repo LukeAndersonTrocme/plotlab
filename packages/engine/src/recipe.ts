@@ -7,7 +7,7 @@ import type { StepRegistry } from "./step.ts";
 import type { Ink, Paper, StageKind } from "./types.ts";
 
 /** Bump when the recipe envelope changes shape. Add an upgrader to `UPGRADERS`. */
-export const RECIPE_SCHEMA_VERSION = 4;
+export const RECIPE_SCHEMA_VERSION = 5;
 
 export interface RecipeStep {
   /**
@@ -128,9 +128,9 @@ export function withStepIds<S extends { step: string; id?: unknown }>(steps: S[]
 /**
  * Upgrades (by the version they start from) that lose and change nothing the person made,
  * so there is nothing to tell them: v2 → v3 only adds step ids; v3 → v4 adds print screen
- * angles, switched off.
+ * angles, switched off; v4 → v5 only lets a pen name its library pen.
  */
-const SILENT_UPGRADES = new Set([2, 3]);
+const SILENT_UPGRADES = new Set([2, 3, 4]);
 
 const UPGRADERS: Record<number, (r: Raw) => Raw> = {
   // v1 → v2: pens become inks; the plot step's margin moves to the project layout and
@@ -160,6 +160,8 @@ const UPGRADERS: Record<number, (r: Raw) => Raw> = {
   2: (r) => ({ ...r, schemaVersion: 3, steps: withStepIds((Array.isArray(r.steps) ? (r.steps as Raw[]) : []).map((s) => ({ ...s, step: String(s.step) }))) }),
   // v3 → v4: the print screen angles switch, off, so older recipes plot exactly as before.
   3: (r) => ({ ...r, schemaVersion: 4, screenAngles: false }),
+  // v4 → v5: an ink may carry `penId`, the library pen it was copied from. None did before.
+  4: (r) => ({ ...r, schemaVersion: 5 }),
 };
 
 function readTarget(v: unknown, errors: RecipeWarning[], warnings: RecipeWarning[]): Target {
@@ -220,6 +222,7 @@ function readInks(v: unknown, errors: RecipeWarning[]): Ink[] {
       mix: k.mix === "normal" ? "normal" : "multiply",
       widthMm: typeof k.widthMm === "number" && k.widthMm > 0 ? k.widthMm : 0.5,
       ...(readTip(k.tip) && { tip: readTip(k.tip) }),
+      ...(typeof k.penId === "string" && k.penId !== "" && { penId: k.penId }),
     });
   });
   return inks;

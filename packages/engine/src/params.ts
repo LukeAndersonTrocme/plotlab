@@ -9,6 +9,8 @@ interface ParamBase {
   help: string;
   /** Shown under More settings in the app; still validated and used like any other setting. */
   advanced?: true;
+  /** Kept for older recipes: the app shows it only while the text setting named here isn't empty. Validated and used as usual. */
+  shownWith?: string;
   /**
    * Show (and validate) this param only when another param has one of these values and is itself shown,
    * or (with `orColumn`) when any row of a table has one of them in that column, unless `param`'s
@@ -55,6 +57,8 @@ export interface TextParam extends ParamBase {
   type: "text";
   default: string;
   placeholder?: string;
+  /** A `#rrggbb` colour: the app shows a colour picker. */
+  colour?: true;
 }
 
 /** A number cell. A column with no `type` is a number column. */
@@ -115,7 +119,13 @@ export interface RangesParam extends ParamBase {
   default: RangesValue;
 }
 
-export type ParamDecl = NumberParam | BooleanParam | EnumParam | TextParam | TableParam | RangesParam;
+/** Some of the page's inks (pens), by ink id. Ids the page doesn't have are ignored by the step. */
+export interface InksParam extends ParamBase {
+  type: "inks";
+  default: string[];
+}
+
+export type ParamDecl = NumberParam | BooleanParam | EnumParam | TextParam | TableParam | RangesParam | InksParam;
 export type ParamDecls = Record<string, ParamDecl>;
 
 /** Map a declaration record to the runtime values type. */
@@ -132,7 +142,9 @@ export type ParamValues<D extends ParamDecls> = {
             ? TableValue
             : D[K] extends RangesParam
               ? RangesValue
-              : never;
+              : D[K] extends InksParam
+                ? string[]
+                : never;
 };
 
 export function defaultParams<D extends ParamDecls>(decls: D): ParamValues<D> {
@@ -266,6 +278,12 @@ export function resolveParams<D extends ParamDecls>(
         } else values[k] = v;
         break;
       }
+      case "inks":
+        if (!Array.isArray(v) || !v.every((x) => typeof x === "string")) {
+          issues.push({ param: k, message: `expected a list of ink ids, got ${JSON.stringify(v)}` });
+          values[k] = d.default;
+        } else values[k] = [...new Set(v as string[])];
+        break;
       case "enum":
         if (!d.options.some((o) => o.value === v)) {
           issues.push({

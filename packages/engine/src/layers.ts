@@ -9,6 +9,8 @@ export interface LayerInfo {
   kind: LayerValueKind | "lines";
   /** The layer's own ink (a paint): shown read-only (ADR 0016). */
   ink?: Ink;
+  /** The page ink the layer is tied to (ADR 0019): shown read-only too. */
+  inkId?: string;
   /** For a band layer: band i + 1's tone range at index i (see `bandRanges`). Absent otherwise. */
   bands?: Array<{ lo: number; hi: number }>;
 }
@@ -60,6 +62,8 @@ export async function applyLayerStep(
     if (selected(l) && !accepts.includes(l.values.kind)) {
       const want = accepts.map((k) => KIND_WORDS[k]).join(" or ");
       const verb = def.output === "geometry" ? "traces" : "works on";
+      // Cells already chosen a pen for: cutting them into levels again isn't the way out.
+      if (l.inkId !== undefined && l.values.kind === "categories") throw new LayerKindError(`${def.title} can't work on whole cells, which is what "${l.name}" holds. Use Bands and then Fill instead.`);
       throw new LayerKindError(
         `${def.title} ${verb} ${want} layers, but "${l.name}" holds ${KIND_WORDS[l.values.kind]}. ${SUGGEST[accepts[0]!]}`,
       );
@@ -70,11 +74,13 @@ export async function applyLayerStep(
   // Progress runs once from 0 to 1 across all the selected layers, not once per layer.
   const total = input.layers.filter(selected).length;
   let done = 0;
-  const run = (l: Layer) => {
+  const run = async (l: Layer) => {
     const k = done++;
     const progress = ctx.progress && ((f: number) => ctx.progress!((k + f) / total));
     const warn = warnings ? collect(warnings, l.id) : ctx.warn;
-    return def.runLayer!(l, { ...rs.params, ...rs.layerParams?.[l.id] } as never, { ...ctx, progress, warn }, grid);
+    const out = await def.runLayer!(l, { ...rs.params, ...rs.layerParams?.[l.id] } as never, { ...ctx, progress, warn }, grid);
+    // The one place a layer's pen follows it, traced or not, so no step has to pass it on.
+    return l.inkId === undefined ? out : { ...out, inkId: l.inkId };
   };
   if (def.output === "layers") {
     const layers: Layer[] = [];
@@ -164,7 +170,8 @@ export async function applyStep(
 
 /** The layers in a stage's output, for selectors and ink assignment in the UI. */
 export function describeLayers(data: StageData): LayerInfo[] {
-  const raster = (ls: Layers | undefined): LayerInfo[] => (ls?.layers ?? []).map((l) => ({ id: l.id, name: l.name, kind: l.values.kind, ...(l.ink && { ink: l.ink }) }));
+  const own = (l: { inkId?: string }) => (l.inkId === undefined ? {} : { inkId: l.inkId });
+  const raster = (ls: Layers | undefined): LayerInfo[] => (ls?.layers ?? []).map((l) => ({ id: l.id, name: l.name, kind: l.values.kind, ...(l.ink && { ink: l.ink }), ...own(l) }));
   switch (data.kind) {
     case "image":
       return [];
@@ -174,12 +181,12 @@ export function describeLayers(data: StageData): LayerInfo[] {
       return [
         ...data.layers.map((l): LayerInfo => {
           const bands = bandRanges(l.features.features);
-          return { id: l.id, name: l.name, kind: "lines", ...(bands && { bands }) };
+          return { id: l.id, name: l.name, kind: "lines", ...own(l), ...(bands && { bands }) };
         }),
         ...raster(data.rasterLayers),
       ];
     case "plot":
-      return [...data.layers.map((l): LayerInfo => ({ id: l.id, name: l.name, kind: "lines" })), ...raster(data.rasterLayers)];
+      return [...data.layers.map((l): LayerInfo => ({ id: l.id, name: l.name, kind: "lines", ...own(l) })), ...raster(data.rasterLayers)];
   }
 }
 

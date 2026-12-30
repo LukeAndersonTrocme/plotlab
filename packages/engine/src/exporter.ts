@@ -58,7 +58,7 @@ export function exportDpi(target: Target): number {
 }
 
 function settings(recipe: Recipe): RenderSettings {
-  return { paper: recipe.paper, inks: recipe.inks, inkFor: (id) => inkFor(recipe, id), passOrder: recipe.passOrder, target: recipe.target };
+  return { paper: recipe.paper, inks: recipe.inks, inkFor: (id, inkId) => inkFor(recipe, id, inkId), passOrder: recipe.passOrder, target: recipe.target };
 }
 
 const safe = (s: string) => s.replace(/[^\w.-]+/g, "-").replace(/^-|-$/g, "") || "ink";
@@ -99,7 +99,7 @@ export function exportOutput(output: StageData, plot: Plot | null, recipe: Recip
     }
     const doc = {
       plot: finishPlot(lines, { mirror: false, registration: fin.registration }),
-      rasters: withRasters && layers ? { layers, inkFor: (id: string) => inkFor(recipe, id) } : null,
+      rasters: withRasters && layers ? { layers, inkFor: (id: string, inkId?: string) => inkFor(recipe, id, inkId) } : null,
       image: withRasters ? image : null,
       mirror: fin.mirror,
       recipe,

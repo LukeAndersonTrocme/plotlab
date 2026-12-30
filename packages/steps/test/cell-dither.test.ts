@@ -137,7 +137,7 @@ describe("cell-dither", () => {
       expect(a).toEqual(b);
     }
   });
-  it("is version 6", () => expect(cellDither.version).toBe(7));
+  it("is version 8", () => expect(cellDither.version).toBe(8));
 
   it("hex output changes only slightly from version 1", () => {
     // Hex flat 0.3 on 40×40 mm, default settings. Version 1 is the same scan and kernel with no nearest-cells fallback.
@@ -206,7 +206,7 @@ describe("cell-dither", () => {
     };
     const { recipe, warnings } = loadRecipe(raw, createRegistry());
     const step = recipe.steps[0]!;
-    expect(step.version).toBe(7);
+    expect(step.version).toBe(8);
     expect(step.params.shareByArea).toBe(false);
     expect(warnings.some((w) => w.index === 0 && w.message.includes("cell-dither") && w.message.includes("v1"))).toBe(true);
     // v2 turned the nearest-cells fallback on, so a v1 picture may change: the note must not say otherwise.
@@ -306,7 +306,7 @@ describe("cell-dither", () => {
         steps: [{ step: "cell-dither", version: 2, params }],
       };
       const { recipe, warnings } = loadRecipe(raw, createRegistry());
-      expect(recipe.steps[0]!.version).toBe(7);
+      expect(recipe.steps[0]!.version).toBe(8);
       expect(recipe.steps[0]!.params.palette).toBe("");
       expect(warnings.some((w) => w.index === 0 && w.message.includes("v2") && w.message.includes("output is unchanged"))).toBe(true);
       const img = inkImage(24, 24, (x) => x / 23);
@@ -323,7 +323,7 @@ describe("cell-dither", () => {
         steps: [{ step: "cell-dither", version: 4, params: v4params }],
       };
       const { recipe } = loadRecipe(raw, createRegistry());
-      expect(recipe.steps[0]!.version).toBe(7);
+      expect(recipe.steps[0]!.version).toBe(8);
       const img = inkImage(24, 24, (x) => x / 23);
       expect(await run(img, recipe.steps[0]!.params as Record<string, unknown>)).toEqual(await run(img, v4params));
       expect(cellDitherOptions(resolveParams(cellDither.params, recipe.steps[0]!.params as never).values).family).toBe("hex");
@@ -362,7 +362,7 @@ describe("cell-dither", () => {
         steps: [{ step: "cell-dither", version: 5, params: v5params }],
       };
       const { recipe, warnings } = loadRecipe(raw, createRegistry());
-      expect(recipe.steps[0]!.version).toBe(7);
+      expect(recipe.steps[0]!.version).toBe(8);
       for (const [k, v] of Object.entries(v5params)) expect(recipe.steps[0]!.params[k], k).toEqual(v);
       expect(warnings.some((w) => w.index === 0 && w.message.includes("Pattern") && w.message.includes("output is unchanged"))).toBe(true);
       const img = inkImage(24, 24, (x) => x / 23);
@@ -457,7 +457,7 @@ describe("cell-dither", () => {
         steps: [{ step: "cell-dither", version: 3, params }],
       };
       const { recipe, warnings } = loadRecipe(raw, createRegistry());
-      expect(recipe.steps[0]!.version).toBe(7);
+      expect(recipe.steps[0]!.version).toBe(8);
       expect(warnings.some((w) => w.index === 0 && w.message.includes("v3") && w.message.includes("experimental weights, transfer, zeta and linear tone") && w.message.includes("output is unchanged"))).toBe(true);
       const img = inkImage(24, 24, (x) => x / 23);
       expect(await run(img, recipe.steps[0]!.params as Record<string, unknown>)).toEqual(await run(img, { ...params, weights: "shape" }));
@@ -501,13 +501,13 @@ describe("cell-dither", () => {
       steps: [{ step: "cell-dither", ...step }],
     });
     it("the step is v7 and weights default to edge", () => {
-      expect(cellDither.version).toBe(7);
+      expect(cellDither.version).toBe(8);
       expect(cellDither.params.weights.default).toBe("edge");
       expect(cellDither.params.weights.help).toContain("'By shared edge' is the default");
     });
     it("a v6 recipe with no weights loads as 'shape', keeps its picture, and says so", async () => {
       const { recipe, warnings } = loadRecipe(raw({ version: 6, params: base }), createRegistry());
-      expect(recipe.steps[0]!.version).toBe(7);
+      expect(recipe.steps[0]!.version).toBe(8);
       expect(recipe.steps[0]!.params.weights).toBe("shape");
       expect(warnings.some((w) => w.index === 0 && w.message.includes("By shape") && w.message.includes("shared edge"))).toBe(true);
       const img = inkImage(24, 24, (x) => x / 23);
@@ -521,7 +521,7 @@ describe("cell-dither", () => {
     });
     it("a recipe with no version is current and gets the new default, 'edge'", () => {
       const { recipe, warnings } = loadRecipe(raw({ params: base }), createRegistry());
-      expect(recipe.steps[0]!.version).toBe(7);
+      expect(recipe.steps[0]!.version).toBe(8);
       expect(warnings).toEqual([]);
       expect(resolveParams(cellDither.params, recipe.steps[0]!.params as never).values.weights).toBe("edge");
     });

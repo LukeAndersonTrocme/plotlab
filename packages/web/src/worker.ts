@@ -10,7 +10,7 @@ import { exportRun } from "./exportRun.ts";
 import { Jobs } from "./jobs.ts";
 import { drawResult, laneOf } from "./pictures.ts";
 import { laneKey } from "./lanes.ts";
-import { suggestText } from "./suggest.ts";
+import { rankPens, suggestText } from "./suggest.ts";
 import { ThumbnailRenderer } from "./thumbs.ts";
 import { imageView, layerViews, resetPngs, stageView } from "./views.ts";
 
@@ -185,6 +185,15 @@ async function handle(msg: Exclude<ToWorker, { type: "gallery" | "thumbnail" }>)
       post({ type: "suggested", id: msg.id, text: suggestText(src.source, msg.n, msg.seed), error: null });
     } catch (e) {
       post({ type: "suggested", id: msg.id, text: null, error: e instanceof Error ? e.message : String(e) });
+    }
+    return;
+  }
+  if (msg.type === "suggest-pens") {
+    try {
+      if (!src) throw new Error("No picture loaded");
+      post({ type: "suggested-pens", id: msg.id, choice: await rankPens(full, src, msg), error: null });
+    } catch (e) {
+      post({ type: "suggested-pens", id: msg.id, choice: null, error: e instanceof Error ? e.message : String(e) });
     }
     return;
   }

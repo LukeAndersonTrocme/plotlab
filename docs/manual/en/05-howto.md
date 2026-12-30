@@ -148,6 +148,37 @@ Click **Page** in the top bar, or click the setup chip.
   the width for each direction. Changing the tip redraws the canvas but doesn't run the
   steps again. Thumbnails and exported files still show the pen's centre line.
 - **Which ink each layer uses** gives each layer its pen.
+- **From library** opens your **pen library**: the pens you own, kept for every project.
+
+**Your pen library**
+
+1. Click **From library**, then **New pen**. Give it a name, a colour and a width, and a note if
+   you like ("needs light pressure"). Or click **Save to library** under a pen that is already on
+   the page.
+2. Click **Add to page** to use a pen in this drawing.
+
+A pen on the page is a copy. If you edit or delete a pen in the library, your drawings stay as
+they are. When a pen on the page has another colour, width or tip than the one in your library,
+the page says **Differs from your library**, and **Update from library** brings the library's
+values in.
+
+The library is kept in this browser, on this device. To move it, click **Export** in the
+library, which saves `pens.json`, then click **Import** in the other browser. Importing adds the
+pens you don't have; for a pen you have in both places, the one edited last wins.
+
+**A picture in the pens you own**
+
+1. Add **Cell dither (mosaic)** after the image, then **Bands** and **Fill**.
+2. In Cell dither, set **Draw with** to **Pens on the page**.
+3. Set **Pens to use** and click **Suggest from my pens**. It picks the pens from your library
+   that come closest to the picture, adds them to the page and ticks them. Or tick pens
+   yourself.
+4. Click **Run cell dither (mosaic)**.
+
+A hatched area is lighter than the pen that drew it, because paper shows between the lines, so
+the pens are compared at the spacing Fill will draw. If you change Fill's spacing later, Cell
+dither says that the two no longer agree and offers to use Fill's. The hatch colours are
+predictions from each pen's width, so check them on paper before a long plot.
 
 **Machine**
 

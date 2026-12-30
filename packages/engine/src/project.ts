@@ -128,9 +128,9 @@ export function placementKey(recipe: Pick<Recipe, "paper" | "layout" | "target" 
   return JSON.stringify([recipe.paper, recipe.layout, workingMmPerPx(recipe)]);
 }
 
-/** The ink a layer is drawn with: `layerInks[layerId]`, else the first ink. */
-export function inkFor(recipe: Pick<Recipe, "inks" | "layerInks">, layerId: string): Ink {
-  const id = recipe.layerInks[layerId];
+/** The ink a layer is drawn with: its own `inkId`, else `layerInks[layerId]`, else the first ink. */
+export function inkFor(recipe: Pick<Recipe, "inks" | "layerInks">, layerId: string, inkId?: string): Ink {
+  const id = inkId ?? recipe.layerInks[layerId];
   return recipe.inks.find((i) => i.id === id) ?? recipe.inks[0]!;
 }
 
@@ -163,7 +163,7 @@ export function sortPasses<T extends { id: string; ink: Ink }>(items: T[], passO
 
 export interface PlotSettings {
   paper: Paper;
-  inkFor(layerId: string): Ink;
+  inkFor(layerId: string, inkId?: string): Ink;
   passOrder: PassOrder;
 }
 
@@ -192,8 +192,8 @@ function tracedPaths(fs: GeoFeature[]): { paths: Position[][]; levels?: number[]
 export function toPlot(geo: Geometry, s: PlotSettings, paths?: Position[][][]): Plot {
   const layers = geo.layers.map((l, i): PlotLayer => {
     const own = paths?.[i];
-    if (own) return { id: l.id, name: l.name, ink: s.inkFor(l.id), paths: own };
-    return { id: l.id, name: l.name, ink: s.inkFor(l.id), ...tracedPaths(l.features.features) };
+    const head = { id: l.id, name: l.name, ink: s.inkFor(l.id, l.inkId), ...(l.inkId !== undefined && { inkId: l.inkId }) };
+    return own ? { ...head, paths: own } : { ...head, ...tracedPaths(l.features.features) };
   });
   const ordered = sortPasses(layers, s.passOrder);
   const plot: Plot = { kind: "plot", paper: s.paper, layers: ordered, ordered: paths !== undefined };

@@ -1,4 +1,4 @@
-import { cellDitherColour, cellDitherMono, defineStep, linearLuminance, linearRgbFromImage, luminance, DEFAULT_MOIRE, DEFAULT_PATTERN, DEFAULT_TILING, PATTERNS, TILINGS, parsePalette, type RawImage, ownerRaster, seedParam, type CellDitherOptions, type MoireOptions, type PatternName, type TilingName, type CellFamily, type CellOrder, type CellTransfer, type CellWeights, type Layer, type Layers, type OffsetKernelName, type ParamValues } from "@plotlab/engine";
+import { cellDitherColour, cellDitherMono, defineStep, linearLuminance, linearRgbFromImage, luminance, DEFAULT_MOIRE, DEFAULT_PATTERN, DEFAULT_TILING, PATTERNS, TILINGS, parsePalette, parseHex, penPaint, type CellMark, type Ink, type Paint, type RawImage, ownerRaster, seedParam, type CellDitherOptions, type MoireOptions, type PatternName, type TilingName, type CellFamily, type CellOrder, type CellTransfer, type CellWeights, type Layer, type Layers, type OffsetKernelName, type ParamValues } from "@plotlab/engine";
 import { help } from "../help.generated.ts";
 
 const FAMILIES = ["square", "hex", "triangle", "voronoi", "tiling", "pattern", "moire", "dots"];
@@ -15,6 +15,9 @@ const onlyThird: VisibleWhen = { param: "moireThird", equals: [true] };
 const centreParam = (label: string, help: string, def: number, visibleWhen = onlyMoire) => ({ type: "number" as const, label, help, min: 0, max: 100, step: 1, default: def, unit: "%" as const, visibleWhen });
 const ORDERS = ["scan", "hilbert", "priority", "warnsdorff"];
 
+const V8_NOTE = "Adds 'Pens on the page'";
+const onlyPens: VisibleWhen = { param: "use", equals: ["pens"] };
+const onlyOne: VisibleWhen = { param: "use", equals: ["one"] };
 const V7_NOTE = "From v7, new recipes share error by shared edge; this recipe keeps \"By shape\".";
 /** What changed before v7, by the version a recipe was saved at; v6 had nothing to say. */
 function earlierNote(from: number): string {
@@ -29,14 +32,40 @@ function earlierNote(from: number): string {
 
 export const cellDither = defineStep({
   id: "cell-dither",
-  version: 7,
+  version: 8,
   title: "Cell dither (mosaic)",
-  summary: "Dither the image over cells of any shape (squares, hexagons, triangles, irregular Voronoi tiles or, experimentally, named tilings, patterns, moiré and random dots): each cell becomes full ink or bare paper, or, with a palette, one of your paints.",
+  summary: "Dither the image over cells of any shape (squares, hexagons, triangles, irregular Voronoi tiles or, experimentally, named tilings, patterns, moiré and random dots): each cell becomes full ink or bare paper, or one of the pens on your page.",
   experimental: true,
   input: "image",
   output: "layers",
   cost: "on-demand",
   params: {
+    use: {
+      type: "enum",
+      label: "Draw with",
+      help: "One ink: each cell is full ink or bare paper. Pens on the page: each cell becomes one of the pens you tick, whichever reproduces the picture best together with its neighbours. Add pens under Page.",
+      options: [
+        { value: "one", label: "One ink" },
+        { value: "pens", label: "Pens on the page" },
+      ],
+      default: "one",
+    },
+    pens: { type: "inks", label: "Pens", help: "Which of the pens on the page the cells may use. Change a pen's colour or width under Page.", default: [], visibleWhen: onlyPens },
+    paper: { type: "boolean", label: "Bare paper", help: "Cells may also be left as paper. Nothing is drawn there.", default: true, visibleWhen: onlyPens },
+    paperColour: { type: "text", colour: true, label: "Paper colour", help: "The colour of your paper. It counts as a paint when paper is ticked, and it shows between the lines of a hatch.", default: "#ffffff", visibleWhen: onlyPens },
+    cells: {
+      type: "enum",
+      label: "Cells will be",
+      help: "How the cells will be drawn. Solid: matched by the pen's own colour. Hatched: matched by the lighter colour its lines give on this paper. This only changes which pen each cell gets; Fill does the drawing.",
+      options: [
+        { value: "solid", label: "Solid" },
+        { value: "hatched", label: "Hatched" },
+      ],
+      default: "solid",
+      visibleWhen: onlyPens,
+    },
+    hatchMm: { type: "number", label: "Lines every", help: "The distance between the lines the cells will be hatched with. Set it to the spacing Fill draws.", min: 0.1, max: 20, step: 0.05, default: 0.6, unit: "mm", scale: "log", visibleWhen: { param: "cells", equals: ["hatched"] } },
+    penCount: { type: "number", label: "Pens to use", help: "At most how many pens the suggest buttons pick, not counting paper.", min: 1, max: 8, step: 1, default: 4, unit: "", visibleWhen: onlyPens },
     family: {
       type: "enum",
       label: "Cell shape",
@@ -171,9 +200,11 @@ export const cellDither = defineStep({
     palette: {
       type: "text",
       label: "Palette",
-      help: "The paints for this piece, written as a hex colour and a name, separated by commas. Every cell gets exactly one of them, white included, and each paint becomes its own layer. Leave empty for one ink on bare paper.",
+      help: "The paints for this piece, written as a hex colour and a name, separated by commas. Every cell gets exactly one of them, white included, and each paint becomes its own layer. Leave empty for one ink on bare paper. Kept for recipes made with it: new ones use Pens on the page.",
       default: "",
       placeholder: "#f4f1ea white, #1d1d1b black, #c8102e red",
+      visibleWhen: onlyOne,
+      shownWith: "palette",
     },
     weights: {
       type: "enum",
@@ -199,16 +230,33 @@ export const cellDither = defineStep({
     },
     zeta: { type: "number", label: "Error kept back", help: "Experimental. The share of each cell's error that is not passed on and is held in the cell instead (the zeta of Alexa & Kyprianidis 2015). 0 passes it all on.", min: 0, max: 100, step: 1, default: 0, unit: "%" },
     linear: { type: "boolean", label: "Linear tone", help: "Experimental. Measure the picture's brightness in linear light rather than as stored, which makes midtones lighter. Off keeps the usual behaviour. Not used when there is a palette, which already reads the picture's colours in linear light.", default: false, visibleWhen: { param: "palette", equals: [""] } },
-    suggestColours: { type: "number", label: "Colours to suggest", help: "How many paints the suggest action picks from the picture.", min: 2, max: 16, step: 1, default: 6, unit: "" },
+    suggestColours: { type: "number", label: "Colours to suggest", help: "How many paints the suggest action picks from the picture.", min: 2, max: 16, step: 1, default: 6, unit: "", visibleWhen: onlyOne, shownWith: "palette" },
   },
   migrate: (params, from, scope) => ({
     // v7 made "edge" the default; an older step recipe that never chose keeps "shape". Layer params are partial overrides that inherit from the step, so they get nothing forced.
-    params: scope === "layer" || params.weights !== undefined ? params : { ...params, weights: "shape" },
-    note: [earlierNote(from), V7_NOTE].filter(Boolean).join(" "),
+    params: scope === "layer" || from >= 7 || params.weights !== undefined ? params : { ...params, weights: "shape" },
+    note: [earlierNote(from), from < 7 ? `${V7_NOTE} ${V8_NOTE}.` : `${V8_NOTE}; output is unchanged.`].filter(Boolean).join(" "),
   }),
   help: help["cell-dither"] ?? "",
-  run(img, p): Layers {
+  // A pen's name is on its layer, and its width matters only for a hatch.
+  inkKey: (p, inks) => (p.use === "pens" ? tickedPens(p.pens, inks).map((i) => [i.id, i.name, i.color, ...(p.cells === "hatched" ? [i.tip ? "chisel" : i.widthMm] : [])]) : undefined),
+  run(img, p, ctx): Layers {
     const { width: w, height: h } = img;
+    if (p.use === "pens") {
+      const pens = tickedPens(p.pens, ctx.inks), paints = cellPaints(p, pens);
+      if (paints.length < 2) throw new Error(pens.length ? "One pen and no paper leaves nothing to choose between. Tick another pen, or Bare paper." : `Tick ${p.paper ? "a pen" : "two pens"} for the cells to use. Pens are added under Page.`);
+      const grid = { width: w, height: h, frame: img.frame };
+      const { map, assignment } = cellDitherColour(linearRgbFromImage(img), grid, cellDitherOptions(p), paints);
+      const owner = ownerRaster(map, grid);
+      // Whole cells, the darker of two bands: Bands traces them as they are, and Fill's paper band
+      // (the lightest, band 1) is never one of them. Paper cells make no layer.
+      const layers = pens.map((pen, k): Layer => {
+        const data = new Uint16Array(w * h);
+        for (let i = 0; i < data.length; i++) if (owner[i]! >= 0 && assignment[owner[i]!] === k) data[i] = 2;
+        return { id: penLayerId(pen.id), name: pen.name, inkId: pen.id, values: { kind: "categories", data, count: 2, bands: [{ lo: 0, hi: 0 }, { lo: 1, hi: 1 }] } };
+      });
+      return { kind: "layers", width: w, height: h, frame: img.frame, layers };
+    }
     const paints = parsePalette(p.palette);
     if (paints.length > 0) {
       const grid = { width: w, height: h, frame: img.frame };
@@ -232,6 +280,25 @@ export const cellDither = defineStep({
     return { kind: "layers", width: w, height: h, frame: img.frame, layers: [{ id: "cell-dither", name: "Cell dither", values: { kind: "tone", data } }] };
   },
 });
+
+type CellDitherParams = ParamValues<typeof cellDither.params>;
+
+/** The layer a pen's cells are on. From the pen's id, so ticking another pen doesn't move a layer's settings. */
+export const penLayerId = (inkId: string): string => `pen-${inkId}`;
+
+/** The ticked pens the page still has, in page order. */
+export const tickedPens = (ticked: string[], inks: Ink[]): Ink[] => inks.filter((i) => ticked.includes(i.id));
+
+/** How the settings say the cells will be drawn. */
+export const cellMarkOf = (p: Pick<CellDitherParams, "cells" | "hatchMm">): CellMark => (p.cells === "hatched" ? { kind: "lines", spacingMm: p.hatchMm } : { kind: "solid" });
+
+/** What each cell can be: the pens' colours as they will be drawn, then paper when it's ticked. */
+export function cellPaints(p: Pick<CellDitherParams, "cells" | "hatchMm" | "paper" | "paperColour">, pens: Ink[]): Paint[] {
+  const colour = parseHex(p.paperColour) ? p.paperColour : "#ffffff", mark = cellMarkOf(p);
+  return [...pens.map((i) => penPaint(i, colour, mark)), ...(p.paper ? [paperPaint(colour)] : [])];
+}
+
+export const paperPaint = (colour: string): Paint => penPaint({ name: "Paper", color: colour, widthMm: 0 }, colour, { kind: "solid" });
 
 /** Ink density per pixel (0..1): 1 - luminance, or the luminance itself when inverted. `linear` takes the luminance of sRGB-decoded channels (experimental). Shared with the command line. */
 export function cellDitherInk(img: RawImage, invert: boolean, linear = false): Float64Array {

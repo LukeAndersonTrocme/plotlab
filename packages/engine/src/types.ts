@@ -55,6 +55,8 @@ export interface Layer {
   name: string;
   /** The layer's own ink; it wins over the recipe's `layerInks` and is read-only in the app (ADR 0016). */
   ink?: Ink;
+  /** The page ink this layer is drawn in, by id: looked up when it's drawn, and kept when the layer becomes lines (ADR 0019). */
+  inkId?: string;
   values: LayerValues;
 }
 
@@ -89,6 +91,8 @@ export type GeoFeature = LineFeature | PolygonFeature;
 export interface GeometryLayer {
   id: string;
   name: string;
+  /** As on `Layer` (ADR 0019). */
+  inkId?: string;
   /** GeoJSON FeatureCollection, so geometry can round-trip to R/QGIS. */
   features: { type: "FeatureCollection"; features: GeoFeature[] };
 }
@@ -111,6 +115,8 @@ export interface Ink {
   widthMm: number;
   /** A flat chisel tip held at a fixed angle (#122): lines are wider or thinner by direction. Preview only. */
   tip?: ChiselTip;
+  /** The library pen this one was copied from. A link only: output never depends on it. */
+  penId?: string;
 }
 
 /** One pass of the plot: one ink's ordered strokes. */
@@ -118,6 +124,8 @@ export interface PlotLayer {
   id: string;
   name: string;
   ink: Ink;
+  /** Set when the ink came with the layer (ADR 0019), so it isn't the page's to choose. */
+  inkId?: string;
   paths: Position[][];
   /**
    * Each path's band (its feature's `properties.level`; 0 for none), parallel to `paths`.

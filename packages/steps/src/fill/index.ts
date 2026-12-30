@@ -281,7 +281,7 @@ export const fill = defineStep({
         // Print screen angles (when on) turn each ink's lattice, so the inks don't hatch alike.
         const turn = ctx.screenAngle?.(l.id, li) ?? 0;
         // Solid and single dot draw at the pen's width: this layer's ink (ADR 0016).
-        const penMm = ctx.inkFor(l.id)?.widthMm || 0.5;
+        const penMm = ctx.inkFor(l.id, l.inkId)?.widthMm || 0.5;
         const polys = l.features.features.filter((f) => f.geometry.type === "Polygon");
         const { levelOf, count } = shapeBands(polys);
         const toneOf = (f: GeoFeature) => shapeTone(f, count);

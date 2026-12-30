@@ -18,7 +18,7 @@ export interface StepContext {
    * pipeline leaves ink changes out of other steps' cache keys so recolouring is instant.
    * A step that sets `usesInkWidths` may read the ink's `widthMm` (its cache keys on widths).
    */
-  inkFor(layerId: string): Ink;
+  inkFor(layerId: string, inkId?: string): Ink;
   passOrder: PassOrder;
   /**
    * The print screen angle (degrees) to turn a layer's lattice by, given its id and place
@@ -104,6 +104,11 @@ export interface StepDefinition<
   usesScreenAngles?: boolean;
   /** Steps that draw at the pen's width (Fill's solid and single dot): their output follows each layer's ink width. */
   usesInkWidths?: boolean;
+  /**
+   * What this step's output depends on in the page's inks, for its cache key; undefined for
+   * nothing (then recolouring doesn't run it again). Cell dither matches cells to the pens' colours.
+   */
+  inkKey?(params: ParamValues<D>, inks: Ink[]): unknown;
   /** Layer value kinds `runLayer` can handle (default: both). */
   accepts?: LayerValueKind[];
   /**

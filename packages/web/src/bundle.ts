@@ -9,7 +9,7 @@
  * is lost. Every recipe is upgraded (ADR 0002) before it's stored. Nothing is written
  * until the whole bundle has been read and checked, so a refused bundle changes nothing.
  */
-import { isVisible, loadRecipe, type ParamDecl, type Recipe, type StepRegistry } from "@plotlab/engine";
+import { isVisible, loadRecipe, type Ink, type ParamDecl, type Recipe, type StepRegistry } from "@plotlab/engine";
 import pkg from "../package.json";
 import { createCheckpoint, listForProject, sameRecipe } from "./checkpoints.ts";
 import { setupSummary } from "./setup.ts";
@@ -24,7 +24,7 @@ export const NO_SOURCE = "This bundle leaves out its image. Open the image first
 
 const UNITS: Record<string, string> = { mm: " mm", px: " px", "%": "%", deg: "°", s: " s", "": "" };
 
-function paramText(d: ParamDecl, v: unknown): string {
+function paramText(d: ParamDecl, v: unknown, inks: Ink[]): string {
   switch (d.type) {
     case "number":
       return typeof v === "number" ? `${Number(v.toFixed(4))}${UNITS[d.unit ?? ""] ?? ""}` : String(v);
@@ -34,6 +34,8 @@ function paramText(d: ParamDecl, v: unknown): string {
       return d.options.find((o) => o.value === v)?.label ?? String(v);
     case "text":
       return v === "" ? "(empty)" : String(v);
+    case "inks":
+      return Array.isArray(v) && v.length ? v.map((id) => inks.find((k) => k.id === id)?.name ?? String(id)).join(", ") : "none";
     case "ranges": {
       if (!Array.isArray(v)) return String(v);
       let from = 0;
@@ -66,7 +68,7 @@ export function bundleReadme(o: { name: string; recipe: Recipe; source: string |
     const layers = Array.isArray(s.layers) ? `\n   - On layers: ${s.layers.join(", ")}` : "";
     const params = Object.entries(def.params as Record<string, ParamDecl>)
       .filter(([k]) => isVisible(def.params, k, s.params))
-      .map(([k, d]) => `\n   - ${d.label}: ${paramText(d, s.params[k] ?? d.default)}`)
+      .map(([k, d]) => `\n   - ${d.label}: ${paramText(d, s.params[k] ?? d.default, recipe.inks)}`)
       .join("");
     return `${i + 1}. **${def.title}**${off}: ${def.summary}${layers}${params}`;
   });

@@ -2,7 +2,10 @@ import { useEffect, useState } from "react";
 import { MARK_INSET_MM, retarget, screenAngle, type Ink, type LayerInfo, type Recipe, type Target, type TargetKind } from "@plotlab/engine";
 import { builtinMachines } from "@plotlab/machines";
 import { PAPERS } from "./defaults.ts";
+import { dropInk } from "./cellPens.ts";
 import { ChiselHelper, NEW_TIP, withTip } from "./ChiselTip.tsx";
+import { differs, entryFromInk, findSame, newInkId, sameTip, solidColor, updateFromLibrary } from "./penLibrary.ts";
+import type { PenEntry } from "./storage/index.ts";
 import { fitsBed, maxMarginMm, paperName as namedPaper, parsePaperMm, PAPER_MM, TARGETS, withPaperSize } from "./setup.ts";
 
 
@@ -89,13 +92,35 @@ function PaperSideField(props: { label: string; valueMm: number; onCommit: (mm: 
 
 const ANCHORS: Array<[number, number]> = [0, 0.5, 1].flatMap((y) => [0, 0.5, 1].map((x): [number, number] => [x, y]));
 
-let inkCounter = 0;
-const newInkId = (inks: Ink[]) => {
-  let id: string;
-  do id = `ink-${inks.length + 1 + inkCounter++}`;
-  while (inks.some((i) => i.id === id));
-  return id;
-};
+/** What a page pen has to do with the library: nothing to say, an update, or a pen the library lacks. */
+function InkLibrary(props: { ink: Ink; entry: PenEntry | undefined; onUpdate: (ink: Ink) => void; onSave: () => void }) {
+  const { ink, entry } = props;
+  if (!entry)
+    return (
+      <div className="ink-library">
+        <button title="Keep this pen in your library, to use it in other projects" onClick={props.onSave}>
+          Save to library
+        </button>
+      </div>
+    );
+  if (!differs(ink, entry)) return null;
+  const tip = sameTip(ink.tip, entry.pen.tip) ? "" : entry.pen.tip ? `, chisel tip ${entry.pen.tip.widthMm} mm at ${entry.pen.tip.angleDeg}°` : ", round tip";
+  return (
+    <div className="ink-library">
+      <span>Differs from your library</span>
+      <button onClick={() => props.onUpdate(updateFromLibrary(ink, entry))}>{`Update from library (${entry.pen.widthMm} mm, ${solidColor(entry)}${tip})`}</button>
+    </div>
+  );
+}
+
+/** A layer of cells already belongs to its pen: ticking pens in Cell dither is how to change it. */
+function PenOfLayer(props: { ink: Ink | undefined }) {
+  return (
+    <span className="layer-own-ink" title="Cell dither chose this pen for these cells: tick other pens there">
+      {props.ink && <span className="ink-dot" style={{ background: props.ink.color }} aria-hidden="true" />} {props.ink?.name ?? "This pen was removed"}
+    </span>
+  );
+}
 
 /**
  * Page mode (ADR 0005, 0007, 0008, 0011): paper and placement, inks (pens on a plotter)
@@ -107,6 +132,10 @@ export function PagePanel(props: {
   /** Layers at the end of the chain (from the last run). */
   layers: LayerInfo[];
   working: { width: number; height: number; mmPerPx: number } | null;
+  /** The pen library; null until it is read. */
+  pens: PenEntry[] | null;
+  onOpenPens: () => void;
+  onSavePen: (e: PenEntry) => void;
 }) {
   const { recipe: r, onChange } = props;
   const set = (patch: Partial<Recipe>, proxy = false) => onChange({ ...r, ...patch }, proxy);
@@ -242,11 +271,7 @@ export function PagePanel(props: {
               className="icon"
               disabled={r.inks.length < 2}
               aria-label={`Remove ${ink.name}`}
-              onClick={() => {
-                const inks = r.inks.filter((_, j) => j !== i);
-                const layerInks = Object.fromEntries(Object.entries(r.layerInks).filter(([, v]) => v !== ink.id));
-                set({ inks, layerInks });
-              }}
+              onClick={() => onChange(dropInk(r, ink.id))}
             >
               ✕
             </button>
@@ -321,8 +346,24 @@ export function PagePanel(props: {
                 )}
               </div>
             )}
+            {props.pens && (
+              <InkLibrary
+                ink={ink}
+                entry={props.pens.find((e) => e.pen.id === ink.penId)}
+                onUpdate={(next) => set({ inks: r.inks.map((k, j) => (j === i ? next : k)) })}
+                onSave={() => {
+                  const have = findSame(ink, props.pens!);
+                  const e = have ?? entryFromInk(ink, Date.now());
+                  setInk(i, { penId: e.pen.id });
+                  if (!have) props.onSavePen(e);
+                }}
+              />
+            )}
           </div>
         ))}
+        <button disabled={!props.pens} title="Add a pen you own, or edit your pens" onClick={props.onOpenPens}>
+          From library
+        </button>{" "}
         <button onClick={() => set({ inks: [...r.inks, { id: newInkId(r.inks), name: `Ink ${r.inks.length + 1}`, color: "#2f5d8a", mix: "multiply", widthMm: r.inks[0]?.widthMm ?? 0.5 }] })}>
           {plotter ? "+ Add pen" : "+ Add ink"}
         </button>
@@ -332,7 +373,9 @@ export function PagePanel(props: {
             {props.layers.map((l) => (
               <div key={l.id} className="param-row">
                 <span className="layer-name">{l.name}</span>
-                {l.ink ? (
+                {l.inkId !== undefined ? (
+                  <PenOfLayer ink={r.inks.find((k) => k.id === l.inkId)} />
+                ) : l.ink ? (
                   <span className="layer-own-ink" title="This paint comes from the step's palette: change it there">
                     <span className="ink-dot" style={{ background: l.ink.color }} aria-hidden="true" /> {l.ink.name} ({l.ink.color})
                   </span>

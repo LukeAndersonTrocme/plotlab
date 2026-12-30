@@ -187,13 +187,14 @@ export class Pipeline {
       paper: recipe.paper,
       target: recipe.target,
       inks: recipe.inks,
-      inkFor: (id) => inkFor(recipe, id),
+      inkFor: (id, inkId) => inkFor(recipe, id, inkId),
       passOrder: recipe.passOrder,
       screenAngle: (id, i) => (angles ? printScreenAngle(id, i) : 0),
       ...(placed.preview && { preview: true as const }),
     };
-    // A pen's chisel tip is only the preview (#122): leaving it out keeps a slow plot step done.
-    const inkKey = JSON.stringify([recipe.inks.map(({ tip: _tip, ...ink }) => ink), recipe.layerInks, recipe.passOrder]);
+    // A pen's chisel tip is only the preview (#122) and its library link only a label (#221):
+    // leaving them out keeps a slow plot step done.
+    const inkKey = JSON.stringify([recipe.inks.map(({ tip: _tip, penId: _penId, ...ink }) => ink), recipe.layerInks, recipe.passOrder]);
     const widthKey = JSON.stringify([recipe.inks.map((i) => [i.id, i.widthMm]), recipe.layerInks]);
     let key = `${placed.key}|${JSON.stringify(withoutBudget(recipe.target))}`;
     let data: StageData = placed.data;
@@ -210,6 +211,8 @@ export class Pipeline {
       if (def.output === "plot") key += inkKey;
       if (def.usesScreenAngles && angles) key += "|screen-angles";
       if (def.usesInkWidths && def.output !== "plot") key += widthKey;
+      const inks = def.inkKey?.(rs.params as never, recipe.inks);
+      if (inks !== undefined) key += `|inks${JSON.stringify(inks)}`;
       const hit = this.cache.get(index);
       if (opts.runOnDemand === false && def.cost === "on-demand" && hit?.key !== key) {
         stale.push(index);

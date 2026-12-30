@@ -79,22 +79,40 @@ describe("step ids in a current recipe", () => {
   });
 });
 
+const v3 = {
+  schemaVersion: 3,
+  input: "image",
+  paper: { widthMm: 210, heightMm: 148 },
+  inks: [{ id: "black", color: "#111111" }],
+  steps: [{ id: "cmyk", step: "cmyk" }, { id: "levels", step: "levels" }, { id: "bands", step: "bands" }, { id: "fill", step: "fill" }],
+};
+
 describe("schema v3 → v4: print screen angles", () => {
-  const v3 = {
-    schemaVersion: 3,
-    input: "image",
-    paper: { widthMm: 210, heightMm: 148 },
-    inks: [{ id: "black", color: "#111111" }],
-    steps: [{ id: "cmyk", step: "cmyk" }, { id: "levels", step: "levels" }, { id: "bands", step: "bands" }, { id: "fill", step: "fill" }],
-  };
   it("older recipes upgrade with the switch off, so their output doesn't change, and nothing to tell", () => {
     const { recipe, warnings } = loadRecipe(v3, createRegistry());
-    expect(recipe.schemaVersion).toBe(4);
+    expect(recipe.schemaVersion).toBe(RECIPE_SCHEMA_VERSION);
     expect(recipe.screenAngles).toBe(false);
     expect(warnings).toEqual([]);
   });
   it("a v4 recipe keeps its switch", () => {
     expect(loadRecipe({ ...v3, schemaVersion: 4, screenAngles: true }, createRegistry()).recipe.screenAngles).toBe(true);
     expect(loadRecipe({ ...v3, schemaVersion: 4 }, createRegistry()).recipe.screenAngles).toBe(false);
+  });
+});
+
+describe("schema v4 → v5: a pen's link to the library", () => {
+  const v4 = { ...v3, schemaVersion: 4 };
+  it("older recipes upgrade silently, with no link", () => {
+    const { recipe, warnings } = loadRecipe(v4, createRegistry());
+    expect(recipe.schemaVersion).toBe(5);
+    expect(recipe.inks[0]).not.toHaveProperty("penId");
+    expect(warnings).toEqual([]);
+  });
+  it("keeps a link to a pen this library may not have, without a warning", () => {
+    const raw = { ...v4, schemaVersion: 5, inks: [{ id: "a", color: "#111111", penId: "pen-x" }, { id: "b", color: "#222222", penId: 7 }] };
+    const { recipe, warnings } = loadRecipe(raw, createRegistry());
+    expect(recipe.inks[0]!.penId).toBe("pen-x");
+    expect(recipe.inks[1]).not.toHaveProperty("penId");
+    expect(warnings).toEqual([]);
   });
 });

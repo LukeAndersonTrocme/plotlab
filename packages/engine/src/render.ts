@@ -38,7 +38,7 @@ export function layerToRGBA(layer: Layer, width: number, height: number, color: 
 export interface ThumbnailSettings {
   paper: Paper;
   inks: Ink[];
-  inkFor(layerId: string): Ink;
+  inkFor(layerId: string, inkId?: string): Ink;
   passOrder: PassOrder;
 }
 
