@@ -10,6 +10,7 @@
 - **Fixed: the picture stayed blurry after moving a slider.** Letting go now always draws it again at full detail; before, it stayed on the low-res preview until the next edit.
 - **Pen library (#221).** Keep the pens you own, with their colour, width, tip and notes, and add them to any project from Page → Pens. A pen on the page is a copy: it says when it differs from your library and can be updated, and nothing changes by itself. Export and Import move the library between devices.
 - **Cell dither with your pens (#221).** Draw with: Pens on the page gives each cell one of the pens you tick, or bare paper, and each pen keeps its colour and width through Bands, Fill, the plot and the files. Cells that will be hatched are matched by the colour the hatch gives, and a note says so when Fill's spacing differs. *Suggest from my pens* picks the pens from your library that suit the picture. Recipes with a typed palette draw as before, and *Turn into pens* converts them.
+- **Swatch sheet (#221).** From the pen library, plot one page of test patches, scan it, click its four corners, and see each pen's real colour and line width on that paper, with a check patch that shows how well the prediction holds. Saved pens then use the scan in Cell dither and *Suggest from my pens*, marked *measured* instead of *predicted*. A new scan never changes a drawing by itself. Recipes are now version 6; older ones open as before.
 
 ## 0.1.0 (2026-11-27)
 

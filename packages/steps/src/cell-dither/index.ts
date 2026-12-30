@@ -239,7 +239,7 @@ export const cellDither = defineStep({
   }),
   help: help["cell-dither"] ?? "",
   // A pen's name is on its layer, and its width matters only for a hatch.
-  inkKey: (p, inks) => (p.use === "pens" ? tickedPens(p.pens, inks).map((i) => [i.id, i.name, i.color, ...(p.cells === "hatched" ? [i.tip ? "chisel" : i.widthMm] : [])]) : undefined),
+  inkKey: (p, inks) => (p.use === "pens" ? tickedPens(p.pens, inks).map((i) => [i.id, i.name, i.color, ...(p.cells === "hatched" ? [i.tip ? "chisel" : i.widthMm] : []), i.measured]) : undefined),
   run(img, p, ctx): Layers {
     const { width: w, height: h } = img;
     if (p.use === "pens") {

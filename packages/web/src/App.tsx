@@ -7,6 +7,8 @@ import { HelpPanel } from "./Help.tsx";
 import { wikiLinks } from "./wikiLinks.generated.ts";
 import { PagePanel } from "./PagePanel.tsx";
 import { PenLibraryDialog } from "./PenLibraryDialog.tsx";
+import { recentSheets, rememberSheets } from "./swatchSheets.ts";
+import { compareMethods } from "./cellPens.ts";
 import { addToPage } from "./penLibrary.ts";
 import { PassStrip, PlotPanel, usePlayback } from "./PlotPanel.tsx";
 import { useLive } from "./useLive.ts";
@@ -588,6 +590,7 @@ function Editor(props: { hidden: boolean }) {
   // The pen library (#221). Null until it is read; read again on opening it, as another tab may have changed it.
   const [pens, setPens] = useState<PenEntry[] | null>(null);
   const [penDialog, setPenDialog] = useState(false);
+  const [sheets, setSheets] = useState(() => recentSheets(defaultLocalStorage()));
   const loadPens = () => library?.pens.list().then(setPens, (e) => setNotice(errText(e))) ?? Promise.resolve();
   useEffect(() => void loadPens(), [library]);
   /** Shown at once and in place (the open dialog's rows don't move); if saving fails, back to what is stored. */
@@ -1484,6 +1487,14 @@ function Editor(props: { hidden: boolean }) {
           onDelete={deletePen}
           onClose={() => setPenDialog(false)}
           onLateError={setNotice}
+          machine={recipe.machine}
+          paper={recipe.paper}
+          sheets={sheets}
+          onSheets={(made) => {
+            setSheets((have) => [...made, ...have]);
+            return rememberSheets(defaultLocalStorage(), made);
+          }}
+          onCompare={(fits, ids) => compareMethods(recipe, pens, fits, ids, (step, asked, n) => runner.suggestPens(recipe, step, asked.pens, asked.paper, n))}
         />
       )}
       {shortcuts && <ShortcutsDialog mod={mod} onClose={() => setShortcuts(false)} />}

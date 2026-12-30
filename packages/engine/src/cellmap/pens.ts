@@ -1,5 +1,7 @@
-import { linearToOklab, linearToSrgb, parseHex, srgbToLinear } from "../colour.ts";
+import { linearToOklab, srgbToLinear } from "../colour.ts";
 import type { Ink, RawImage } from "../types.ts";
+import { hatchColour, hexOf, linearOf, type Rgb } from "./hatch.ts";
+import { coverageOf, measuredHatch } from "./measured.ts";
 import { paletteProjector, type Paint } from "./palette.ts";
 
 /**
@@ -8,32 +10,32 @@ import { paletteProjector, type Paint } from "./palette.ts";
  * compared by the colour of the hatch that will be drawn.
  */
 
-type Rgb = [number, number, number];
-
 /** How the cells will be drawn: full ink, or parallel lines this far apart. */
 export type CellMark = { kind: "solid" } | { kind: "lines"; spacingMm: number };
 
-/** The average colour (linear RGB) of parallel lines on paper: opaque ink that doesn't spread, covering `width / spacing`. */
-export function hatchColour(ink: Rgb, paper: Rgb, widthMm: number, spacingMm: number): Rgb {
-  const a = Math.min(1, Math.max(0, widthMm / spacingMm));
-  return [0, 1, 2].map((k) => a * ink[k]! + (1 - a) * paper[k]!) as Rgb;
-}
-
-/** Linear RGB of a `#rrggbb` colour; one that can't be read is drawn black everywhere, so it is black here too. */
-export const linearOf = (colour: string): Rgb => (parseHex(colour)?.map(srgbToLinear) as Rgb | undefined) ?? [0, 0, 0];
-
-export const hexOf = (linear: Rgb): string => "#" + linear.map((v) => Math.round(Math.min(1, Math.max(0, linearToSrgb(Math.min(1, Math.max(0, v))))) * 255).toString(16).padStart(2, "0")).join("");
+/** Where a paint's colour comes from: the pen's own colour, a hatch worked out from its width, or a scanned swatch sheet. */
+export type PaintSource = "own" | "predicted" | "measured";
 
 /**
- * The paint a pen makes of a cell. `predicted` is true for a hatch worked out from the pen's
- * width. A chisel tip's lines change width with their direction, so there is no prediction for
- * its hatch, and its own colour stands in.
+ * The paint a pen makes of a cell. A measured pen's hatch comes from its scan; the paper between
+ * its lines is then swapped for `paper`, so pens measured on different papers compare fairly.
+ * A chisel tip's lines change width with their direction, so there is no prediction for its
+ * hatch, and its own colour stands in.
  */
-export function penPaint(ink: Pick<Ink, "name" | "color" | "widthMm" | "tip">, paper: string, mark: CellMark): Paint & { predicted: boolean } {
-  const predicted = mark.kind === "lines" && !ink.tip;
-  const own = linearOf(ink.color);
-  const linear = predicted ? hatchColour(own, linearOf(paper), ink.widthMm, mark.spacingMm) : own;
-  return { hex: hexOf(linear), name: ink.name, linear, lab: linearToOklab(...linear), predicted };
+export function penPaint(ink: Pick<Ink, "name" | "color" | "widthMm" | "tip" | "measured">, paper: string, mark: CellMark): Paint & { from: PaintSource } {
+  const m = ink.tip ? undefined : ink.measured, own = linearOf(m?.solid ?? ink.color), page = linearOf(paper);
+  let linear = own, from: PaintSource = m ? "measured" : "own";
+  if (mark.kind === "lines" && !ink.tip) {
+    const scanned = m && measuredHatch(m, mark.spacingMm);
+    if (m && scanned) {
+      const theirs = linearOf(m.paperColor), bare = 1 - Math.min(1, Math.max(0, coverageOf(scanned, theirs, own) ?? 1));
+      linear = scanned.map((v, k) => v + bare * (page[k]! - theirs[k]!)) as Rgb;
+    } else {
+      linear = hatchColour(own, page, ink.widthMm, mark.spacingMm);
+      from = "predicted";
+    }
+  }
+  return { hex: hexOf(linear), name: ink.name, linear, lab: linearToOklab(...linear), from };
 }
 
 const luminanceOf = (c: ArrayLike<number>, at = 0): number => 0.2126 * c[at]! + 0.7152 * c[at + 1]! + 0.0722 * c[at + 2]!;

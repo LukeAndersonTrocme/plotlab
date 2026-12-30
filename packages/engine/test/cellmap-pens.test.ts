@@ -27,9 +27,9 @@ describe("the colour of a hatched cell", () => {
   });
   it("is not predicted for a chisel tip: its own colour stands in, and says so", () => {
     const p = penPaint({ ...pen("c", "#000000"), tip: { widthMm: 3, angleDeg: 45 } }, "#ffffff", lines(0.8));
-    expect([p.hex, p.predicted]).toEqual(["#000000", false]);
-    expect(penPaint(pen("r", "#000000"), "#ffffff", lines(0.8)).predicted).toBe(true);
-    expect(penPaint(pen("r", "#000000"), "#ffffff", solid).predicted).toBe(false);
+    expect([p.hex, p.from]).toEqual(["#000000", "own"]);
+    expect(penPaint(pen("r", "#000000"), "#ffffff", lines(0.8)).from).toBe("predicted");
+    expect(penPaint(pen("r", "#000000"), "#ffffff", solid).from).toBe("own");
   });
 });
 

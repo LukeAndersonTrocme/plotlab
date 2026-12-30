@@ -104,7 +104,7 @@ describe("schema v4 → v5: a pen's link to the library", () => {
   const v4 = { ...v3, schemaVersion: 4 };
   it("older recipes upgrade silently, with no link", () => {
     const { recipe, warnings } = loadRecipe(v4, createRegistry());
-    expect(recipe.schemaVersion).toBe(5);
+    expect(recipe.schemaVersion).toBe(RECIPE_SCHEMA_VERSION);
     expect(recipe.inks[0]).not.toHaveProperty("penId");
     expect(warnings).toEqual([]);
   });
@@ -114,5 +114,22 @@ describe("schema v4 → v5: a pen's link to the library", () => {
     expect(recipe.inks[0]!.penId).toBe("pen-x");
     expect(recipe.inks[1]).not.toHaveProperty("penId");
     expect(warnings).toEqual([]);
+  });
+});
+
+describe("schema v5 → v6: a pen's measurement", () => {
+  const v5 = { ...v3, schemaVersion: 5 };
+  const measured = { paper: "Bristol", paperColor: "#f4f1ea", solid: "#202020", lines: [{ spacingMm: 0.8, color: "#8a8884" }], widthMm: 0.46, method: "width" };
+  it("older recipes upgrade silently, with none", () => {
+    const { recipe, warnings } = loadRecipe(v5, createRegistry());
+    expect(recipe.schemaVersion).toBe(RECIPE_SCHEMA_VERSION);
+    expect(recipe.inks[0]).not.toHaveProperty("measured");
+    expect(warnings).toEqual([]);
+  });
+  it("is kept whole, and a damaged one is dropped", () => {
+    const raw = { ...v5, schemaVersion: 6, inks: [{ id: "a", color: "#111111", measured }, { id: "b", color: "#222222", measured: { ...measured, solid: 3 } }] };
+    const { recipe } = loadRecipe(raw, createRegistry());
+    expect(recipe.inks[0]!.measured).toEqual(measured);
+    expect(recipe.inks[1]).not.toHaveProperty("measured");
   });
 });

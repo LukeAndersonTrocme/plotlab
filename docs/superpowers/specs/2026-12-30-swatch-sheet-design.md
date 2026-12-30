@@ -1,6 +1,6 @@
 # Swatch sheet: measuring what your pens do on paper
 
-Date: 2026-12-30. Issue: #221. Status: draft, waiting for Luke's yes. Follows `2026-12-29-pen-library-design.md`.
+Date: 2026-12-30. Issue: #221. Status: approved by Luke 2026-12-30, built. Follows `2026-12-29-pen-library-design.md`.
 
 Items marked **(call)** are Claude's decisions that Luke has not discussed.
 
@@ -93,7 +93,17 @@ Width is used unless it misses the 1.2 mm patch by more than 0.03 in linear ligh
 - Rescanning a pen leaves a saved recipe's output identical.
 - One real sheet, plotted and scanned by Luke, before any of this is called measured in public.
 
-## Questions for Luke
+## Decided
 
-1. Is one paper per sheet right, with the paper's name typed by you? I recommend yes.
-2. Should Suggest prefer pens measured on the paper you are using over pens that are only predicted? I recommend treating them equally and labelling them.
+- One paper per sheet, its name typed (Luke, 2026-12-30).
+- Suggest treats measured and predicted pens equally and labels them (Luke, 2026-12-30).
+
+## Settled while building
+
+- Everything sits inside both A4 and Letter, and the size is a choice.
+- The pen that writes the labels and marks is the darkest one up to 1 mm wide, and it goes first on the sheet.
+- A measured solid swatch also stores the scan's bare paper colour (`paperColor`), which the fit needs. Older versions ignore it when they import the file.
+- When Cell dither's paper colour differs from the scan's, the share of bare paper takes the page's colour, so pens measured on different papers compare fairly.
+- Changing a page pen's colour, width or tip drops its measurement. *Update from library* brings it back.
+- With scans on several papers, the latest is used. Choosing a paper can come later.
+- A sheet can only be read in the browser that made it (the last 20 are kept).

@@ -1,4 +1,4 @@
-import { parseColor, readTip, type ChiselTip, type Ink } from "@plotlab/engine";
+import { fitPen, parseColor, readTip, type ChiselTip, type Ink, type MeasuredPen } from "@plotlab/engine";
 import { withTip } from "./ChiselTip.tsx";
 import type { PenEntry, Swatch } from "./storage/index.ts";
 
@@ -28,15 +28,46 @@ export function newPenEntry(v: { name: string; color: string; widthMm: number; n
 
 const isSolid = (s: Swatch) => s.mark === "solid";
 
+/** The colour typed for the pen; a file may hold only a scanned one. */
+const typedSolid = (e: PenEntry) => e.swatches.find((s) => isSolid(s) && s.source === "typed");
+
 export function solidColor(e: PenEntry): string {
-  return e.swatches.find(isSolid)?.color ?? "#000000";
+  return (typedSolid(e) ?? e.swatches.find(isSolid))?.color ?? "#000000";
+}
+
+/** What the latest scan says about this pen. Worked out from its swatches, so an exported library carries it. */
+export function measuredOf(e: PenEntry): MeasuredPen | undefined {
+  const solid = e.swatches.find((s) => s.source === "measured" && isSolid(s) && s.paperColor);
+  if (!solid) return undefined;
+  const lines = e.swatches.filter((s) => s.source === "measured" && s.mark === "lines" && s.paper === solid.paper).map((s) => ({ spacingMm: s.spacingMm!, color: s.color }));
+  return fitPen({ paper: solid.paper, paperColor: solid.paperColor!, solid: solid.color, lines }).measured;
+}
+
+const measuredSwatches = (penId: string, m: MeasuredPen): Swatch[] => {
+  const of = (v: Pick<Swatch, "mark" | "color" | "spacingMm">): Swatch => ({ id: crypto.randomUUID(), penId, paper: m.paper, ...v, source: "measured" });
+  return [{ ...of({ mark: "solid", color: m.solid }), paperColor: m.paperColor }, ...m.lines.map((l) => of({ mark: "lines", spacingMm: l.spacingMm, color: l.color }))];
+};
+
+const measuredOn = (paper: string) => (s: Swatch) => s.source === "measured" && s.paper === paper;
+
+/** With a scan's swatches in place of earlier ones on the same paper. The latest scan comes first; typed colours stay. */
+export function withMeasurement(e: PenEntry, m: MeasuredPen, now: number): PenEntry {
+  const typed = e.swatches.filter((s) => s.source === "typed"), older = e.swatches.filter((s) => s.source === "measured" && !measuredOn(m.paper)(s));
+  return { pen: { ...e.pen, updatedAt: now }, swatches: [...typed, ...measuredSwatches(e.pen.id, m), ...older] };
+}
+
+/** Without what was measured on this paper. */
+export function forgetMeasurement(e: PenEntry, paper: string, now: number): PenEntry {
+  const swatches = e.swatches.filter((s) => !measuredOn(paper)(s));
+  // A pen always keeps a colour.
+  return { pen: { ...e.pen, updatedAt: now }, swatches: swatches.some(isSolid) ? swatches : [{ id: crypto.randomUUID(), penId: e.pen.id, paper: "", mark: "solid", color: solidColor(e), source: "typed" }, ...swatches] };
 }
 
 /** With a new solid colour, name, width, notes or tip (null = round), stamped `now`. */
 export function editPen(e: PenEntry, v: Partial<{ name: string; color: string; widthMm: number; notes: string; tip: ChiselTip | null }>, now: number): PenEntry {
   const { tip: had, ...round } = e.pen;
   const tip = v.tip === undefined ? had : v.tip;
-  const solid = e.swatches.findIndex(isSolid);
+  const typed = typedSolid(e);
   return {
     pen: {
       ...round,
@@ -46,7 +77,12 @@ export function editPen(e: PenEntry, v: Partial<{ name: string; color: string; w
       ...(tip && { tip }),
       updatedAt: now,
     },
-    swatches: v.color === undefined ? e.swatches : e.swatches.map((s, i) => (i === solid ? { ...s, color: colorOf(v.color!), source: "typed" as const } : s)),
+    swatches:
+      v.color === undefined
+        ? e.swatches
+        : typed
+          ? e.swatches.map((s) => (s === typed ? { ...s, color: colorOf(v.color!) } : s))
+          : [{ id: crypto.randomUUID(), penId: e.pen.id, paper: "", mark: "solid", color: colorOf(v.color), source: "typed" }, ...e.swatches],
   };
 }
 
@@ -61,18 +97,26 @@ export function newInkId(inks: Ink[]): string {
 /** The page's pens with this library pen added; the same array when it is already there. */
 export function addToPage(inks: Ink[], e: PenEntry): Ink[] {
   if (inks.some((i) => i.penId === e.pen.id)) return inks;
-  const { id: penId, name, widthMm, tip } = e.pen;
-  return [...inks, { id: newInkId(inks), name, color: solidColor(e), mix: "multiply", widthMm, ...(tip && { tip }), penId }];
+  const { id: penId, name, widthMm, tip } = e.pen, measured = measuredOf(e);
+  return [...inks, { id: newInkId(inks), name, color: solidColor(e), mix: "multiply", widthMm, ...(tip && { tip }), penId, ...(measured && { measured }) }];
 }
 
 /** Uses the ink's own `penId` when it has one, so a shared recipe's link starts working. */
 export function entryFromInk(ink: Ink, now: number): PenEntry {
-  return newPenEntry({ name: ink.name, color: ink.color, widthMm: ink.widthMm, ...(ink.tip && { tip: ink.tip }), ...(ink.penId && { id: ink.penId }) }, now);
+  const e = newPenEntry({ name: ink.name, color: ink.color, widthMm: ink.widthMm, ...(ink.tip && { tip: ink.tip }), ...(ink.penId && { id: ink.penId }) }, now);
+  return ink.measured ? withMeasurement(e, ink.measured, now) : e;
 }
 
-/** Colour, width or tip differ (the name and mix don't count). */
+/** A page pen with another colour, width or tip isn't the pen that was scanned any more, so its measurement goes. */
+export function editInk(ink: Ink, { tip, ...patch }: Partial<Omit<Ink, "tip">> & { tip?: ChiselTip | null }): Ink {
+  const { measured, ...next } = tip === undefined ? { ...ink, ...patch } : withTip({ ...ink, ...patch }, tip);
+  const same = next.color === ink.color && next.widthMm === ink.widthMm && sameTip(next.tip, ink.tip);
+  return measured && same ? { ...next, measured } : next;
+}
+
+/** Colour, width, tip or measurement differ (the name and mix don't count). */
 export function differs(ink: Ink, e: PenEntry): boolean {
-  return colorOf(ink.color) !== solidColor(e) || ink.widthMm !== e.pen.widthMm || !sameTip(ink.tip, e.pen.tip);
+  return colorOf(ink.color) !== solidColor(e) || ink.widthMm !== e.pen.widthMm || !sameTip(ink.tip, e.pen.tip) || !sameMeasured(ink.measured, measuredOf(e));
 }
 
 /** The library pen with this ink's name, colour, width and tip: saving the ink again links to it instead of adding a twin. */
@@ -84,9 +128,15 @@ export function sameTip(a: ChiselTip | undefined, b: ChiselTip | undefined): boo
   return a?.widthMm === b?.widthMm && a?.angleDeg === b?.angleDeg;
 }
 
-/** The ink with the library's colour, width and tip. */
+function sameMeasured(a: MeasuredPen | undefined, b: MeasuredPen | undefined): boolean {
+  const key = (m: MeasuredPen | undefined) => m && JSON.stringify([m.paper, m.paperColor, m.solid, m.widthMm, m.method, m.lines.map((l) => [l.spacingMm, l.color])]);
+  return key(a) === key(b);
+}
+
+/** The ink with the library's colour, width, tip and measurement. */
 export function updateFromLibrary(ink: Ink, e: PenEntry): Ink {
-  return withTip({ ...ink, color: solidColor(e), widthMm: e.pen.widthMm }, e.pen.tip ?? null);
+  const { measured: _old, ...rest } = ink, measured = measuredOf(e);
+  return withTip({ ...rest, color: solidColor(e), widthMm: e.pen.widthMm, ...(measured && { measured }) }, e.pen.tip ?? null);
 }
 
 /** A usable width in mm from typed text (a decimal comma too), or undefined. */
@@ -147,6 +197,7 @@ function readEntry(v: unknown, i: number): PenEntry {
       ...(lines && { spacingMm: s.spacingMm as number }),
       color,
       source: s.source === "measured" ? "measured" : "typed",
+      ...(s.source === "measured" && typeof s.paperColor === "string" && hex6(s.paperColor) && { paperColor: hex6(s.paperColor)! }),
     };
   });
   if (!swatches.some(isSolid)) throw bad("has no colour");

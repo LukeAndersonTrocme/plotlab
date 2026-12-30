@@ -158,13 +158,42 @@ Click **Page** in the top bar, or click the setup chip.
 2. Click **Add to page** to use a pen in this drawing.
 
 A pen on the page is a copy. If you edit or delete a pen in the library, your drawings stay as
-they are. When a pen on the page has another colour, width or tip than the one in your library,
+they are. When a pen on the page has another colour, width, tip or measurement than the one in your library,
 the page says **Differs from your library**, and **Update from library** brings the library's
 values in.
 
 The library is kept in this browser, on this device. To move it, click **Export** in the
 library, which saves `pens.json`, then click **Import** in the other browser. Importing adds the
 pens you don't have; for a pen you have in both places, the one edited last wins.
+
+**Measure your pens with a swatch sheet**
+
+A pen rarely draws exactly the width printed on it, and ink looks different on each paper. A
+swatch sheet is one page of test patches that you plot and scan, so plotlab can work from what
+your pens really do.
+
+1. In the pen library, click **Make a swatch sheet**. Type the paper's name, choose the size,
+   tick the pens and download the file. One page holds 11 pens; more pens give more pages.
+2. Plot it at full size, on that paper, and let it dry.
+3. Scan it in colour, at 300 dpi or more, as PNG or TIFF. Switch off the scanner's automatic
+   corrections. A phone photo won't do: its light is uneven.
+4. Back in the library, click **Read a scan**, choose the sheet and open the scan. Click the
+   middle of the four corner crosses in the order asked, starting beside the paper's name. The
+   boxes should land inside the patches; if they don't, drag a corner.
+5. For each pen you see its colour, the width it drew, and a check: the patch at 1.2 mm is
+   not used to measure the width, so its predicted colour shows how well this works. Click
+   **Save** for each pen, or **Save all**.
+6. A pen already on the page keeps its old values. Click **Update from library** to bring the
+   scan in.
+
+*Close*, *a little off* and *off* compare the predicted patch with the scanned one. If a pen is
+off by line width, plotlab predicts it from the patches on either side instead, when that comes
+closer. Scanning the same pen on the same paper again replaces the earlier scan, and **Forget**
+removes it. If you change a page pen's colour, width or tip, its scan no longer applies and is
+dropped from the page. Scans compare pens with each other; they don't give exact colours, since
+every scanner sees colour its own way. Chisel pens can't be on a sheet.
+
+The sheet has to be read in the browser that made it, which remembers the last 20.
 
 **A picture in the pens you own**
 
@@ -177,8 +206,10 @@ pens you don't have; for a pen you have in both places, the one edited last wins
 
 A hatched area is lighter than the pen that drew it, because paper shows between the lines, so
 the pens are compared at the spacing Fill will draw. If you change Fill's spacing later, Cell
-dither says that the two no longer agree and offers to use Fill's. The hatch colours are
-predictions from each pen's width, so check them on paper before a long plot.
+dither says that the two no longer agree and offers to use Fill's. Next to each pen, the hatch
+colour says **measured** when it comes from a swatch sheet and **predicted** when it is worked
+out from the pen's width. Check predicted colours on paper before a long plot. After a scan,
+**Use the scanned colour** under Paper colour sets the paper too.
 
 **Machine**
 

@@ -1,3 +1,4 @@
+import type { MeasuredPen } from "./cellmap/measured.ts";
 import type { ChiselTip } from "./chisel.ts";
 /**
  * Typed stage data. Every step declares which of these it consumes and produces.
@@ -117,6 +118,8 @@ export interface Ink {
   tip?: ChiselTip;
   /** The library pen this one was copied from. A link only: output never depends on it. */
   penId?: string;
+  /** What a scanned swatch sheet says about this pen (#221), copied from the library. Only Cell dither reads it. */
+  measured?: MeasuredPen;
 }
 
 /** One pass of the plot: one ink's ordered strokes. */

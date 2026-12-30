@@ -4,7 +4,7 @@ import { builtinMachines } from "@plotlab/machines";
 import { PAPERS } from "./defaults.ts";
 import { dropInk } from "./cellPens.ts";
 import { ChiselHelper, NEW_TIP, withTip } from "./ChiselTip.tsx";
-import { differs, entryFromInk, findSame, newInkId, sameTip, solidColor, updateFromLibrary } from "./penLibrary.ts";
+import { differs, editInk, entryFromInk, findSame, measuredOf, newInkId, sameTip, solidColor, updateFromLibrary } from "./penLibrary.ts";
 import type { PenEntry } from "./storage/index.ts";
 import { fitsBed, maxMarginMm, paperName as namedPaper, parsePaperMm, PAPER_MM, TARGETS, withPaperSize } from "./setup.ts";
 
@@ -104,11 +104,12 @@ function InkLibrary(props: { ink: Ink; entry: PenEntry | undefined; onUpdate: (i
       </div>
     );
   if (!differs(ink, entry)) return null;
+  const measured = measuredOf(entry);
   const tip = sameTip(ink.tip, entry.pen.tip) ? "" : entry.pen.tip ? `, chisel tip ${entry.pen.tip.widthMm} mm at ${entry.pen.tip.angleDeg}°` : ", round tip";
   return (
     <div className="ink-library">
       <span>Differs from your library</span>
-      <button onClick={() => props.onUpdate(updateFromLibrary(ink, entry))}>{`Update from library (${entry.pen.widthMm} mm, ${solidColor(entry)}${tip})`}</button>
+      <button onClick={() => props.onUpdate(updateFromLibrary(ink, entry))}>{`Update from library (${entry.pen.widthMm} mm, ${solidColor(entry)}${tip}${measured ? `, measured on ${measured.paper || "paper"}` : ""})`}</button>
     </div>
   );
 }
@@ -140,7 +141,7 @@ export function PagePanel(props: {
   const { recipe: r, onChange } = props;
   const set = (patch: Partial<Recipe>, proxy = false) => onChange({ ...r, ...patch }, proxy);
   const setInk = (i: number, patch: Partial<Ink>, proxy = false) =>
-    set({ inks: r.inks.map((ink, j) => (j === i ? { ...ink, ...patch } : ink)) }, proxy);
+    set({ inks: r.inks.map((ink, j) => (j === i ? editInk(ink, patch) : ink)) }, proxy);
   const setTarget = (kind: TargetKind) => set({ target: retarget(r.target, { kind }) });
   const paperName = namedPaper(r.paper) ?? "";
   const landscape = r.paper.widthMm > r.paper.heightMm;
@@ -298,7 +299,7 @@ export function PagePanel(props: {
             {plotter && (
               <div className="ink-chisel">
                 <label className="toggle" title="A flat, broad tip held at a fixed angle: lines come out wide or thin depending on their direction. Only the preview changes; the plot files are the same.">
-                  <input type="checkbox" checked={!!ink.tip} onChange={(e) => set({ inks: r.inks.map((k, j) => (j === i ? withTip(k, e.target.checked ? NEW_TIP : null) : k)) })} /> Chisel tip
+                  <input type="checkbox" checked={!!ink.tip} onChange={(e) => set({ inks: r.inks.map((k, j) => (j === i ? editInk(k, { tip: e.target.checked ? NEW_TIP : null }) : k)) })} /> Chisel tip
                 </label>
                 {ink.tip && (
                   <>
