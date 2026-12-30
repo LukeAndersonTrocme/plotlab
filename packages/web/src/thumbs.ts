@@ -29,7 +29,7 @@ export class ThumbnailRenderer {
     const k = key(recipe, side, lanes);
     let p = m.get(k);
     if (!p) {
-      const s = { paper: recipe.paper, inks: recipe.inks, inkFor: (id: string) => inkFor(recipe, id), passOrder: recipe.passOrder };
+      const s = { paper: recipe.paper, inks: recipe.inks, inkFor: (id: string, inkId?: string) => inkFor(recipe, id, inkId), passOrder: recipe.passOrder };
       const t = typeof lanes === "string" ? renderInkThumbnail(data, s, side, lanes) : lanes ? renderLaneThumbnail(data, s, side, lanes) : renderThumbnail(data, s, side);
       const c = new OffscreenCanvas(t.width, t.height);
       c.getContext("2d")!.putImageData(new ImageData(t.rgba, t.width, t.height), 0, 0);

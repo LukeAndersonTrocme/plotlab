@@ -187,7 +187,7 @@ export class Pipeline {
       paper: recipe.paper,
       target: recipe.target,
       inks: recipe.inks,
-      inkFor: (id) => inkFor(recipe, id),
+      inkFor: (id, inkId) => inkFor(recipe, id, inkId),
       passOrder: recipe.passOrder,
       screenAngle: (id, i) => (angles ? printScreenAngle(id, i) : 0),
       ...(placed.preview && { preview: true as const }),
@@ -211,6 +211,8 @@ export class Pipeline {
       if (def.output === "plot") key += inkKey;
       if (def.usesScreenAngles && angles) key += "|screen-angles";
       if (def.usesInkWidths && def.output !== "plot") key += widthKey;
+      const inks = def.inkKey?.(rs.params as never, recipe.inks);
+      if (inks !== undefined) key += `|inks${JSON.stringify(inks)}`;
       const hit = this.cache.get(index);
       if (opts.runOnDemand === false && def.cost === "on-demand" && hit?.key !== key) {
         stale.push(index);

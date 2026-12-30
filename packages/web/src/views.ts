@@ -32,7 +32,7 @@ export async function layerViews(ls: Layers | undefined, recipe: Recipe): Promis
   if (!ls) return [];
   return Promise.all(
     ls.layers.map(async (l) => {
-      const ink = l.ink ?? inkFor(recipe, l.id);
+      const ink = l.ink ?? inkFor(recipe, l.id, l.inkId);
       const blob = await png(l.values.data, ink.color, ls.width, ls.height, () => layerToRGBA(l, ls.width, ls.height, ink.color));
       return { id: l.id, name: l.name, color: ink.color, mix: ink.mix, frame: ls.frame, png: blob };
     }),
@@ -42,7 +42,7 @@ export async function layerViews(ls: Layers | undefined, recipe: Recipe): Promis
 /** A stage's data as the app draws it; `index` is its step's place in the chain, -1 for the source. */
 export async function stageView(data: StageData, index: number, recipe: Recipe): Promise<InspectView> {
   const step = index < 0 ? "source" : recipe.steps[index]!.id;
-  const settings = { paper: recipe.paper, inkFor: (id: string) => inkFor(recipe, id), passOrder: recipe.passOrder };
+  const settings = { paper: recipe.paper, inkFor: (id: string, inkId?: string) => inkFor(recipe, id, inkId), passOrder: recipe.passOrder };
   switch (data.kind) {
     case "image":
       return { kind: index < 0 ? "source" : "image", index, step, rasters: [await imageView(data, "image", "Image")], plot: null };

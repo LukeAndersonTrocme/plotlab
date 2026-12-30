@@ -54,6 +54,7 @@ function describe(def: StepDefinition): string {
     if (d.type === "enum") range = d.options.map((o) => o.value).join(" | ");
     if (d.type === "boolean") range = "true | false";
     if (d.type === "text") range = "text";
+    if (d.type === "inks") range = `["<ink id>", …]`;
     if (d.type === "table") range = `{ "<${d.rowLabel.toLowerCase()}>": { ${Object.entries(d.columns).map(([c, col]) => (col.type === "choice" ? `${c}: ${col.options.map((o) => o.value).join("|")}` : c)).join(", ")} } }`;
     if (d.type === "ranges") range = `[{ to: 0..1, value: ${d.options.map((o) => o.value).join("|")} }, …], last to = 1`;
     const w = d.visibleWhen;

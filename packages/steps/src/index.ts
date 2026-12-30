@@ -15,7 +15,9 @@ import { reaction } from "./reaction/index.ts";
 import { stipple } from "./stipple/index.ts";
 import { cmyk } from "./cmyk/index.ts";
 
-export { cellDitherInk, cellDitherOptions } from "./cell-dither/index.ts";
+export { cellDitherInk, cellDitherOptions, cellMarkOf, cellPaints, paperPaint, penLayerId, tickedPens } from "./cell-dither/index.ts";
+export { wholeCellMark, type FillMark } from "./fill/predict.ts";
+export type { FillParams } from "./fill/index.ts";
 export { adjust, threshold, tone, levels, pixelate, bands, fill, centerline, order, cells, dither, cellDither, reaction, stipple, cmyk };
 export const allSteps = [adjust, threshold, tone, cmyk, levels, pixelate, centerline, bands, fill, order, cells, dither, cellDither, reaction, stipple];
 export function createRegistry(): StepRegistry {
