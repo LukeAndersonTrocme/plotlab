@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { MARK_INSET_MM, retarget, screenAngle, type Ink, type LayerInfo, type Recipe, type Target, type TargetKind } from "@plotlab/engine";
 import { builtinMachines } from "@plotlab/machines";
 import { PAPERS } from "./defaults.ts";
+import { dropInk } from "./cellPens.ts";
 import { ChiselHelper, NEW_TIP, withTip } from "./ChiselTip.tsx";
 import { differs, entryFromInk, findSame, newInkId, sameTip, solidColor, updateFromLibrary } from "./penLibrary.ts";
 import type { PenEntry } from "./storage/index.ts";
@@ -109,6 +110,15 @@ function InkLibrary(props: { ink: Ink; entry: PenEntry | undefined; onUpdate: (i
       <span>Differs from your library</span>
       <button onClick={() => props.onUpdate(updateFromLibrary(ink, entry))}>{`Update from library (${entry.pen.widthMm} mm, ${solidColor(entry)}${tip})`}</button>
     </div>
+  );
+}
+
+/** A layer of cells already belongs to its pen: ticking pens in Cell dither is how to change it. */
+function PenOfLayer(props: { ink: Ink | undefined }) {
+  return (
+    <span className="layer-own-ink" title="Cell dither chose this pen for these cells: tick other pens there">
+      {props.ink && <span className="ink-dot" style={{ background: props.ink.color }} aria-hidden="true" />} {props.ink?.name ?? "This pen was removed"}
+    </span>
   );
 }
 
@@ -261,11 +271,7 @@ export function PagePanel(props: {
               className="icon"
               disabled={r.inks.length < 2}
               aria-label={`Remove ${ink.name}`}
-              onClick={() => {
-                const inks = r.inks.filter((_, j) => j !== i);
-                const layerInks = Object.fromEntries(Object.entries(r.layerInks).filter(([, v]) => v !== ink.id));
-                set({ inks, layerInks });
-              }}
+              onClick={() => onChange(dropInk(r, ink.id))}
             >
               ✕
             </button>
@@ -367,7 +373,9 @@ export function PagePanel(props: {
             {props.layers.map((l) => (
               <div key={l.id} className="param-row">
                 <span className="layer-name">{l.name}</span>
-                {l.ink ? (
+                {l.inkId !== undefined ? (
+                  <PenOfLayer ink={r.inks.find((k) => k.id === l.inkId)} />
+                ) : l.ink ? (
                   <span className="layer-own-ink" title="This paint comes from the step's palette: change it there">
                     <span className="ink-dot" style={{ background: l.ink.color }} aria-hidden="true" /> {l.ink.name} ({l.ink.color})
                   </span>

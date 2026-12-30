@@ -27,7 +27,7 @@ density**, to add steps to).
 | **Where the image sits** | The 3×3 grid. Which side or corner the image is pushed to when it doesn't fill the space |
 | **Working detail** | How fine the grid of pixels plotlab works with is, in mm per pixel. Leave it on *auto* unless a step is too slow (make it coarser) or too blocky (make it finer) |
 | **Pens** | Each pen's colour, name, width in mm and mix (**Multiply** or **Normal**). **+ Add pen**, **✕** to remove. **From library** opens your pen library; **Save to library** and **Update from library** appear under a pen when they apply (§5.7) |
-| **Which ink each layer uses** | Gives each layer its pen |
+| **Which ink each layer uses** | Gives each layer its pen. Cells drawn with pens by Cell dither already have theirs: tick other pens there |
 | **Output target** | **Plotter**, **Digital image**, **Digital vector** or **Print prep** (§3.7) |
 | **Plotter** | The machine profile: its speeds give the time estimate, and an HPGL machine (such as the *GCC Expert II 24*) adds an HPGL download |
 | **Time budget** | Optional, in minutes. The estimate warns when the plot is over it |

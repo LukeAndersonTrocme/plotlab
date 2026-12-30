@@ -603,6 +603,7 @@ function Editor(props: { hidden: boolean }) {
       throw e;
     });
   };
+  const openPens = () => void loadPens().then(() => setPenDialog(true));
   const deletePen = async (id: string) => {
     if (!library) throw new Error(STILL_LOADING);
     await library.pens.delete(id);
@@ -1341,6 +1342,9 @@ function Editor(props: { hidden: boolean }) {
                 onHelp={setHelp}
                 onNotice={setNotice}
                 onSuggest={(n, seed) => runner.suggest(n, seed)}
+                onSuggestPens={(r, step, choices, paper, n) => runner.suggestPens(r, step, choices, paper, n)}
+                pens={pens}
+                onOpenPens={openPens}
                 onFocus={setFocusRange}
                 {...lp.sidebar}
               />
@@ -1353,7 +1357,7 @@ function Editor(props: { hidden: boolean }) {
               layers={finalLayers}
               working={run.working}
               pens={pens}
-              onOpenPens={() => void loadPens().then(() => setPenDialog(true))}
+              onOpenPens={openPens}
               onSavePen={(e) => void savePens([e]).catch((err) => setNotice(errText(err)))}
             />
           )}

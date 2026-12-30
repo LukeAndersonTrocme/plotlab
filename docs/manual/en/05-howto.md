@@ -166,6 +166,20 @@ The library is kept in this browser, on this device. To move it, click **Export*
 library, which saves `pens.json`, then click **Import** in the other browser. Importing adds the
 pens you don't have; for a pen you have in both places, the one edited last wins.
 
+**A picture in the pens you own**
+
+1. Add **Cell dither (mosaic)** after the image, then **Bands** and **Fill**.
+2. In Cell dither, set **Draw with** to **Pens on the page**.
+3. Set **Pens to use** and click **Suggest from my pens**. It picks the pens from your library
+   that come closest to the picture, adds them to the page and ticks them. Or tick pens
+   yourself.
+4. Click **Run cell dither (mosaic)**.
+
+A hatched area is lighter than the pen that drew it, because paper shows between the lines, so
+the pens are compared at the spacing Fill will draw. If you change Fill's spacing later, Cell
+dither says that the two no longer agree and offers to use Fill's. The hatch colours are
+predictions from each pen's width, so check them on paper before a long plot.
+
 **Machine**
 
 - Choose the output target: **Plotter**, **Digital image**, **Digital vector** or

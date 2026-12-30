@@ -4,8 +4,9 @@
 picture is cut into squares, hexagons, triangles, irregular Voronoi tiles, a named
 tiling, a line pattern, moiré rings or random dots; each cell
 becomes either full ink or bare paper, and the rounding error is passed on to the cells
-that touch it. Dark areas get many inked cells and light areas few. Without a palette the
-result is one layer: one ink. With a palette it is one layer per paint.
+that touch it. Dark areas get many inked cells and light areas few. With one ink the
+result is one layer. With the pens on your page, each cell becomes one of the pens you
+tick, or bare paper, and the result is one layer per pen.
 
 This step is **experimental**, and each cell family in it is too: its look and settings may
 still change. The idea came from
@@ -18,6 +19,27 @@ about the same number of cells and you can compare shapes fairly.
 screens…)
 
 **What the sliders do physically:**
+- **Draw with:** *One ink*, or the *Pens on the page*. Each cell gets the pen that, together
+  with its neighbours, comes closest to the picture's colours.
+- **Pens (pens only):** which of the page's pens the cells may use. *From library* adds more.
+  To change a pen's colour or width, go to Page.
+- **Bare paper (pens only):** lets cells stay empty. Nothing is drawn there.
+- **Paper colour (pens only):** the colour of your paper. It counts as a paint when Bare paper
+  is ticked, and it shows between the lines of a hatch.
+- **Cells will be (pens only):** *Solid* matches the picture to each pen's own colour.
+  *Hatched* matches it to the colour a hatch gives, which is lighter because paper shows
+  between the lines. A 0.4 mm black pen with a line every 0.8 mm covers half the paper, so
+  it looks mid grey. Each ticked pen shows this predicted colour. It is worked out from the pen's width,
+  not measured, and it assumes ink that covers and doesn't spread. A chisel tip has no
+  prediction, so it is matched by its own colour.
+- **Lines every (hatched only):** the distance between those lines. It should be the spacing
+  Fill draws. When it isn't, a note says so, with a button to use Fill's.
+- **Pens to use (pens only):** at most how many pens the two suggest buttons pick, not
+  counting paper. *Suggest from my pens* tries the pens in your library on the picture as it
+  reaches this step, drawn as set above, adds the best ones to the page and ticks them. It
+  prefers pens that make less visible grain, and leaves out a pen that doesn't help.
+  *Suggest from picture* takes colours from the source picture instead, and adds them to the
+  page as pens. You may not own pens in those colours.
 - **Cell shape:** squares, hexagons, triangles, irregular (Voronoi) tiles of uneven
   size, like stones in a mosaic, or one of the experimental families: a named tiling, a
   pattern, moiré or random dots.
@@ -108,16 +130,12 @@ screens…)
 - **Serpentine scan:** sweeps alternate rows in opposite directions, which breaks up the
   diagonal "worms" a one-way scan leaves. Only for the "Rows" visit order.
 - **Invert:** put ink on the light areas instead (light ink on dark paper). It is not used
-  when there is a palette.
-- **Palette:** the paints for this piece, each written as a hex colour and a name, separated
-  by commas, for example `#f4f1ea white, #1d1d1b black, #c8102e red`. At least two. Every
-  cell gets exactly one of these paints, and only these: no colour you did not list ever
-  appears. Every paint becomes a layer, white included, so a white paint is printed like
-  any other (leave it out and use the paper if you would rather not). The layers are named
-  after the paints and follow the palette's order, so reordering the palette moves the
-  layers (and their colours) between positions. Leave it empty to dither in a single ink as
-  before. A palette of just `#ffffff, #000000` is close to the empty palette but not the
-  same: it matches colours rather than lightness, so the tones come out slightly different.
+  with pens or a palette.
+- **Palette (older recipes):** paints typed as a hex colour and a name, separated by commas,
+  for example `#f4f1ea white, #1d1d1b black, #c8102e red`. It shows only in a recipe that has
+  one. Every cell gets exactly one of these paints, white included, and each paint becomes a
+  layer named after it, in the palette's order. *Turn into pens* puts these colours on the
+  page as pens you can edit; a near-white one becomes the paper colour.
 - **Error shares (experimental):** how each cell's error is split among its neighbours.
   "By shared edge" is the default because it was the most even choice across pictures. It
   weights by the length of edge two cells share (Alliez et al. 2003); cells touching only
@@ -132,11 +150,14 @@ screens…)
 - **Error kept back (experimental):** the share of each cell's error held in the cell
   instead of passed on, the zeta of Alexa and Kyprianidis 2015. 0 passes it all on.
 - **Linear tone (experimental):** measures the picture's brightness in linear light rather
-  than as stored, which makes midtones lighter. Off by default. Hidden when there is a palette, which
+  than as stored, which makes midtones lighter. Off by default. Hidden with pens or a palette, which
   already reads the picture's colours in linear light.
-- **Colours to suggest:** how many paints the suggest action chooses from the picture. The
-  suggestion fills in the Palette for you to edit. It reads the source picture, not the
-  result of earlier steps such as a crop or levels.
+- **Colours to suggest (older recipes):** how many paints *Suggest from picture* writes into
+  the Palette.
+
+**From cells to lines:** with pens, put Bands and then Fill after this step. Cells go to
+Bands whole, so Levels isn't needed; choosing pens switches off a Levels step in between.
+Fill draws every cell at its darkest spacing. Centerline and Stipple can't take whole cells.
 
 **Limits:** some things cells cannot do, whatever the settings.
 - Cells too big for the distance you view from can't show a grey: they no longer

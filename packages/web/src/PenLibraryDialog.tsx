@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type InputHTMLAttributes, type KeyboardEvent } from "react";
 import type { ChiselTip } from "@plotlab/engine";
 import { NEW_TIP } from "./ChiselTip.tsx";
+import { ColourField } from "./ColourField.tsx";
 import { download } from "./download.ts";
 import { trapTab } from "./keys.ts";
 import { editPen, mergePens, newPenEntry, parsePenFile, parseWidthMm, penFile, solidColor } from "./penLibrary.ts";
@@ -18,24 +19,6 @@ function DraftField({ value, onCommit, ...rest }: { value: string; onCommit: (te
     setDraft(null);
   };
   return <input {...rest} value={draft ?? value} onChange={(e) => setDraft(e.target.value)} onBlur={settle} onKeyDown={(e) => e.key === "Enter" && settle()} />;
-}
-
-/** A colour that is handed over when the picker closes, not at every movement in it (React's onChange fires for each). */
-function ColourField(props: { value: string; label: string; onCommit: (color: string) => void }) {
-  const input = useRef<HTMLInputElement>(null);
-  const [draft, setDraft] = useState<string | null>(null);
-  const commit = useRef(props.onCommit);
-  commit.current = props.onCommit;
-  useEffect(() => {
-    const el = input.current!;
-    const done = () => {
-      commit.current(el.value);
-      setDraft(null);
-    };
-    el.addEventListener("change", done);
-    return () => el.removeEventListener("change", done);
-  }, []);
-  return <input ref={input} type="color" value={draft ?? props.value} aria-label={props.label} onInput={(e) => setDraft(e.currentTarget.value)} onChange={() => {}} />;
 }
 
 function PenRow(props: { entry: PenEntry; onPage: boolean; onEdit: (v: Parameters<typeof editPen>[1]) => void; onAdd: () => void; onDelete: () => void }) {

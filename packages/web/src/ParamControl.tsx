@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { randomSeed, type NumberParam, type ParamDecl, type RangesValue, type TableColumn, type TableParam, type TableValue } from "@plotlab/engine";
+import { ColourField } from "./ColourField.tsx";
 import { RangesControl } from "./RangesControl.tsx";
 import type { RangeFocus } from "./ranges.ts";
 import { fromSlider, SLIDER_STEPS, toSlider, typedValue } from "./sliderScale.ts";
@@ -20,8 +21,8 @@ export function ParamControl(props: {
   changed?: boolean;
   /** Back to the default (or drop the layer's override). Also on double-click. */
   onReset?: () => void;
-  /** A button under a text field (e.g. Suggest from picture). */
-  action?: { label: string; title: string; onClick: () => void; busy?: boolean };
+  /** Buttons under a text field (e.g. Suggest from picture). */
+  actions?: Array<{ label: string; title: string; onClick: () => void; busy?: boolean }>;
   /** For a `ranges` param: the input's band tone ranges (numbers above the strip, snapping). */
   bands?: Array<{ lo: number; hi: number }>;
   /** For a `ranges` param: jump to a texture's settings in the card. */
@@ -103,6 +104,16 @@ export function ParamControl(props: {
       </div>
     );
   }
+  if (d.type === "text" && d.colour) {
+    return (
+      <div className="param" data-param={name} title={d.help}>
+        {label}
+        <ColourField id={id} value={value as string} label={d.label} onCommit={props.onCommit} />
+      </div>
+    );
+  }
+  // The cell dither's card draws its own (CellPenControls.tsx): it needs the page's pens.
+  if (d.type === "inks") return null;
   if (d.type === "text") {
     return (
       <div className="param" data-param={name} title={d.help}>
@@ -117,11 +128,11 @@ export function ParamControl(props: {
           onBlur={(e) => props.onCommit(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && props.onCommit((e.target as HTMLInputElement).value)}
         />
-        {props.action && (
-          <button className="param-action" title={props.action.title} disabled={props.action.busy} onClick={props.action.onClick}>
-            {props.action.label}
+        {props.actions?.map((a) => (
+          <button key={a.label} className="param-action" title={a.title} disabled={a.busy} onClick={a.onClick}>
+            {a.label}
           </button>
-        )}
+        ))}
       </div>
     );
   }
@@ -297,7 +308,7 @@ function TableControl(props: { name: string; decl: TableParam; value: TableValue
 }
 
 /** A param's label. Changed values get a dot and a ↺; double-clicking the label resets too. */
-function ParamLabel(props: { htmlFor: string; text: string; changed?: boolean; onReset?: () => void }) {
+export function ParamLabel(props: { htmlFor?: string; text: string; changed?: boolean; onReset?: () => void }) {
   return (
     <div className="param-label">
       <label htmlFor={props.htmlFor} onDoubleClick={props.onReset} title={props.onReset ? "Double-click to reset" : undefined}>

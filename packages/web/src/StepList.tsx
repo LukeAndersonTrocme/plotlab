@@ -12,15 +12,20 @@ import {
   validated,
   type AnyStep,
   type LayerInfo,
+  type Paint,
   type ParamDecl,
+  type PenChoice,
   type Recipe,
   type RecipeStep,
   type StageKind,
   type StepRegistry,
 } from "@plotlab/engine";
 import { LayerScope } from "./LayerScope.tsx";
-import { ParamControl } from "./ParamControl.tsx";
-import { splitSettings } from "./settings.ts";
+import { applySuggested, drawWithPens, penRequest, pictureColours, turnIntoPens, type Edited } from "./cellPens.ts";
+import { FillNote, PenTicks, SuggestPens } from "./CellPenControls.tsx";
+import { ParamControl, ParamLabel } from "./ParamControl.tsx";
+import type { PenEntry } from "./storage/index.ts";
+import { isShown, splitSettings } from "./settings.ts";
 import { bandsForCard, type RangeFocus } from "./ranges.ts";
 import { suggestTarget } from "./suggest.ts";
 import type { InspectTarget, StepInfo } from "./protocol.ts";
@@ -70,6 +75,11 @@ export function StepList(props: {
   onNotice: (msg: string) => void;
   /** Palette text picked from the source picture (cell dither's Suggest from picture). */
   onSuggest?: (n: number, seed: number) => Promise<string>;
+  /** Library pens ranked for the picture as it reaches step `step` (cell dither's Suggest from my pens). */
+  onSuggestPens?: (recipe: Recipe, step: string, pens: Array<{ id: string; paint: Paint }>, paper: Paint, n: number) => Promise<PenChoice>;
+  /** The pen library; null until it is read. */
+  pens?: PenEntry[] | null;
+  onOpenPens?: () => void;
   /**
    * Independent inks: the step being looked at was picked in this ink's lane, so its card
    * shows and edits that ink's settings (`setLaneParam`) and can take the step out of the lane.
@@ -109,6 +119,39 @@ export function StepList(props: {
     }
     change({ ...recipe, steps }, proxy, def);
   };
+  /** An edit to a cell dither's pens, with what there is to say about it. */
+  const editCells = (index: number, edit: () => Edited) => {
+    try {
+      const { recipe: next, notice } = edit();
+      latest.current.change(next, false, registry.get(recipe.steps[index]!.step));
+      if (notice) props.onNotice(notice);
+    } catch (e) {
+      props.onNotice(e instanceof Error ? e.message : String(e));
+    }
+  };
+  /** Ask the worker, then write the answer into the latest recipe, at the step wherever it is by then. */
+  const askForCells = <T,>(index: number, ask: () => Promise<T>, apply: (r: Recipe, at: number, answer: T) => Edited) => {
+    const id = recipe.steps[index]!.id;
+    setSuggesting((s) => new Set(s).add(id));
+    ask()
+      .then(
+        (answer) => {
+          const now = latest.current.recipe, at = suggestTarget(now, id);
+          if (at !== null) latest.current.editCells(at, () => apply(now, at, answer));
+        },
+        (e: Error) => props.onNotice(e.message),
+      )
+      .finally(() => setSuggesting((s) => { const next = new Set(s); next.delete(id); return next; }));
+  };
+  const suggestFromPens = (index: number) => {
+    const { id, params } = recipe.steps[index]!, library = props.pens!, asked = penRequest(recipe, index, library);
+    if (asked.pens.length === 0) return props.onNotice("Every pen in your library has a chisel tip, and a chisel's hatch can't be predicted. Match the cells as solid, or add a round pen.");
+    askForCells(index, () => props.onSuggestPens!(recipe, id, asked.pens, asked.paper, Number(params.penCount)), (r, at, choice) => applySuggested(r, at, library, choice, asked));
+  };
+  const suggestColours = (index: number) => {
+    const { params } = recipe.steps[index]!;
+    askForCells(index, () => props.onSuggest!(Math.max(2, Number(params.penCount)), Number(params.seed)), pictureColours);
+  };
   /**
    * Suggest from picture for the step at `index`: the answer comes back after a worker round trip, so it is written
    * through the latest render's recipe and `setParam`, to the step found by id (it may have moved or gone meanwhile).
@@ -140,8 +183,8 @@ export function StepList(props: {
       else change(res.recipe, proxy, registry.get(rs.step));
     } else patchStep(index, { layerParams: { ...rs.layerParams, [layer]: { ...rs.layerParams?.[layer], [name]: value } } }, proxy);
   };
-  const latest = useRef({ recipe, setParam });
-  latest.current = { recipe, setParam };
+  const latest = useRef({ recipe, setParam, change, editCells });
+  latest.current = { recipe, setParam, change, editCells };
   /**
    * Move left / Move right on the focused card (for touch, and anyone not dragging): the strip's
    * keyboard move, by the same rule (in a lane, along that lane through the lane guard).
@@ -378,14 +421,25 @@ export function StepList(props: {
         {enabled && everyInk && <p className="hint all-inks-note">Settings for all inks: each ink's own settings change together. To change one ink, pick its box in a lane.</p>}
         {enabled && (() => {
           const control = (name: string) =>
-            isVisible(def.params, name, values) ? (
+            isShown(def.params, name, values) ? (
+              name === "pens" && rs.step === "cell-dither" ? (
+                <PenTicks
+                  key={name}
+                  recipe={recipe}
+                  at={index}
+                  help={def.params[name]!.help}
+                  label={<ParamLabel text={def.params[name]!.label} changed={changedHere(name, def.params[name] as ParamDecl)} onReset={() => resetHere(name)} />}
+                  onCommit={(ids) => setParam(index, name, ids, false)}
+                  onOpenPens={() => props.onOpenPens?.()}
+                />
+              ) : (
               <ParamControl
                 key={name}
                 name={name}
                 decl={def.params[name] as ParamDecl}
                 value={values[name]}
                 onDrag={(v) => setParam(index, name, v, true)}
-                onCommit={(v) => setParam(index, name, v, false)}
+                onCommit={(v) => (rs.step === "cell-dither" && name === "use" && v === "pens" ? editCells(index, () => drawWithPens(recipe, index, registry)) : setParam(index, name, v, false))}
                 changed={changedHere(name, def.params[name] as ParamDecl)}
                 onReset={() => resetHere(name)}
                 {...((def.params[name] as ParamDecl).type === "ranges" && {
@@ -394,20 +448,42 @@ export function StepList(props: {
                   onFocus: props.onFocus && ((f: RangeFocus | null) => props.onFocus!(f && { ...f, step: rs.id })),
                 })}
                 {...(rs.step === "cell-dither" && name === "palette" && props.onSuggest && {
-                  action: {
+                  actions: [{
+                    label: "Turn into pens",
+                    title: "Put these colours on the page as pens you can edit, and draw the cells with them. The drawing may change; Back undoes it.",
+                    onClick: () => editCells(index, () => turnIntoPens(recipe, index, registry)),
+                  }, {
                     label: "Suggest from picture",
                     title: "Pick paints from the picture (how many: Colours to suggest) and write them into the palette. Back undoes it.",
                     onClick: () => suggest(index, Number(values.suggestColours), Number(values.seed)),
                     busy: suggesting.has(rs.id),
-                  },
+                  }],
                 })}
               />
+              )
             ) : null;
+          /** Under "Cells will be" and its spacing, and under "Pens to use". */
+          const after = (name: string) => {
+            if (rs.step !== "cell-dither" || values.use !== "pens") return null;
+            if (name === "hatchMm") return <FillNote key="fill-note" recipe={recipe} at={index} onChange={(r) => change(r, false, def)} />;
+            if (name === "penCount" && props.onSuggest && props.onSuggestPens)
+              return (
+                <SuggestPens
+                  key="suggest-pens"
+                  pens={props.pens ? props.pens.length : null}
+                  busy={suggesting.has(rs.id)}
+                  onLibrary={() => suggestFromPens(index)}
+                  onPicture={() => suggestColours(index)}
+                  onOpenPens={() => props.onOpenPens?.()}
+                />
+              );
+            return null;
+          };
           const { main, more } = splitSettings(def.params);
-          const shownMore = more.filter((n) => isVisible(def.params, n, values));
+          const shownMore = more.filter((n) => isShown(def.params, n, values));
           return (
             <>
-              {main.map(control)}
+              {main.map((n) => [control(n), after(n)])}
               {shownMore.length > 0 && (
                 <details className="more">
                   <summary>

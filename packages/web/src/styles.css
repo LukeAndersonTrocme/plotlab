@@ -778,3 +778,9 @@ button.link.ranges-settings { align-self: flex-start; color: var(--accent); font
 .pens-status { min-height: 1.4em; margin: 10px 0 0; font-size: 13px; }
 .pens-foot { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .pens-done { margin-left: auto; }
+
+/* Cell dither's pens (#221) */
+.param .pen-tick { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; margin: 4px 0; font-size: 13px; }
+.pen-swatch { width: 14px; height: 14px; border-radius: 3px; border: 1px solid var(--line); display: inline-block; vertical-align: -2px; flex: none; }
+.pen-tick-note { color: var(--muted); font-size: 12px; }
+.param .param-action { margin-right: 6px; }

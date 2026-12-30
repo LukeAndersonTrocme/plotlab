@@ -1,4 +1,4 @@
-import type { ExportFormat, Plot, Recipe, Source } from "@plotlab/engine";
+import type { ExportFormat, Paint, PenChoice, Plot, Recipe, Source } from "@plotlab/engine";
 import type { PlotEstimate } from "@plotlab/machines";
 import type { FromWorker, InspectTarget, InspectView, RasterView, StepInfo, ToWorker } from "./protocol.ts";
 import { mergeStages, ViewChannel, type Stages } from "./viewChannel.ts";
@@ -114,7 +114,7 @@ export class Runner {
   /** Pass picture size for Plot mode's strip; null = not in Plot mode. */
   passes: number | null = null;
   private exports = new Map<number, { resolve: (f: { name: string; mime: string; data: Uint8Array | string; notes: string[] }) => void; reject: (e: Error) => void }>();
-  private suggests = new Map<number, { resolve: (text: string) => void; reject: (e: Error) => void }>();
+  private suggests = new Map<number, { resolve: (answer: unknown) => void; reject: (e: Error) => void }>();
   private pictures = new Map<number, (png: Blob | null) => void>();
   private gallerySeen: { id: number; onThumb: (key: string, png: Blob | null) => void } | null = null;
   state: RunState = EMPTY_RUN;
@@ -158,6 +158,8 @@ export class Runner {
     if (this.source) this.setSource(this.source.source, this.source.key);
     for (const p of this.exports.values()) p.reject(new Error("Export cancelled."));
     this.exports.clear();
+    for (const p of this.suggests.values()) p.reject(new Error("Suggest was cancelled."));
+    this.suggests.clear();
     for (const done of this.pictures.values()) done(null);
     this.pictures.clear();
     this.gallerySeen = null;
@@ -202,10 +204,17 @@ export class Runner {
 
   /** A palette of `n` paints picked from the source picture, as the cell dither's palette text. */
   suggest(n: number, seed: number): Promise<string> {
-    const id = this.nextId++;
-    const msg: ToWorker = { type: "suggest", id, n, seed };
+    return this.ask({ type: "suggest", id: this.nextId++, n, seed }) as Promise<string>;
+  }
+
+  /** The library pens (`cellPens.ts` `penRequest`) that suit the picture as it reaches step `step`. */
+  suggestPens(recipe: Recipe, step: string, pens: Array<{ id: string; paint: Paint }>, paper: Paint, n: number): Promise<PenChoice> {
+    return this.ask({ type: "suggest-pens", id: this.nextId++, recipe, step, pens, paper, n }) as Promise<PenChoice>;
+  }
+
+  private ask(msg: Extract<ToWorker, { type: "suggest" | "suggest-pens" }>): Promise<unknown> {
     return new Promise((resolve, reject) => {
-      this.suggests.set(id, { resolve, reject });
+      this.suggests.set(msg.id, { resolve, reject });
       this.worker.postMessage(msg);
     });
   }
@@ -289,11 +298,12 @@ export class Runner {
       if (this.state.progress && this.inFlight === null) this.set({ progress: null });
       return;
     }
-    if (m.type === "suggested") {
+    if (m.type === "suggested" || m.type === "suggested-pens") {
       const p = this.suggests.get(m.id);
       this.suggests.delete(m.id);
-      if (m.text !== null) p?.resolve(m.text);
-      else p?.reject(new Error(m.error ?? "Could not suggest a palette"));
+      const answer = m.type === "suggested" ? m.text : m.choice;
+      if (answer !== null) p?.resolve(answer);
+      else p?.reject(new Error(m.error ?? "Could not suggest colours"));
       return;
     }
     if (m.type === "pass-thumb") {

@@ -1,4 +1,4 @@
-import type { ExportFormat, Frame, LayerInfo, Plot, Recipe, Source, StageKind, StepWarning } from "@plotlab/engine";
+import type { ExportFormat, Frame, LayerInfo, Paint, PenChoice, Plot, Recipe, Source, StageKind, StepWarning } from "@plotlab/engine";
 import type { PlotEstimate } from "@plotlab/machines";
 import type { PlacedPicture } from "./dragProtocol.ts";
 
@@ -59,6 +59,8 @@ export type ToWorker =
     }
   /** Suggest a palette from the source picture; answered with `suggested`. */
   | { type: "suggest"; id: number; n: number; seed: number }
+  /** Rank pens for the picture as it reaches step `step`; answered with `suggested-pens`. */
+  | { type: "suggest-pens"; id: number; recipe: Recipe; step: string; pens: Array<{ id: string; paint: Paint }>; paper: Paint; n: number }
   /** Full-resolution run (on-demand steps included) → files for the target. */
   | { type: "export"; id: number; recipe: Recipe; format: ExportFormat; stem: string }
   /** A checkpoint's picture: the end result of `recipe`, `side` px on the paper's long side. */
@@ -113,6 +115,7 @@ export type FromWorker =
   | { type: "gallery-thumb"; id: number; key: string; png: Blob | null }
   | { type: "exported"; id: number; name: string; mime: string; data: Uint8Array | string; notes: string[] }
   | { type: "suggested"; id: number; text: string | null; error: string | null }
+  | { type: "suggested-pens"; id: number; choice: PenChoice | null; error: string | null }
   | { type: "export-error"; id: number; message: string }
   /** How far a slow step in run (or export) `id` has got, 0..1 (#114); sent while it works. */
   | { type: "progress"; id: number; index: number; fraction: number }

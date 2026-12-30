@@ -24,7 +24,7 @@ still to be argued over with Nick. Change a term here first, then rename it ever
 | **Screen angle** | Rotation of a layer's halftone/hatch grid; controls moiré | screen angle | grid rotation |
 | **Dither** | Spreading dots to fake intermediate tones with 1-bit | dither, halftone-ish | error diffusion / ordered threshold |
 | **Cell map** | The cells a picture is cut into for Cell dither, with which cells touch | cells, tiles, tesserae | polygons + adjacency |
-| **Cell dither** | Dithering where each cell, of any shape, is full ink or bare paper. The app shows it as "Cell dither (mosaic)", so people looking for mosaics find it | shaped dither, mosaic dither | error diffusion over a cell map |
+| **Cell dither** | Dithering where each cell, of any shape, is full ink or bare paper, or one of the pens on the page. The app shows it as "Cell dither (mosaic)", so people looking for mosaics find it | shaped dither, mosaic dither | error diffusion over a cell map |
 | **Halftone** | A regular grid of dots/lines whose size encodes tone | halftone | fixed-resolution tone encoding |
 | **Reaction-diffusion** | Turing-pattern transform of an image | Turing pattern | reaction-diffusion system |
 | **Geometry** (UI: **Lines**) | Vector paths and polygons derived from layers | vector, lines | spatial features (sf/GeoJSON) |
@@ -35,6 +35,7 @@ still to be argued over with Nick. Change a term here first, then rename it ever
 | **Library pen** | A pen you own, kept across projects: name, width, notes, tip and swatches | my pens | reference record |
 | **Pen library** | All your library pens, kept in the browser and moved with Export and Import | my pen box | reference table |
 | **Swatch** | The colour a library pen gives on a paper, solid or as parallel lines at one spacing | swatch, test patch | calibration sample |
+| **Predicted hatch colour** | The colour a pen's parallel lines give at one spacing, worked out from the pen's width and the paper, not measured | how the hatch will look | area coverage × ink + the rest × paper, in linear light |
 | **Plot** | Lines on paper in mm, one pass per ink, in pass order | the print, the file for the machine | path / job |
 | **Travel** | Pen-up moves between strokes | | TSP edges |
 | **Time estimate** | Predicted plot duration from the machine profile | how long it'll take (and cost) | runtime estimate |
