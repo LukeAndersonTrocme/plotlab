@@ -3,7 +3,7 @@ import { MARK_INSET_MM, retarget, screenAngle, type Ink, type LayerInfo, type Re
 import { builtinMachines } from "@plotlab/machines";
 import { PAPERS } from "./defaults.ts";
 import { ChiselHelper, NEW_TIP, withTip } from "./ChiselTip.tsx";
-import { differs, entryFromInk, newInkId, sameTip, solidColor, updateFromLibrary } from "./penLibrary.ts";
+import { differs, entryFromInk, findSame, newInkId, sameTip, solidColor, updateFromLibrary } from "./penLibrary.ts";
 import type { PenEntry } from "./storage/index.ts";
 import { fitsBed, maxMarginMm, paperName as namedPaper, parsePaperMm, PAPER_MM, TARGETS, withPaperSize } from "./setup.ts";
 
@@ -346,9 +346,10 @@ export function PagePanel(props: {
                 entry={props.pens.find((e) => e.pen.id === ink.penId)}
                 onUpdate={(next) => set({ inks: r.inks.map((k, j) => (j === i ? next : k)) })}
                 onSave={() => {
-                  const e = entryFromInk(ink, Date.now());
+                  const have = findSame(ink, props.pens!);
+                  const e = have ?? entryFromInk(ink, Date.now());
                   setInk(i, { penId: e.pen.id });
-                  props.onSavePen(e);
+                  if (!have) props.onSavePen(e);
                 }}
               />
             )}

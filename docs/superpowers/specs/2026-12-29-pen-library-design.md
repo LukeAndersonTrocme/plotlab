@@ -166,7 +166,13 @@ Each is merged only on Luke's yes.
 2. **Pens through Cell dither.** Ticked pens, paper, solid or hatched matching, the pen following its cells through tracing, Fill, plot and export, and the spacing warning.
 3. **Suggest from my pens.**
 
-Next, as its own design: the swatch sheet and scan. It covers bare paper, solid, and 0.8 and 1.2 mm hatches, fitting the width on the first and checking it on the second.
+Next, as its own design: the swatch sheet and scan. Notes for it, from RonenTanchum's comments on #221 and checked here:
+
+- The sheet has bare paper, solid ink, and hatches at 0.6, 0.8, 1.2 and 3 mm. The ends match Fill's default range. A 12 mm crop holds 20, 15, 10 and 4 whole periods.
+- Fit the line width at 0.8 mm. Keep 1.2 mm out of every fit, as the check.
+- If the fitted width predicts badly, interpolate between measured swatches by lines per mm (`1 / spacing`), not by spacing. For an ideal 0.4 mm black line, the 0.6 and 3 mm swatches then give 0.667 at 1.2 mm, which is right; by spacing they give 0.467. Compare both with the scan, and check whether the difference changes which pen wins.
+- Leave out any patch the pen fills completely. A line as wide as the spacing gives solid ink, which only says the width is at least that. For a 0.7 mm line, interpolating from a filled 0.6 mm patch gives 0.479 at 1.2 mm instead of 0.417. Wide pens may need the 3 mm patch for the fit.
+- A recipe must also keep the measured values it was made with (line width or hatch colour, and paper), so rescanning a pen doesn't change an old piece.
 
 ## Checks
 

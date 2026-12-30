@@ -113,9 +113,24 @@ try {
   await inks.last().getByLabel("Ink name").fill("Blue");
   await inks.last().getByRole("button", { name: "Save to library" }).click();
   await until(() => gone(inks.last().getByRole("button", { name: "Save to library" })), "a saved pen no longer offers to be saved");
+  await page.getByRole("button", { name: /^Back/ }).first().click();
+  await inks.last().getByRole("button", { name: "Save to library" }).click();
+  await until(() => gone(inks.last().getByRole("button", { name: "Save to library" })), "saving again after Back links the pen again");
   if (process.env.SHOT_PAGE) await page.locator("aside.side").screenshot({ path: process.env.SHOT_PAGE });
   await open();
-  check((await rows.count()) === 2, "the library has two pens");
+  check((await rows.count()) === 2, "the library has two pens, not a duplicate");
+
+  // Recolouring a library pen leaves the drawing's own copy alone, also after a reload.
+  const blue = rows.first(); // by name: Blue, Sharpie black
+  await blue.getByLabel(/colour$/).fill("#c8102e");
+  await close();
+  const pageColour = () => inks.last().getByLabel(/colour$/).inputValue();
+  check((await pageColour()) === "#2f5d8a", "recolouring a library pen leaves the drawing's colour alone");
+  await until(() => has(inks.last().getByText("Differs from your library")), "and the page says the pen differs");
+  await page.waitForTimeout(1500);
+  await start();
+  check((await pageColour()) === "#2f5d8a", "the drawing opens again with the colour chosen for it");
+  await open();
 
   // 7. Export, delete, import.
   const [file] = await Promise.all([page.waitForEvent("download"), dialog.getByRole("button", { name: "Export" }).click()]);

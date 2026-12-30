@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Ink } from "@plotlab/engine";
-import { addToPage, differs, editPen, entryFromInk, mergePens, newPenEntry, parsePenFile, parseWidthMm, penFile, solidColor, updateFromLibrary } from "../src/penLibrary.ts";
+import { addToPage, differs, editPen, entryFromInk, findSame, mergePens, newPenEntry, parsePenFile, parseWidthMm, penFile, solidColor, updateFromLibrary } from "../src/penLibrary.ts";
 import type { Swatch } from "../src/storage/index.ts";
 
 const black = newPenEntry({ name: "Sharpie", color: "#1A1A1A", widthMm: 0.4, notes: "light pressure" }, 100);
@@ -31,6 +31,13 @@ describe("pen library", () => {
   it("saving a page pen keeps a link it came with", () => {
     const ink: Ink = { id: "ink-1", name: "Red", color: "#c8102e", mix: "multiply", widthMm: 0.3, penId: "theirs" };
     expect(entryFromInk(ink, 5).pen).toMatchObject({ id: "theirs", name: "Red", widthMm: 0.3, updatedAt: 5 });
+  });
+  it("finds the library pen that is already just like this one, link or no link", () => {
+    const { penId: _lost, ...ink } = addToPage([], black)[0]!;
+    expect(findSame(ink, [black])).toBe(black);
+    expect(findSame({ ...ink, name: " Sharpie " }, [black])).toBe(black);
+    expect(findSame({ ...ink, name: "Sharpie 2" }, [black])).toBeUndefined();
+    expect(findSame({ ...ink, widthMm: 0.5 }, [black])).toBeUndefined();
   });
   it("reads only usable widths", () => {
     expect(["0.4", "0,4", "", "0", "0.", "-1", "abc", "11"].map(parseWidthMm)).toEqual([0.4, 0.4, undefined, undefined, undefined, undefined, undefined, undefined]);

@@ -75,6 +75,11 @@ export function differs(ink: Ink, e: PenEntry): boolean {
   return colorOf(ink.color) !== solidColor(e) || ink.widthMm !== e.pen.widthMm || !sameTip(ink.tip, e.pen.tip);
 }
 
+/** The library pen with this ink's name, colour, width and tip: saving the ink again links to it instead of adding a twin. */
+export function findSame(ink: Ink, pens: PenEntry[]): PenEntry | undefined {
+  return pens.find((e) => e.pen.name === nameOf(ink.name) && !differs(ink, e));
+}
+
 export function sameTip(a: ChiselTip | undefined, b: ChiselTip | undefined): boolean {
   return a?.widthMm === b?.widthMm && a?.angleDeg === b?.angleDeg;
 }
