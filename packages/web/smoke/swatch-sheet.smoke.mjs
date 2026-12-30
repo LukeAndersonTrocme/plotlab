@@ -107,6 +107,13 @@ try {
     const box = await stage.boundingBox();
     await stage.click({ position: { x: (px / vw) * box.width, y: (py / vh) * box.height } });
   };
+  await reading.getByRole("button", { name: "Place them for me" }).click();
+  const focused = () => page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.textContent ?? "");
+  await reading.getByRole("button", { name: /^Top left corner/ }).focus();
+  await page.keyboard.press("Tab");
+  check((await focused()).startsWith("Top right corner"), "Tab goes from one corner to the next");
+  await reading.getByRole("button", { name: "Start again" }).click();
+  check((await focused()) === "Read a scan", "Start again keeps the focus in the dialog");
   for (const m of [MARKS[0], MARKS[1], MARKS[2], [40, 250]]) await click(toPx(m));
   await reading.getByText("don't have the sheet's shape").waitFor();
   check((await reading.locator(".scan-pen").count()) === 0, "a corner in the wrong place is noticed, and nothing is measured");
@@ -132,10 +139,15 @@ try {
   check((await reading.locator(".scan-pen").count()) === 2, "arrow keys nudge a corner");
   await reading.locator(".scan-results").scrollIntoViewIfNeeded();
   await shot("3-results");
+  await page.keyboard.press("Escape");
+  await reading.getByText("aren't saved yet").waitFor();
+  check((await reading.locator(".scan-pen").count()) === 2, "Escape doesn't throw away unsaved measurements at once");
   await reading.getByRole("button", { name: "Save all 2" }).click();
   await reading.getByText("Saved Black liner, Red marker").waitFor();
   check((await reading.getByRole("button", { name: "Saved", exact: true }).count()) === 2, "both are saved");
-  await reading.getByRole("button", { name: "Back to pens" }).click();
+  check((await focused()) === "Read a scan", "saving keeps the focus in the dialog");
+  await page.keyboard.press("Escape");
+  await library.waitFor();
   check((await library.getByText("Measured on Bristol 250 g").count()) === 2, "the library says where they were measured");
   await shot("4-library");
 

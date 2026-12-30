@@ -1,6 +1,6 @@
 import { fitPen, type PenFit } from "../cellmap/measured.ts";
 import { hexOf, linearOf, type Rgb } from "../cellmap/hatch.ts";
-import { srgbToLinear } from "../colour.ts";
+import { linearToOklab, srgbToLinear } from "../colour.ts";
 import type { Position } from "../types.ts";
 import type { SheetPen, SwatchSheet } from "./sheet.ts";
 
@@ -56,12 +56,34 @@ function cropMean(scan: ScanPixels, s: SwatchSheet, place: (at: Position) => Pos
   return sum.map((v) => v / (n * n)) as Rgb;
 }
 
+export interface PenReading extends PenFit {
+  pen: SheetPen;
+  /**
+   * Reasons not to take this at face value. `no-ink`: its solid patch looks like bare paper though
+   * the pen's colour doesn't. `other-colour`: the ink is far from the colour typed for the pen.
+   */
+  doubt?: "no-ink" | "other-colour";
+}
+
 export interface SheetReading {
   /** The bare paper, averaged over the sheet. */
   paperColor: string;
-  pens: Array<PenFit & { pen: SheetPen }>;
+  pens: PenReading[];
   /** Things to know before trusting the numbers. */
   warnings: string[];
+}
+
+/** Less than this between two colours (linear, worst channel) is as good as none. */
+const NO_INK = 0.05;
+/** Further apart than this (Oklab) is another colour, not a careless guess at the same one. */
+const OTHER_COLOUR = 0.2;
+
+const contrast = (a: Rgb, b: Rgb) => Math.max(...a.map((v, k) => Math.abs(v - b[k]!)));
+
+/** Whether an ink is far from the colour typed for its pen. */
+export function otherColour(scanned: string, typed: string): boolean {
+  const a = linearToOklab(...linearOf(scanned)), b = linearToOklab(...linearOf(typed));
+  return Math.hypot(...a.map((v, k) => v - b[k]!)) > OTHER_COLOUR;
 }
 
 const chroma = (c: Rgb) => Math.max(...c) - Math.min(...c);
@@ -69,19 +91,31 @@ const chroma = (c: Rgb) => Math.max(...c) - Math.min(...c);
 /** Measure every pen on the sheet. Each row's light is evened out with its own bare paper. */
 export function readSheet(scan: ScanPixels, s: SwatchSheet, corners: Corners): SheetReading {
   if (!cornersFit(s, corners)) throw new Error("These four points don't have the sheet's shape.");
-  const place = scanPlace(s, corners), pxPerMm = scanPxPerMm(s, corners);
+  const pxPerMm = scanPxPerMm(s, corners);
   const table = scan.data instanceof Float32Array ? null : Float64Array.from({ length: 256 }, (_, i) => srgbToLinear(i / 255));
   const linear = table ? (v: number) => table[v]! : srgbToLinear;
-  const colour = (at: Position) => cropMean(scan, s, place, pxPerMm, at, linear);
+  const colourFrom = (c: Corners) => {
+    const place = scanPlace(s, c);
+    return (at: Position) => cropMean(scan, s, place, pxPerMm, at, linear);
+  };
+  const colour = colourFrom(corners);
   const rows = s.rows.map((r) => ({ pen: r.pen, bare: colour(r.bare), solid: colour(r.solid), lines: r.lines.map((l) => ({ spacingMm: l.spacingMm, c: colour(l.at) })) }));
-  const light = (c: Rgb) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-  if (rows.filter((r) => light(r.solid) >= light(r.bare)).length > rows.length / 2) {
-    throw new Error("The boxes aren't on the patches: the bare paper should be the lightest. Check that the first corner is the one beside the paper's name.");
+  // The marks look the same upside down, but the patches don't: read the right way up, the solid ones stand out most.
+  const total = (v: number[]) => v.reduce((a, b) => a + b, 0);
+  const turned = colourFrom([corners[2], corners[3], corners[0], corners[1]]);
+  if (total(s.rows.map((r) => contrast(turned(r.solid), turned(r.bare)))) > total(rows.map((r) => contrast(r.solid, r.bare)))) {
+    throw new Error("This looks upside down. Start again with the cross beside the paper's name, wherever it is in the scan.");
+  }
+  if (rows.filter((r) => contrast(r.solid, r.bare) < NO_INK).length > rows.length / 2) {
+    throw new Error("Most solid patches look like bare paper. Check that this is the sheet you scanned and that the boxes sit on the patches.");
   }
   const paper = [0, 1, 2].map((k) => mean(rows.map((r) => r.bare[k]!))) as Rgb;
-  const pens = rows.map((r) => {
+  const pens = rows.map((r): PenReading => {
     const even = (c: Rgb) => hexOf(c.map((v, k) => (r.bare[k]! > 0 ? (v * paper[k]!) / r.bare[k]! : v)) as Rgb);
-    return { pen: r.pen, ...fitPen({ paper: s.paper, paperColor: hexOf(paper), solid: even(r.solid), lines: r.lines.map((l) => ({ spacingMm: l.spacingMm, color: even(l.c) })) }) };
+    const fit = fitPen({ paper: s.paper, paperColor: hexOf(paper), solid: even(r.solid), lines: r.lines.map((l) => ({ spacingMm: l.spacingMm, color: even(l.c) })) });
+    const typed = linearOf(r.pen.color), blank = contrast(r.solid, r.bare) < NO_INK && contrast(typed, paper) > 3 * NO_INK;
+    const doubt = blank ? ("no-ink" as const) : otherColour(fit.measured.solid, r.pen.color) ? ("other-colour" as const) : undefined;
+    return { pen: r.pen, ...fit, ...(doubt && { doubt }) };
   });
   const warnings: string[] = [];
   if (pxPerMm * 25.4 < 285) warnings.push(`This scan is about ${Math.round(pxPerMm * 25.4)} dpi. Scan at 300 dpi or more for widths you can trust.`);

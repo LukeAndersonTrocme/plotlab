@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cornersFit, coverageOf, fitPen, hatchColour, hexOf, linearOf, linearToSrgb, measuredHatch, penPaint, plotToHpgl, readMeasured, readSheet, sheetPlot, strokeText, swatchSheets, DEFAULT_HPGL, type Corners, type MeasuredPen, type Position, type ScanPixels, type SheetPen, type SwatchSheet } from "../src/index.ts";
+import { cornersFit, createRng, coverageOf, fitPen, hatchColour, hexOf, linearOf, linearToSrgb, measuredHatch, penPaint, plotToHpgl, readMeasured, readSheet, sheetPlot, strokeText, swatchSheets, DEFAULT_HPGL, type Corners, type MeasuredPen, type Position, type ScanPixels, type SheetPen, type SwatchSheet } from "../src/index.ts";
 
 type Rgb = [number, number, number];
 const hatch = (ink: string, paper: string, w: number, s: number) => hexOf(hatchColour(linearOf(ink), linearOf(paper), w, s));
@@ -78,7 +78,7 @@ describe("a measured pen's paint", () => {
 
 const A4 = { widthMm: 210, heightMm: 297 };
 const pensOf = (n: number): SheetPen[] => Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `Pen ${i}`, color: ["#c02020", "#101010", "#2040c0", "#208040"][i % 4]!, widthMm: [0.4, 0.5, 0.7, 2][i % 4]! }));
-const make = (n: number, page = A4) => swatchSheets({ id: "s", pens: pensOf(n), paper: "Bristol 250 g", date: "2026-12-30", page });
+const make = (n: number, page = A4) => swatchSheets({ id: "s", code: "K3F", pens: pensOf(n), paper: "Bristol 250 g", date: "2026-12-30", page });
 
 describe("the sheet", () => {
   it("takes 11 pens, and more pens take more sheets", () => {
@@ -96,15 +96,15 @@ describe("the sheet", () => {
   it("is written by the darkest thin pen, which goes first", () => {
     const s = make(4)[0]!;
     expect(s.rows.map((r) => r.pen.id)).toEqual(["p1", "p0", "p2", "p3"]);
-    const wide = swatchSheets({ id: "s", pens: [{ id: "a", name: "a", color: "#000000", widthMm: 5 }, { id: "b", name: "b", color: "#ffff00", widthMm: 3 }], paper: "", date: "", page: A4 })[0]!;
+    const wide = swatchSheets({ id: "s", code: "K3F", pens: [{ id: "a", name: "a", color: "#000000", widthMm: 5 }, { id: "b", name: "b", color: "#ffff00", widthMm: 3 }], paper: "", date: "", page: A4 })[0]!;
     expect(wide.rows[0]!.pen.id).toBe("b");
   });
-  it("keeps each patch's ink inside the patch, with whole lines in the measured middle", () => {
+  it("keeps each patch's ink within 1.5 mm of the patch, with whole lines in the measured middle", () => {
     const s = make(4)[0]!, plot = sheetPlot(s);
     s.rows.forEach((r, i) => r.lines.forEach(({ spacingMm, at: [x, y] }) => {
       const half = r.pen.widthMm / 2, ys = plot.layers[i]!.paths.filter((p) => p.length === 2 && p[0]![1] === p[1]![1] && Math.min(p[0]![0], p[1]![0]) >= x && Math.max(p[0]![0], p[1]![0]) <= x + 16 && p[0]![1] >= y && p[0]![1] <= y + 16).map((p) => p[0]![1]);
-      expect(Math.min(...ys) - half).toBeGreaterThanOrEqual(y - 1e-6);
-      expect(Math.max(...ys) + half).toBeLessThanOrEqual(y + 16 + 1e-6);
+      expect(Math.min(...ys) - half).toBeGreaterThanOrEqual(y - 1.5 - 1e-6);
+      expect(Math.max(...ys) + half).toBeLessThanOrEqual(y + 17.5 + 1e-6);
       expect(ys.filter((v) => v > y + 2 && v < y + 14)).toHaveLength(Math.round(12 / spacingMm));
     }));
   });
@@ -120,11 +120,14 @@ function fakeScan(s: SwatchSheet, drawn: (id: string) => number, o: { dpi?: numb
   const k = (o.dpi ?? 300) / 25.4, a = ((o.deg ?? 0) * Math.PI) / 180, W = Math.round(228 * k), H = Math.round(312 * k), paper = linearOf(o.paper ?? "#f4f1ea"), SUB = 4;
   const toPx = ([x, y]: Position): Position => [k * (10 + x * Math.cos(a) - (y - 0) * Math.sin(a)), k * (4 + x * Math.sin(a) + y * Math.cos(a))];
   const toMm = (px: number, py: number): Position => { const x = px / k - 10, y = py / k - 4; return [x * Math.cos(a) + y * Math.sin(a), -x * Math.sin(a) + y * Math.cos(a)]; };
-  const plot = sheetPlot(s), data = new Uint8ClampedArray(W * H * 4).fill(255);
+  const plot = sheetPlot(s), data = new Uint8ClampedArray(W * H * 4);
+  // Bare paper everywhere, with a little noise, as a scanner gives it.
+  const rng = createRng(7), ground = paper.map((v) => 255 * linearToSrgb(v));
+  for (let i = 0; i < data.length; i++) data[i] = i % 4 === 3 ? 255 : ground[i % 4]! + rng() * 4 - 2;
   const lit = (y: number, x: number) => 1 - (o.slope ?? 0) * (0.7 * (y / 297) + 0.3 * (x / 210));
   const cells = s.rows.flatMap((r, i) => [r.solid, ...r.lines.map((l) => l.at), r.bare].map((at) => ({ at, ink: linearOf(r.pen.color), half: drawn(r.pen.id) / 2, ys: plot.layers[i]!.paths.filter((p) => p.length === 2 && p[0]![1] === p[1]![1] && p.every(([x, y]) => x >= at[0] && x <= at[0] + 16 && y >= at[1] && y <= at[1] + 16)).map((p) => p[0]![1]) })));
   for (const { at: [x0, y0], ink, half, ys } of cells) {
-    const box = [[x0, y0], [x0 + 16, y0], [x0 + 16, y0 + 16], [x0, y0 + 16]].map((p) => toPx(p as Position));
+    const box = [[x0, y0 - 2], [x0 + 16, y0 - 2], [x0 + 16, y0 + 18], [x0, y0 + 18]].map((p) => toPx(p as Position));
     const [l, r, t, b] = [Math.min(...box.map((p) => p[0])), Math.max(...box.map((p) => p[0])), Math.min(...box.map((p) => p[1])), Math.max(...box.map((p) => p[1]))].map(Math.round) as [number, number, number, number];
     for (let y = t; y < b; y++) for (let x = l; x < r; x++) {
       let hit = 0;
@@ -154,9 +157,42 @@ describe("reading a scan", () => {
     expect(cornersFit(s, [c[1], c[0], c[3], c[2]])).toBe(false);
     expect(cornersFit(s, [c[0], c[0], c[0], c[0]])).toBe(false);
   });
-  it("notices when the sheet was marked from the wrong corner, a grey scan and a coarse one", () => {
+  it("keeps wide pens' widths when the boxes sit up to 1.5 mm off", () => {
+    const s = make(4)[0]!, { scan, corners } = fakeScan(s, (id) => (id === "p3" ? 2.4 : 0.5)), k = 300 / 25.4;
+    for (const [dx, dy] of [[0, 1.5], [0, -1.5], [1.5, 1]] as const) {
+      const read = readSheet(scan, s, corners.map(([x, y]) => [x + dx * k, y + dy * k]) as Corners);
+      expect(Math.abs(read.pens.find((p) => p.pen.id === "p3")!.measured.widthMm! - 2.4), `${dx},${dy}`).toBeLessThan(0.05);
+    }
+  }, 30_000);
+  it("refuses a scan marked upside down, with few pens or many", () => {
+    for (const n of [1, 2, 4, 8, 11]) {
+      const s = make(n)[0]!, { scan, corners: [a, b, c, d] } = fakeScan(s, () => 0.4, { dpi: 100 });
+      expect(() => readSheet(scan, s, [c, d, a, b]), String(n)).toThrow(/upside down/);
+      expect(readSheet(scan, s, [a, b, c, d]).pens).toHaveLength(n);
+    }
+  }, 60_000);
+  it("doubts a pen without ink, and one of another colour", () => {
+    const s = make(4)[0]!, { scan, corners } = fakeScan(s, (id) => ({ p0: 0, p3: 2 })[id] ?? 0.5);
+    const other: SwatchSheet = { ...s, rows: s.rows.map((r) => (r.pen.id === "p2" ? { ...r, pen: { ...r.pen, color: "#208040" } } : r)) };
+    expect(Object.fromEntries(readSheet(scan, other, corners).pens.map((p) => [p.pen.id, p.doubt]))).toEqual({ p0: "no-ink", p1: undefined, p2: "other-colour", p3: undefined });
+    const blank = fakeScan(s, () => 0);
+    expect(() => readSheet(blank.scan, s, blank.corners)).toThrow(/upside down|bare paper/);
+  }, 30_000);
+  it("reads light ink on dark paper", () => {
+    const s = swatchSheets({ id: "s", code: "K3F", pens: [{ id: "w", name: "White", color: "#f0f0f0", widthMm: 0.7 }], paper: "Black", date: "", page: A4 })[0]!, { scan, corners } = fakeScan(s, () => 0.7, { paper: "#181818" });
+    expect(readSheet(scan, s, corners).pens[0]!.measured.widthMm).toBeCloseTo(0.7, 1);
+  }, 30_000);
+  it("fills the solid patch's measured middle for every width", () => {
+    for (let w = 0.3; w <= 10; w += 0.3) {
+      const s = swatchSheets({ id: "s", code: "", pens: [{ id: "w", name: "", color: "#000000", widthMm: w }], paper: "", date: "", page: A4 })[0]!, [x, y] = s.rows[0]!.solid;
+      const downs = sheetPlot(s).layers[0]!.paths.filter((p) => p.length === 2 && p[0]![1] === p[1]![1] && Math.min(p[0]![0], p[1]![0]) >= x && Math.max(p[0]![0], p[1]![0]) <= x + 16 && p[0]![1] >= y && p[0]![1] <= y + 16).map((p) => p[0]![1] - y).sort((a, b) => a - b);
+      expect(downs[0]! - w / 2).toBeLessThanOrEqual(2);
+      expect(downs.at(-1)! + w / 2).toBeGreaterThanOrEqual(14);
+      downs.slice(1).forEach((d, i) => expect(d - downs[i]!).toBeLessThanOrEqual(w / 2 + 1e-9));
+    }
+  });
+  it("notices a grey scan and a coarse one", () => {
     const s = make(4)[0]!, { scan, corners: [a, b, c, d] } = fakeScan(s, () => 0.4, { dpi: 150 });
-    expect(() => readSheet(scan, s, [c, d, a, b])).toThrow(/aren't on the patches/);
     expect(readSheet(scan, s, [a, b, c, d]).warnings).toEqual([expect.stringMatching(/about 150 dpi/)]);
     const grey: ScanPixels = { ...scan, data: scan.data.map((_, i) => scan.data[i - (i % 4) + 1]!) };
     expect(readSheet(grey, s, [a, b, c, d]).warnings.join()).toMatch(/no colour/);

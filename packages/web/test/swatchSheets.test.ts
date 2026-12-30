@@ -3,7 +3,7 @@ import { fitPen, hatchColour, hexOf, linearOf, loadRecipe, type Ink, type Measur
 import { createRegistry } from "@plotlab/steps";
 import { compareMethods } from "../src/cellPens.ts";
 import { defaultRecipe } from "../src/defaults.ts";
-import { addToPage, differs, editInk, editPen, entryFromInk, forgetMeasurement, measuredOf, newPenEntry, parsePenFile, penFile, solidColor, updateFromLibrary, withMeasurement } from "../src/penLibrary.ts";
+import { addToPage, differs, editInk, editPen, entryFromInk, forgetMeasurement, measuredOf, mergePens, newPenEntry, parsePenFile, penFile, scanLooksOld, solidColor, updateFromLibrary, withMeasurement } from "../src/penLibrary.ts";
 import { isoDate, makeSheets, recentSheets, rememberSheets, sheetFile, sheetFormats } from "../src/swatchSheets.ts";
 
 const fit = (ink: string, w: number, paper = "Bristol") =>
@@ -28,6 +28,17 @@ describe("a scan in the library", () => {
     expect(measuredOf(b)!.paper).toBe("Kraft");
     expect(measuredOf(forgetMeasurement(b, "Kraft", 5))!.paper).toBe("Bristol");
     expect(solidColor(forgetMeasurement(a, "Bristol", 5))).toBe("#1a1a1a");
+  });
+  it("survives importing a later edit of the pen that lacks it", () => {
+    const mine = withMeasurement(entry, scan(), 2), theirs = editPen(entry, { notes: "x" }, 9);
+    const [put] = mergePens([mine], [theirs]).put;
+    expect([put!.pen.notes, measuredOf(put!)]).toEqual(["x", scan()]);
+    expect(measuredOf(mergePens([mine], [withMeasurement(entry, scan(0.3), 9)]).put[0]!)!.widthMm).toBeCloseTo(0.3, 2);
+  });
+  it("is doubted when the pen is edited into another one", () => {
+    const e = withMeasurement(entry, scan(), 2);
+    expect([scanLooksOld(e), scanLooksOld(editPen(e, { color: "#2a2a2a", widthMm: 0.5 }, 3)), scanLooksOld(entry)]).toEqual([false, false, false]);
+    expect([scanLooksOld(editPen(e, { color: "#ff0000" }, 3)), scanLooksOld(editPen(e, { widthMm: 1.2 }, 3))]).toEqual([true, true]);
   });
   it("typing a colour changes the typed one only, also in a file that had none", () => {
     const e = editPen(withMeasurement(entry, scan(), 2), { color: "#ff0000" }, 3);
@@ -95,9 +106,9 @@ describe("whether the method matters for the open picture", () => {
     const rank = async (_s: string, q: { pens: Array<{ id: string }> }) => (asked++, { ids: q.pens.map((p) => p.id), darker: 0 });
     expect(await compareMethods(recipe({ use: "one" }), library, [fit("#202020", 0.46)], ["p"], rank)).toBeNull();
     expect(asked).toBe(0);
-    expect(await compareMethods(recipe({ use: "pens" }), library, [fit("#202020", 0.46)], ["p"], rank)).toMatch(/same pens either way: Sharpie/);
+    expect(await compareMethods(recipe({ use: "pens" }), library, [fit("#202020", 0.46)], ["p"], rank)).toMatch(/same pens for the open picture either way: Sharpie/);
     expect(asked).toBe(2);
     let n = 0;
-    expect(await compareMethods(recipe({ use: "pens" }), library, [fit("#202020", 0.46)], ["p"], async () => ({ ids: n++ ? [] : ["p"], darker: 0 }))).toMatch(/choice matters: Suggest picks Sharpie by line width, and no pens between/);
+    expect(await compareMethods(recipe({ use: "pens" }), library, [fit("#202020", 0.46)], ["p"], async () => ({ ids: n++ ? [] : ["p"], darker: 0 }))).toMatch(/choice matters.*would pick Sharpie by line width, and no pens between/);
   });
 });

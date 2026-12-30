@@ -107,3 +107,7 @@ Width is used unless it misses the 1.2 mm patch by more than 0.03 in linear ligh
 - Changing a page pen's colour, width or tip drops its measurement. *Update from library* brings it back.
 - With scans on several papers, the latest is used. Choosing a paper can come later.
 - A sheet can only be read in the browser that made it (the last 20 are kept).
+- Every sheet has a short code, printed on it and shown in the list, because sheets otherwise look alike.
+- A scan marked upside down is refused by comparing both ways up. A pen with no ink can't be saved, and one far from its typed colour is left out of *Save all*.
+- Hatch lines may reach 1.5 mm past a patch, so the measured middle keeps its share of ink when the boxes are a little off.
+- Importing an edited pen keeps scans on papers the file lacks.

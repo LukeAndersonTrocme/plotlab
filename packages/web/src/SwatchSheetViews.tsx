@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
-import { cornersFit, FORMAT_LABEL, PENS_PER_SHEET, readSheet, scanPlace, type Corners, type Paper, type PenFit, type Position, type ScanPixels, type SheetReading, type SwatchSheet } from "@plotlab/engine";
+import { cornersFit, FORMAT_LABEL, PENS_PER_SHEET, readSheet, scanPlace, type Corners, type Paper, type PenFit, type PenReading, type Position, type ScanPixels, type SheetReading, type SwatchSheet } from "@plotlab/engine";
 import { PAPERS } from "./defaults.ts";
 import { download } from "./download.ts";
 import { solidColor } from "./penLibrary.ts";
 import type { PenEntry } from "./storage/index.ts";
-import { makeSheets, readScan, scanPreview, sheetFile, sheetFormats } from "./swatchSheets.ts";
+import { isoDate, makeSheets, readScan, scanPreview, sheetFile, sheetFormats, sheetPen } from "./swatchSheets.ts";
 
 const said = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const Chip = (p: { color: string }) => <span className="pen-swatch" style={{ background: p.color }} />;
@@ -17,11 +17,17 @@ export function MakeSheet(props: { pens: PenEntry[]; machine: string; paper: Pap
   const short = Math.min(props.paper.widthMm, props.paper.heightMm);
   const [size, setSize] = useState(Math.abs(short - PAPERS.Letter!.widthMm) < 0.5 ? "Letter" : "A4");
   const [message, setMessage] = useState("");
+  const last = useRef<{ key: string; sheets: SwatchSheet[]; kept: boolean } | null>(null);
   const chosen = round.filter((e) => ticked.has(e.pen.id)), sheets = Math.ceil(chosen.length / PENS_PER_SHEET);
   const get = (format: ReturnType<typeof sheetFormats>[number]) => {
     try {
-      const made = makeSheets(chosen, paper, PAPERS[size]!, new Date()), f = sheetFile(made, format, props.machine);
-      const kept = props.onMade(made);
+      // Another format of the same sheet is the same sheet.
+      const now = new Date(), key = JSON.stringify([chosen.map(sheetPen), paper.trim(), size, isoDate(now)]);
+      if (last.current?.key !== key) {
+        const sheets = makeSheets(chosen, paper, PAPERS[size]!, now);
+        last.current = { key, sheets, kept: props.onMade(sheets) };
+      }
+      const { sheets: made, kept } = last.current, f = sheetFile(made, format, props.machine);
       download(f.name, f.data, f.type);
       setMessage(`Saved ${f.name}. Plot it at full size, let it dry, scan it, then come back to Read a scan.${kept ? "" : " This browser isn't keeping the sheet, so read the scan before you reload."}`);
     } catch (e) {
@@ -81,7 +87,14 @@ export function MakeSheet(props: { pens: PenEntry[]; machine: string; paper: Pap
 
 const CORNERS = ["top left cross, beside the paper's name", "top right cross", "bottom right cross", "bottom left cross"];
 const CORNER_NAMES = ["Top left", "Top right", "Bottom right", "Bottom left"];
-const sheetName = (s: SwatchSheet) => `${s.paper}, ${s.date}, ${s.rows.length} pen${s.rows.length === 1 ? "" : "s"}${s.sheets > 1 ? ` (page ${s.sheet} of ${s.sheets})` : ""}`;
+/** Starts with what is printed on it. */
+const sheetName = (s: SwatchSheet) => `${s.code}: ${s.paper}, ${s.date}, ${s.rows[0]!.pen.name}${s.rows.length > 1 ? ` and ${s.rows.length - 1} more` : ""}`;
+
+/** Where the marks would be if the scan were exactly the page: a start for the arrow keys. */
+function guessCorners(scan: ScanPixels, s: SwatchSheet): Position[] {
+  const k = Math.min(scan.width / s.page.widthMm, scan.height / s.page.heightMm);
+  return s.marks.map(([x, y]) => [x * k, y * k]);
+}
 
 /** The scan with its corner marks: click to place them, then drag or nudge with the arrow keys. */
 function ScanPicture(props: { scan: ScanPixels; sheet: SwatchSheet; corners: Position[]; onMove: (c: Position[], done: boolean) => void }) {
@@ -156,10 +169,10 @@ function ScanPicture(props: { scan: ScanPixels; sheet: SwatchSheet; corners: Pos
 const percent = (miss: number) => (miss < 0.005 ? "under 1%" : `${Math.round(miss * 100)}%`);
 const verdict = (miss: number) => (miss <= 0.03 ? "close" : miss <= 0.08 ? "a little off" : "off");
 
-function PenResult(props: { fit: SheetReading["pens"][number]; paper: string; state: "saved" | "skipped" | undefined; inLibrary: boolean; onSave: () => void; onSkip: () => void }) {
-  const { pen, measured: m, check, noWidth } = props.fit;
+function PenResult(props: { fit: PenReading; paper: string; state: "saved" | "skipped" | undefined; inLibrary: boolean; onSave: () => void; onSkip: () => void }) {
+  const { pen, measured: m, check, noWidth, doubt } = props.fit;
   const used = check?.[m.method];
-  const why = { "too-alike": "The pen and the paper are too alike to measure a line width. The colours can still be saved.", filled: "Its lines touch even 3 mm apart, so no line width could be measured.", "no-lines": "No lines were found in its patches. Did the pen run dry?" };
+  const why = { "too-alike": "The pen and the paper are too alike to measure a line width. The colours can still be saved.", filled: "Its lines touch even 3 mm apart, so no line width could be measured.", "no-lines": "No lines were found in its patches. Did the pen skip?" };
   return (
     <div className={`scan-pen${props.state === "skipped" ? " skipped" : ""}`}>
       <strong>
@@ -174,7 +187,13 @@ function PenResult(props: { fit: SheetReading["pens"][number]; paper: string; st
           </>
         )}
       </div>
-      {noWidth && <div className="hint">{why[noWidth]}</div>}
+      {doubt === "no-ink" && <div className="hint warn">There is no ink in its solid patch, so there is nothing to save. Did the pen run dry?</div>}
+      {doubt === "other-colour" && (
+        <div className="hint warn">
+          This isn't close to the colour in your library <Chip color={pen.color} />. Is this the right sheet, and was this pen in the holder?
+        </div>
+      )}
+      {!doubt && noWidth && <div className="hint">{why[noWidth]}</div>}
       {check && used && (
         <>
           <div>
@@ -187,7 +206,7 @@ function PenResult(props: { fit: SheetReading["pens"][number]; paper: string; st
         </>
       )}
       <div className="scan-pen-buttons">
-        {props.inLibrary ? (
+        {doubt === "no-ink" ? null : props.inLibrary ? (
           <>
             <button disabled={props.state === "saved"} onClick={props.onSave}>
               {props.state === "saved" ? "Saved" : "Save"}
@@ -207,9 +226,15 @@ export function ReadScan(props: {
   sheets: SwatchSheet[];
   pens: PenEntry[];
   /** Resolves to a message on failure, or "" when saved. */
-  onSave: (fits: SheetReading["pens"]) => Promise<string>;
+  onSave: (fits: PenReading[]) => Promise<string>;
   /** Whether the two ways of predicting would change what Suggest picks. */
   onCompare: (fits: PenFit[], ids: string[]) => Promise<string | null>;
+  /** Whether there are measurements that leaving would lose. */
+  onUnsaved: (unsaved: boolean) => void;
+  /** Someone tried to leave with some unsaved. */
+  leaving: boolean;
+  /** Call before the button in use goes away, so the focus stays in the dialog. */
+  keepFocus: () => void;
   back: ReactNode;
 }) {
   const [id, setId] = useState(props.sheets[0]?.id ?? "");
@@ -265,8 +290,14 @@ export function ReadScan(props: {
   }, [reading]);
 
   const owned = (id: string) => props.pens.some((e) => e.pen.id === id);
-  const left = reading?.pens.filter((p) => owned(p.pen.id) && !state[p.pen.id]) ?? [];
-  const save = async (fits: SheetReading["pens"]) => {
+  const left = reading?.pens.filter((p) => p.doubt !== "no-ink" && owned(p.pen.id) && !state[p.pen.id]) ?? [];
+  /** What nothing is odd about: the others are saved one by one, on purpose. */
+  const sure = left.filter((p) => !p.doubt && p.noWidth !== "no-lines" && p.noWidth !== "too-alike");
+  const unsaved = useRef(props.onUnsaved);
+  unsaved.current = props.onUnsaved;
+  useEffect(() => unsaved.current(left.length > 0), [left.length]);
+  const save = async (fits: PenReading[]) => {
+    props.keepFocus();
     const failed = await props.onSave(fits);
     if (!failed) setState((s) => ({ ...s, ...Object.fromEntries(fits.map((f) => [f.pen.id, "saved" as const])) }));
     setMessage(failed || `Saved ${fits.map((f) => f.pen.name).join(", ")}. A pen already on the page keeps its old colours until you update it from the library.`);
@@ -314,7 +345,27 @@ export function ReadScan(props: {
         <>
           {jpeg && <p className="hint">This is a JPEG, which blurs fine lines a little. PNG or TIFF measures better.</p>}
           <p className="scan-next" role="status">
-            {error ?? next} {corners.length > 0 && <button onClick={() => start([])}>Start again</button>}
+            {error ?? next}{" "}
+            {corners.length > 0 ? (
+              <button
+                onClick={() => {
+                  props.keepFocus();
+                  start([]);
+                }}
+              >
+                Start again
+              </button>
+            ) : (
+              <button
+                title="Puts all four corners about where they should be. Then drag them, or use Tab and the arrow keys."
+                onClick={() => {
+                  props.keepFocus();
+                  start(guessCorners(scan, sheet));
+                }}
+              >
+                Place them for me
+              </button>
+            )}
           </p>
           <ScanPicture scan={scan} sheet={sheet} corners={corners} onMove={start} />
         </>
@@ -349,10 +400,10 @@ export function ReadScan(props: {
         </div>
       )}
       <p className="pens-status" role="status">
-        {message}
+        {props.leaving ? "These measurements aren't saved yet. Leave anyway?" : message}
       </p>
       <div className="pens-foot">
-        {left.length > 1 && <button onClick={() => void save(left)}>Save all {left.length}</button>}
+        {sure.length > 1 && <button onClick={() => void save(sure)}>{sure.length === left.length ? `Save all ${sure.length}` : `Save the ${sure.length} clear ones`}</button>}
         {props.back}
       </div>
     </>

@@ -1,4 +1,4 @@
-import { fitPen, parseColor, readTip, type ChiselTip, type Ink, type MeasuredPen } from "@plotlab/engine";
+import { fitPen, otherColour, parseColor, readTip, type ChiselTip, type Ink, type MeasuredPen } from "@plotlab/engine";
 import { withTip } from "./ChiselTip.tsx";
 import type { PenEntry, Swatch } from "./storage/index.ts";
 
@@ -41,6 +41,14 @@ export function measuredOf(e: PenEntry): MeasuredPen | undefined {
   if (!solid) return undefined;
   const lines = e.swatches.filter((s) => s.source === "measured" && s.mark === "lines" && s.paper === solid.paper).map((s) => ({ spacingMm: s.spacingMm!, color: s.color }));
   return fitPen({ paper: solid.paper, paperColor: solid.paperColor!, solid: solid.color, lines }).measured;
+}
+
+/** The pen was edited until its scan can hardly be of it any more: another colour, or half or twice the width. */
+export function scanLooksOld(e: PenEntry): boolean {
+  const m = measuredOf(e);
+  if (!m) return false;
+  const k = (m.widthMm ?? e.pen.widthMm) / e.pen.widthMm;
+  return otherColour(m.solid, solidColor(e)) || k > 2 || k < 0.5;
 }
 
 const measuredSwatches = (penId: string, m: MeasuredPen): Swatch[] => {
@@ -214,19 +222,20 @@ function readEntry(v: unknown, i: number): PenEntry {
   };
 }
 
-/** What to store to bring `theirs` in: new pens, and those edited later than ours. */
+/** What to store to bring `theirs` in: new pens, and those edited later than ours. Our scans on papers theirs lacks are kept. */
 export function mergePens(ours: PenEntry[], theirs: PenEntry[]): { put: PenEntry[]; added: number; updated: number; kept: number } {
-  const have = new Map(ours.map((e) => [e.pen.id, e.pen.updatedAt]));
+  const have = new Map(ours.map((e) => [e.pen.id, e]));
   const out = { put: [] as PenEntry[], added: 0, updated: 0, kept: 0 };
   for (const e of theirs) {
     const mine = have.get(e.pen.id);
-    if (mine !== undefined && mine >= e.pen.updatedAt) {
+    if (mine !== undefined && mine.pen.updatedAt >= e.pen.updatedAt) {
       out.kept++;
       continue;
     }
     if (mine === undefined) out.added++;
     else out.updated++;
-    out.put.push(e);
+    const scans = mine?.swatches.filter((s) => s.source === "measured" && !e.swatches.some(measuredOn(s.paper))) ?? [];
+    out.put.push(scans.length ? { ...e, swatches: [...e.swatches, ...scans] } : e);
   }
   return out;
 }

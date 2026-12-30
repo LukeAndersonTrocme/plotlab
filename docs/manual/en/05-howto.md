@@ -177,7 +177,8 @@ your pens really do.
 2. Plot it at full size, on that paper, and let it dry.
 3. Scan it in colour, at 300 dpi or more, as PNG or TIFF. Switch off the scanner's automatic
    corrections. A phone photo won't do: its light is uneven.
-4. Back in the library, click **Read a scan**, choose the sheet and open the scan. Click the
+4. Back in the library, click **Read a scan**, choose the sheet by the code printed under its
+   paper name, and open the scan. Click the
    middle of the four corner crosses in the order asked, starting beside the paper's name. The
    boxes should land inside the patches; if they don't, drag a corner.
 5. For each pen you see its colour, the width it drew, and a check: the patch at 1.2 mm is
@@ -189,9 +190,11 @@ your pens really do.
 *Close*, *a little off* and *off* compare the predicted patch with the scanned one. If a pen is
 off by line width, plotlab predicts it from the patches on either side instead, when that comes
 closer. Scanning the same pen on the same paper again replaces the earlier scan, and **Forget**
-removes it. If you change a page pen's colour, width or tip, its scan no longer applies and is
+removes it. A pen whose ink is missing, or far from the colour in your library, is pointed out
+and left out of **Save all**. If you change a page pen's colour, width or tip, its scan no longer applies and is
 dropped from the page. Scans compare pens with each other; they don't give exact colours, since
-every scanner sees colour its own way. Chisel pens can't be on a sheet.
+every scanner sees colour its own way. Use the same scanner and the same file type for all of
+them. Chisel pens can't be on a sheet.
 
 The sheet has to be read in the browser that made it, which remembers the last 20.
 

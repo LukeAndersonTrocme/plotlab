@@ -25,6 +25,8 @@ export interface SheetRow {
 /** Kept after the sheet is made: it says where a scan's patches are. */
 export interface SwatchSheet {
   id: string;
+  /** Printed on the sheet, to tell sheets alike apart. */
+  code: string;
   /** The paper's name. */
   paper: string;
   /** YYYY-MM-DD. */
@@ -59,11 +61,12 @@ function writerFirst(pens: SheetPen[]): SheetPen[] {
   return [writer, ...pens.filter((p) => p !== writer)];
 }
 
-/** As many sheets as the pens need. `id` names the batch. */
-export function swatchSheets(v: { id: string; pens: SheetPen[]; paper: string; date: string; page: Paper }): SwatchSheet[] {
+/** As many sheets as the pens need. `id` names the batch, and `code` is what the paper says. */
+export function swatchSheets(v: { id: string; code: string; pens: SheetPen[]; paper: string; date: string; page: Paper }): SwatchSheet[] {
   const sheets = Math.ceil(v.pens.length / PENS_PER_SHEET);
   return Array.from({ length: sheets }, (_, n) => ({
     id: `${v.id}-${n + 1}`,
+    code: sheets > 1 ? `${v.code}-${n + 1}` : v.code,
     paper: v.paper,
     date: v.date,
     page: v.page,
@@ -84,14 +87,31 @@ export function swatchSheets(v: { id: string; pens: SheetPen[]; paper: string; d
   }));
 }
 
-/** Lines across a patch, back and forth, kept inside it by half the pen's width. The measured middle starts halfway between two of them. */
-function patchLines([x, y]: Position, spacingMm: number, widthMm: number): Position[][] {
-  const inset = Math.min(PATCH / 2, widthMm / 2), first = (PATCH - CROP) / 2 + spacingMm / 2, out: Position[][] = [];
-  for (let d = first - Math.floor((first - inset) / spacingMm + 1e-9) * spacingMm; d <= PATCH - inset + 1e-9; d += spacingMm) {
+/** How far a wide pen's outer lines may reach past a patch: rows are 4 mm apart. */
+const OVERHANG = 1.5;
+
+const across = ([x, y]: Position, downs: number[], widthMm: number): Position[][] => {
+  const inset = Math.min(PATCH / 2, widthMm / 2);
+  return downs.map((d, i) => {
     const line: Position[] = [[x + inset, y + d], [x + PATCH - inset, y + d]];
-    out.push(out.length % 2 ? line.reverse() : line);
-  }
-  return out;
+    return i % 2 ? line.reverse() : line;
+  });
+};
+
+/**
+ * Lines across a patch, back and forth. The measured middle starts halfway between two of them,
+ * and the pattern goes on around it, so a crop that is a little off still holds the same share of ink.
+ */
+function hatchLines(at: Position, spacingMm: number, widthMm: number): Position[][] {
+  const edge = Math.min(PATCH / 2, Math.max(0, widthMm / 2 - OVERHANG)), first = (PATCH - CROP) / 2 + spacingMm / 2, downs: number[] = [];
+  for (let d = first - Math.floor((first - edge) / spacingMm + 1e-9) * spacingMm; d <= PATCH - edge + 1e-9; d += spacingMm) downs.push(d);
+  return across(at, downs, widthMm);
+}
+
+/** Lines at most half a pen width apart, from edge to edge. */
+function solidLines(at: Position, widthMm: number): Position[][] {
+  const edge = Math.min(PATCH / 2, widthMm / 2), room = PATCH - 2 * edge, n = Math.ceil(room / (widthMm / 2) - 1e-9);
+  return across(at, Array.from({ length: n + 1 }, (_, i) => edge + (n ? (i / n) * room : 0)), widthMm);
 }
 
 const HEADINGS = ["SOLID", ...SHEET_SPACINGS_MM.map(String), "BARE"];
@@ -103,13 +123,13 @@ export function sheetPlot(s: SwatchSheet): Plot {
   const words = [
     ...s.marks.flatMap(cross),
     ...strokeText(s.paper, LEFT + 8, TOP - 3, 3.5, 100),
-    ...strokeText(`${s.date}${s.sheets > 1 ? `  ${s.sheet}/${s.sheets}` : ""}`, LEFT + 8, TOP + 3, 3),
+    ...strokeText(`${s.date}  sheet ${s.code}`, LEFT + 8, TOP + 3, 3),
     ...HEADINGS.flatMap((h, k) => strokeText(h, FIRST_PATCH + k * (PATCH + GAP), FIRST_ROW - 5, 3)),
     ...s.rows.flatMap((r) => [...strokeText(r.pen.name, LEFT, r.solid[1] + 3, 3, width), ...strokeText(`${r.pen.widthMm} mm`, LEFT, r.solid[1] + 9, 2.5, width)]),
   ];
   const layers = s.rows.map((r, i): PlotLayer => {
     const ink: Ink = { id: `pen-${i + 1}`, name: r.pen.name, color: r.pen.color, mix: "multiply", widthMm: r.pen.widthMm };
-    const paths = [...patchLines(r.solid, r.pen.widthMm / 2, r.pen.widthMm), ...r.lines.flatMap((l) => patchLines(l.at, l.spacingMm, r.pen.widthMm))];
+    const paths = [...solidLines(r.solid, r.pen.widthMm), ...r.lines.flatMap((l) => hatchLines(l.at, l.spacingMm, r.pen.widthMm))];
     return { id: ink.id, name: ink.name, ink, paths: i === 0 ? [...words, ...paths] : paths };
   });
   return { kind: "plot", paper: s.page, layers, ordered: true };

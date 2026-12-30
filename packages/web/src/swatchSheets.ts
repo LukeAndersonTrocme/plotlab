@@ -13,7 +13,7 @@ const KEY = "plotlab:swatch-sheets", MOST = 20;
 export function recentSheets(ls: KeyValue | undefined): SwatchSheet[] {
   try {
     const all: unknown = JSON.parse(ls?.getItem(KEY) ?? "[]");
-    return Array.isArray(all) ? all.filter((s): s is SwatchSheet => Array.isArray(s?.marks) && s.marks.length === 4 && Array.isArray(s.rows) && s.rows.length > 0 && typeof s.id === "string") : [];
+    return Array.isArray(all) ? all.filter((s): s is SwatchSheet => Array.isArray(s?.marks) && s.marks.length === 4 && Array.isArray(s.rows) && s.rows.length > 0 && typeof s.id === "string" && typeof s.code === "string") : [];
   } catch {
     return [];
   }
@@ -36,7 +36,7 @@ export const sheetPen = (e: PenEntry): SheetPen => ({ id: e.pen.id, name: e.pen.
 export const isoDate = (d: Date): string => [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
 
 export const makeSheets = (pens: PenEntry[], paper: string, page: Paper, now: Date): SwatchSheet[] =>
-  swatchSheets({ id: String(now.getTime()), pens: pens.map(sheetPen), paper: paper.trim(), date: isoDate(now), page });
+  swatchSheets({ id: String(now.getTime()), code: Math.floor(now.getTime() / 1000).toString(36).slice(-4).toUpperCase(), pens: pens.map(sheetPen), paper: paper.trim(), date: isoDate(now), page });
 
 /** The formats this machine takes, its own first. */
 export const sheetFormats = (machine: string): ExportFormat[] => exportFormats({ kind: "plotter" }, exportDevice(builtinMachines[machine]));

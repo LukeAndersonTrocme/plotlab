@@ -4,7 +4,7 @@ import { NEW_TIP } from "./ChiselTip.tsx";
 import { ColourField } from "./ColourField.tsx";
 import { download } from "./download.ts";
 import { trapTab } from "./keys.ts";
-import { editPen, forgetMeasurement, measuredOf, mergePens, newPenEntry, parsePenFile, parseWidthMm, penFile, solidColor, withMeasurement } from "./penLibrary.ts";
+import { editPen, forgetMeasurement, measuredOf, mergePens, newPenEntry, parsePenFile, parseWidthMm, penFile, scanLooksOld, solidColor, withMeasurement } from "./penLibrary.ts";
 import type { PenEntry } from "./storage/index.ts";
 import { MakeSheet, ReadScan } from "./SwatchSheetViews.tsx";
 
@@ -97,9 +97,10 @@ function PenRow(props: { entry: PenEntry; onPage: boolean; onEdit: (v: Parameter
           <span className="pen-measured">
             Measured on {measured.paper || "paper"}: <span className="pen-swatch" style={{ background: measured.solid }} />
             {measured.widthMm !== undefined && ` ${measured.widthMm.toFixed(2)} mm wide`}{" "}
-            <button className="link" title="Go back to the typed colour and width. Drawings that already use the scan keep it." onClick={() => props.onForget(measured.paper)}>
+            <button className="link" title="Remove this scan from the library. Drawings that already use it keep it." onClick={() => props.onForget(measured.paper)}>
               Forget
             </button>
+            {scanLooksOld(props.entry) && <span className="hint warn"> This scan doesn't look like the pen as it is now. Forget it, or scan the pen again.</span>}
           </span>
         )}
       </div>
@@ -157,7 +158,13 @@ export function PenLibraryDialog(props: {
     };
   }, []);
 
+  /** Measurements that would be lost; leaving them takes a second try. */
+  const unsaved = useRef(false);
+  const [leaving, setLeaving] = useState(false);
   const show = (v: typeof view) => {
+    if (unsaved.current && !leaving) return setLeaving(true);
+    unsaved.current = false;
+    setLeaving(false);
     // The button used goes away with its screen: keep the focus in here. Leaving a field saves it.
     dialog.current?.focus();
     setMessage("");
@@ -203,8 +210,8 @@ export function PenLibraryDialog(props: {
       return;
     }
     if (e.key !== "Tab") return;
-    const items = [...(dialog.current?.querySelectorAll<HTMLElement>("button:not(:disabled), input:not(:disabled):not([hidden]), select, [tabindex='0']") ?? [])];
-    const active = document.activeElement instanceof HTMLElement && items.includes(document.activeElement) ? document.activeElement : null;
+    const items = [...(dialog.current?.querySelectorAll<HTMLElement | SVGElement>("button:not(:disabled), input:not(:disabled):not([hidden]), select, [tabindex='0']") ?? [])];
+    const active = items.find((i) => i === document.activeElement) ?? null;
     const next = trapTab(items, active, e.shiftKey);
     if (!next) return;
     e.preventDefault();
@@ -213,7 +220,7 @@ export function PenLibraryDialog(props: {
 
   const back = (
     <button className="pens-done" onClick={() => show("pens")}>
-      Back to pens
+      {leaving ? "Leave without saving" : "Back to pens"}
     </button>
   );
   if (view !== "pens")
@@ -238,6 +245,12 @@ export function PenLibraryDialog(props: {
                   return e instanceof Error ? e.message : String(e);
                 }
               }}
+              onUnsaved={(u) => {
+                unsaved.current = u;
+                setLeaving(false);
+              }}
+              leaving={leaving}
+              keepFocus={keepFocus}
               back={back}
             />
           )}

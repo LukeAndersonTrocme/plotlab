@@ -246,5 +246,5 @@ export async function compareMethods(recipe: Recipe, library: PenEntry[], fits: 
   const step = recipe.steps[at]!, n = Number(step.params.penCount);
   const names = async (q: PenRequest) => (await rank(step.id, q, n)).ids.map((id) => library.find((e) => e.pen.id === id)?.pen.name ?? id).join(", ") || "no pens";
   const a = await names(byWidth), b = await names(between);
-  return a === b ? `For the open picture Suggest picks the same pens either way: ${a}.` : `For the open picture the choice matters: Suggest picks ${a} by line width, and ${b} between the swatches.`;
+  return a === b ? `With these scans, Suggest would pick the same pens for the open picture either way: ${a}.` : `For the open picture the choice matters. With these scans, Suggest would pick ${a} by line width, and ${b} between the swatches.`;
 }
