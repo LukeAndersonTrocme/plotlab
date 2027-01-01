@@ -1,4 +1,4 @@
-import type { Paper, Plot, Recipe, TargetKind } from "@plotlab/engine";
+import type { Paper, Plot, Recipe, RecipeStep, TargetKind } from "@plotlab/engine";
 import { budgetCheck, builtinMachines, type PlotEstimate } from "@plotlab/machines";
 import { PAPERS } from "./defaults.ts";
 
@@ -86,23 +86,40 @@ export const fmtMetres = (mm: number) => `${(mm / 1000).toFixed(1)} m`;
 
 export interface EstimateDetails {
   time: string;
-  /** The plot isn't ordered yet, so the time is for traced order. */
-  traced: boolean;
+  /** The plot isn't ordered yet, so the time is for traced order: what to do about it. */
+  traced: string | null;
   penChanges: number;
   drawn: string;
   travel: string;
   budget: { over: boolean; message: string } | null;
 }
 
+/**
+ * Why a plot's strokes are still in traced order, and what to do about it: Stroke order is
+ * missing, switched off or waiting for its Run, here or in another drawing on the page.
+ * For a plot that isn't `ordered`; `ran` is the last run's steps in this drawing. The caller
+ * adds what it's good for.
+ */
+export function tracedNote(r: Recipe, ran: ReadonlyArray<{ id: string }> = []): string {
+  const orderOf = (steps: RecipeStep[]) => steps.find((s) => s.step === "order");
+  const here = orderOf(r.steps);
+  if (!here) return "Traced order: add Stroke order in Design";
+  if (here.enabled === false) return "Traced order: Stroke order is switched off. Switch it on in Design";
+  const other = r.drawings?.find((d) => d.chain && !d.hidden && !orderOf(d.chain.steps));
+  if (other) return `Traced order: add Stroke order to “${other.name}” in Design`;
+  if (ran.some((s) => s.id === here.id)) return "Traced order: Stroke order hasn't run yet in another drawing. Open that drawing in Design and press Run stroke order";
+  return "Traced order: Stroke order hasn't run yet. Press Run stroke order in Design";
+}
+
 /** What the setup chip's info popover shows; null unless a plotter has a plot and an estimate. */
-export function estimateDetails(r: Recipe, plot: Plot | null, estimate: PlotEstimate | null): EstimateDetails | null {
+export function estimateDetails(r: Recipe, plot: Plot | null, estimate: PlotEstimate | null, ran: ReadonlyArray<{ id: string }> = []): EstimateDetails | null {
   if (r.target.kind !== "plotter" || !plot || !estimate) return null;
   const sum = (k: "drawLengthMm" | "travelLengthMm") => estimate.passes.reduce((t, p) => t + p[k], 0);
   const budgetMin = r.target.budgetMin;
   const check = budgetMin ? budgetCheck(estimate, budgetMin) : null;
   return {
     time: `~${fmtTime(estimate.totalS)}`,
-    traced: !plot.ordered,
+    traced: plot.ordered ? null : tracedNote(r, ran),
     penChanges: estimate.penChanges,
     drawn: fmtMetres(sum("drawLengthMm")),
     travel: fmtMetres(sum("travelLengthMm")),

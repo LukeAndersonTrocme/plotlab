@@ -55,6 +55,15 @@ describe("strip boxes", () => {
     expect(boxes.map((b) => b.status)).toEqual(["ran", "ran", "ran", "waiting"]);
   });
 
+  it("a waiting step says it hasn't run; only Stroke order, its lines already there, says traced order", () => {
+    const note = (steps: string[], run: { steps: { id: string }[]; staleIds: string[] }) => stripBoxes(recipe(steps), reg, run).map((b) => b.note);
+    expect(note(["threshold", "centerline", "order"], { ...ran("threshold", "centerline"), staleIds: ["order"] })).toEqual([null, null, null, "Not run yet: traced order"]);
+    expect(note(["cell-dither"], { ...ran(), staleIds: ["cell-dither"] })).toEqual([null, "Not run yet"]);
+    // Stroke order behind a step that hasn't run has no lines to show yet.
+    expect(note(["reaction", "threshold", "centerline", "order"], { ...ran(), staleIds: ["reaction"] })).toEqual([null, ...Array(4).fill("Not run yet")]);
+    expect(note(["tone"], ran("tone"))).toEqual([null, null]);
+  });
+
   it("steps not reached (an error earlier) are not shown as up to date", () => {
     const boxes = stripBoxes(recipe(["threshold", "centerline", "order"]), reg, ran("threshold"));
     expect(boxes.map((b) => b.status)).toEqual(["ran", "ran", "none", "none"]);

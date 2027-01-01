@@ -36,7 +36,7 @@ export const stepIcon = (step: string) => ICONS[step] ?? "•";
 
 /**
  * ran: shows its own output. off: switched off, shows what passes through. waiting: an
- * on-demand step that hasn't run (or a step after one), shows traced order. none: not
+ * on-demand step that hasn't run (or a step after one), shows what reaches it. none: not
  * reached (an error earlier).
  */
 export type BoxStatus = "ran" | "off" | "waiting" | "none";
@@ -52,6 +52,8 @@ export interface StripBox {
   output: StageKind;
   enabled: boolean;
   status: BoxStatus;
+  /** What a waiting box says (`waitingNote`); null for the others. */
+  note: string | null;
   /**
    * Whether the bypass toggle works here, and why not; null for the source (it has none).
    * A stage-changing step can't be switched off, but one that is off can be tried back on.
@@ -108,6 +110,16 @@ export interface StripRun {
   staleIds: readonly string[];
 }
 
+/**
+ * What to say about step `i`, which hasn't run. Stroke order's lines are already there, only
+ * unordered ("traced order"); any other step, or Stroke order behind one, has nothing of its
+ * own to show yet.
+ */
+export function waitingNote(recipe: Recipe, registry: StepRegistry, staleIds: readonly string[], i: number): string {
+  const rs = recipe.steps[i];
+  return rs && staleIds.includes(rs.id) && registry.get(rs.step)?.output === "plot" ? "Not run yet: traced order" : "Not run yet";
+}
+
 export function stripBoxes(recipe: Recipe, registry: StepRegistry, run: StripRun): StripBox[] {
   const ran = new Set(run.steps.map((s) => s.id));
   const staleIds = new Set(run.staleIds);
@@ -115,7 +127,7 @@ export function stripBoxes(recipe: Recipe, registry: StepRegistry, run: StripRun
   const merge = lanes.stack[0] ?? recipe.steps.length;
   const laneAt = (i: number): StripBox["lane"] => (lanes.split === null ? null : i === lanes.split ? "split" : i > lanes.split && i < merge ? "lane" : null);
   const boxes: StripBox[] = [
-    { key: "source", index: -1, title: "Source", icon: SOURCE_ICON, input: recipe.input, output: recipe.input, enabled: true, status: "ran", bypass: null, remove: null, lane: null },
+    { key: "source", index: -1, title: "Source", icon: SOURCE_ICON, input: recipe.input, output: recipe.input, enabled: true, status: "ran", note: null, bypass: null, remove: null, lane: null },
   ];
   /** A stale step has come at or before this place (in the chain as it is now). */
   let waiting = false;
@@ -127,7 +139,7 @@ export function stripBoxes(recipe: Recipe, registry: StepRegistry, run: StripRun
     const enabled = rs.enabled !== false;
     waiting ||= staleIds.has(rs.id);
     const status: BoxStatus = !enabled ? "off" : ran.has(rs.id) ? "ran" : waiting ? "waiting" : "none";
-    boxes.push({ key: rs.id, index, title, icon: stepIcon(rs.step), input, output, enabled, status, bypass: bypassRule(recipe, index, registry), remove: removeCheck(recipe, index, registry), lane: laneAt(index) });
+    boxes.push({ key: rs.id, index, title, icon: stepIcon(rs.step), input, output, enabled, status, note: status === "waiting" ? waitingNote(recipe, registry, run.staleIds, index) : null, bypass: bypassRule(recipe, index, registry), remove: removeCheck(recipe, index, registry), lane: laneAt(index) });
   });
   return boxes;
 }

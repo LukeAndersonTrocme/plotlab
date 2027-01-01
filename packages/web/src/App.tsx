@@ -22,7 +22,7 @@ import { Strip } from "./Strip.tsx";
 import { DrawingsBar } from "./DrawingsBar.tsx";
 import { addCopy, addFresh, addFromCheckpoint } from "./drawings.ts";
 import { addAt, moveToGap, swapAt } from "./gaps.ts";
-import { STACK_KEY, STEP_DRAG, staleThumbKeys, stripBoxes, thumbRenderSide, toggleBypass, type StripBox } from "./strip.ts";
+import { STACK_KEY, STEP_DRAG, staleThumbKeys, stripBoxes, thumbRenderSide, toggleBypass, waitingNote, type StripBox } from "./strip.ts";
 import { isSplit, linkInks, markSplit, splitIntoCmyk, undoSplit, type SplitMark } from "./split.ts";
 import { laneProps } from "./laneProps.ts";
 import { StackPanel } from "./StackPanel.tsx";
@@ -943,9 +943,9 @@ function Editor(props: { hidden: boolean }) {
     ).values(),
   ];
   const stepTitle = (i: number) => registry.get(recipe.steps[i]?.step ?? "")?.title ?? "step";
-  // A switched-off step shows what passes through it; an on-demand step that hasn't run, traced order.
+  // A switched-off step shows what passes through it; an on-demand step that hasn't run, what reaches it.
   const viewNote = (i: number) =>
-    recipe.steps[i]?.enabled === false ? " (switched off: what passes through)" : run.steps.some((x) => x.id === recipe.steps[i]?.id) ? "" : run.staleIds.length ? " (not run yet: traced order)" : "";
+    recipe.steps[i]?.enabled === false ? " (switched off: what passes through)" : run.steps.some((x) => x.id === recipe.steps[i]?.id) ? "" : run.staleIds.length ? ` (${waitingNote(recipe, registry, run.staleIds, i).toLowerCase()})` : "";
   const viewTitle = inspect === "source" ? "the source, as placed on the paper" : typeof inspect === "number" ? `${stepTitle(inspect)} output${viewNote(inspect)}` : null;
   const finalLayers = run.steps.at(-1)?.layers ?? [];
   const notLines = run.rasterLayers.filter((r) => r.color !== null).map((r) => r.name);
@@ -973,7 +973,7 @@ function Editor(props: { hidden: boolean }) {
   const inks = inkCanvas(view, recipe, registry, plot, hidden);
   // One reading of the estimate for the chip, its ⓘ and the notice line's budget.
   const summary = setupSummary(recipe, run.estimate, run.error ? null : plot);
-  const details = estimateDetails(recipe, plot, run.estimate);
+  const details = estimateDetails(recipe, plot, run.estimate, run.steps);
   const mod = modKey(navigator.platform);
   const projectName = sourceName === "sample" ? "Sample picture" : sourceName;
 

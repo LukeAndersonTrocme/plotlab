@@ -146,7 +146,7 @@ function EstimatePop(props: { details: EstimateDetails; strokes: string | null }
         <dt>Time</dt>
         <dd>
           {d.time}
-          {d.traced && <p className="caveat">Traced order: add Stroke order in Design for a better estimate.</p>}
+          {d.traced && <p className="caveat">{d.traced} for a better estimate.</p>}
         </dd>
       </div>
       {props.strokes && (

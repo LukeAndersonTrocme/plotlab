@@ -339,7 +339,7 @@ export function Strip(props: {
                     <span className="name">{b.title}</span>
                     {pinned && <span className="pin-mark" title="Pinned: its settings stay in the sidebar" aria-hidden="true" />}
                   </span>
-                  {b.status === "waiting" && <span className="box-note">Not run yet: traced order</span>}
+                  {b.note && <span className="box-note">{b.note}</span>}
                   {b.status === "off" && <span className="box-note">Switched off</span>}
                   {props.progress && props.progress.index === b.index && (
                     <span className="box-progress" role="progressbar" aria-label={`${b.title}: running`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(props.progress.fraction * 100)}>

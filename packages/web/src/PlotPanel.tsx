@@ -3,7 +3,7 @@ import { FORMAT_LABEL, type ExportFormat, type Plot, type Recipe, type StepRegis
 import { builtinMachines, exportDevice, type PlotEstimate } from "@plotlab/machines";
 import { advance, frameLabel, movePass, orderedPasses, outputFormats, sendState, startPlay, timeRows, type PassBox } from "./plotmode.ts";
 import type { StepInfo } from "./protocol.ts";
-import { estimateDetails, fmtTime } from "./setup.ts";
+import { estimateDetails, fmtTime, tracedNote } from "./setup.ts";
 import type { Live } from "./useLive.ts";
 import { Thumb } from "./Strip.tsx";
 import { ProgressButton } from "./Progress.tsx";
@@ -121,7 +121,7 @@ export function PlotPanel(props: {
                 </p>
               );
             })()}
-            {!plot.ordered && <p className="hint">Traced order: add Stroke order in Design for a shorter, more accurate time.</p>}
+            {!plot.ordered && <p className="hint">{tracedNote(r, props.steps)} for a shorter, more accurate time.</p>}
           </>
         ) : (
           <p className="hint">{props.busy ? "Working out the time…" : plot ? "No time estimate yet." : "No time estimate yet: the recipe has no lines to plot."}</p>

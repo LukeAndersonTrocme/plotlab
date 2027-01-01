@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Plot, Position, Recipe } from "@plotlab/engine";
 import { getMachine, type PlotEstimate } from "@plotlab/machines";
 import { defaultRecipe } from "../src/defaults.ts";
-import { estimateDetails, fitsBed, fmtMetres, fmtTime, maxMarginMm, paperName, parsePaperMm, setupSummary, withPaperSize } from "../src/setup.ts";
+import { estimateDetails, fitsBed, fmtMetres, fmtTime, maxMarginMm, paperName, parsePaperMm, setupSummary, tracedNote, withPaperSize } from "../src/setup.ts";
 
 const recipe = (patch: Partial<Recipe> = {}): Recipe => ({ ...defaultRecipe(), ...patch });
 
@@ -106,7 +106,35 @@ describe("setup chip details", () => {
   it("estimateDetails: time, caveat, pen changes, metres", () => {
     const e = { passes: [{ drawLengthMm: 1000, travelLengthMm: 500 }, { drawLengthMm: 2000, travelLengthMm: 0 }], penChanges: 1, penChangeS: 30, totalS: 754 };
     expect(estimateDetails(recipe(), { ...plotOf([[p]]), ordered: false }, e as unknown as PlotEstimate)).toEqual({
-      time: "~13 min", traced: true, penChanges: 1, drawn: "3.0 m", travel: "0.5 m", budget: null,
+      time: "~13 min", traced: "Traced order: Stroke order hasn't run yet. Press Run stroke order in Design", penChanges: 1, drawn: "3.0 m", travel: "0.5 m", budget: null,
+    });
+  });
+  describe("tracedNote: what to do about strokes still in traced order", () => {
+    const step = (id: string, enabled = true) => ({ id, step: id, version: 1, params: {}, enabled });
+    const chain = (...steps: Recipe["steps"]) => ({ steps, layerInks: {} });
+    it("no Stroke order: add it", () => {
+      expect(tracedNote(recipe({ steps: [step("fill")] }))).toBe("Traced order: add Stroke order in Design");
+    });
+    it("there, but not run yet: run it", () => {
+      expect(tracedNote(recipe({ steps: [step("fill"), step("order")] }))).toBe("Traced order: Stroke order hasn't run yet. Press Run stroke order in Design");
+    });
+    it("there, but switched off: switch it on", () => {
+      expect(tracedNote(recipe({ steps: [step("fill"), step("order", false)] }))).toBe("Traced order: Stroke order is switched off. Switch it on in Design");
+    });
+    it("names the drawing when it's another one that has none", () => {
+      const r = recipe({
+        steps: [step("fill"), step("order")],
+        drawings: [{ id: "d1", name: "Hatching", chain: null }, { id: "d2", name: "Waves", chain: chain(step("fill")) }, { id: "d3", name: "Off", hidden: true, chain: chain(step("fill")) }],
+      });
+      expect(tracedNote(r)).toBe("Traced order: add Stroke order to “Waves” in Design");
+    });
+    it("this drawing's has run and another's hasn't: there is no Run button here, so it says where", () => {
+      const r = recipe({
+        steps: [step("fill"), step("order")],
+        drawings: [{ id: "d1", name: "Hatching", chain: null }, { id: "d2", name: "Waves", chain: chain(step("fill"), step("order")) }],
+      });
+      expect(tracedNote(r, [{ id: "fill" }])).toBe("Traced order: Stroke order hasn't run yet. Press Run stroke order in Design");
+      expect(tracedNote(r, [{ id: "fill" }, { id: "order" }])).toBe("Traced order: Stroke order hasn't run yet in another drawing. Open that drawing in Design and press Run stroke order");
     });
   });
   it("estimateDetails: budget message when the target has one, over or within", () => {
