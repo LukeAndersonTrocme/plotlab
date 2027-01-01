@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { exportFormats, FORMAT_LABEL, type ExportFormat, type Recipe } from "@plotlab/engine";
 import { builtinMachines, exportDevice } from "@plotlab/machines";
 import { createRegistry } from "@plotlab/steps";
@@ -34,6 +34,10 @@ const itemText = (it: BatchItem) => {
  * "Apply to several images": makes the recipe as it is now for a pile of images and downloads
  * one zip. Not modal: the editor stays usable. The runner lives in its own worker; closing the
  * panel while it runs (not offered) or unmounting it cancels.
+ *
+ * The keyboard focus comes in on open and goes back on close, but Tab isn't trapped. Start, Cancel
+ * and the end of a batch replace the buttons: the focus moves on to the new one, but only if it was
+ * in the panel, so a batch that ends while you work in the editor doesn't take it away.
  */
 export function BatchPanel(props: { recipe: Recipe; onClose: () => void }) {
   const { recipe } = props;
@@ -42,6 +46,26 @@ export function BatchPanel(props: { recipe: Recipe; onClose: () => void }) {
   const [chosen, setChosen] = useState<ExportFormat | null>(null);
   const [state, setState] = useState<BatchState>(IDLE_BATCH);
   const runner = useRef<BatchRunner | null>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const choose = useRef<HTMLButtonElement>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
+  const close = useRef<HTMLButtonElement>(null);
+  /** The focus was in the panel just before the phase changed; noted then, as the focused button is gone afterwards. */
+  const hadFocus = useRef(false);
+
+  useEffect(() => {
+    const back = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    choose.current?.focus();
+    return () => {
+      if (back?.isConnected) back.focus();
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!hadFocus.current) return;
+    hadFocus.current = false;
+    (state.phase === "running" ? cancel : close).current?.focus();
+  }, [state.phase]);
 
   // Unmounting cancels. The runner is made on Start, so StrictMode's extra cleanup finds none.
   useEffect(
@@ -69,7 +93,10 @@ export function BatchPanel(props: { recipe: Recipe; onClose: () => void }) {
 
   const start = () => {
     runner.current?.dispose();
+    let phase: BatchState["phase"] = "idle";
     const r = new BatchRunner((s) => {
+      if (s.phase !== phase) hadFocus.current = !!panel.current?.contains(document.activeElement);
+      phase = s.phase;
       setState(s);
       if (s.phase === "done") save(s.result);
     });
@@ -84,13 +111,15 @@ export function BatchPanel(props: { recipe: Recipe; onClose: () => void }) {
   const item = state.current !== null ? state.items[state.current] : undefined;
 
   return (
-    <div className="batch-panel" role="dialog" aria-modal="false" aria-label="Apply to several images">
+    <div ref={panel} className="batch-panel" role="dialog" aria-modal="false" aria-label="Apply to several images">
       <h2>Apply to several images</h2>
 
       {!running && !finished && (
         <>
           <div className="batch-row">
-            <button onClick={(e) => (e.currentTarget.nextElementSibling as HTMLInputElement).click()}>Choose images…</button>
+            <button ref={choose} onClick={(e) => (e.currentTarget.nextElementSibling as HTMLInputElement).click()}>
+              Choose images…
+            </button>
             <input type="file" multiple accept={BATCH_ACCEPT} className="batch-files" hidden onChange={(e) => (pick(e.target.files), (e.target.value = ""))} />
             {CAN_PICK_FOLDER && (
               <>
@@ -147,7 +176,7 @@ export function BatchPanel(props: { recipe: Recipe; onClose: () => void }) {
             ))}
           </ul>
           <div className="batch-row batch-actions">
-            <button title="Stop. Nothing is saved." onClick={() => runner.current?.cancel()}>
+            <button ref={cancel} title="Stop. Nothing is saved." onClick={() => runner.current?.cancel()}>
               Cancel
             </button>
           </div>
@@ -186,7 +215,7 @@ export function BatchPanel(props: { recipe: Recipe; onClose: () => void }) {
               Save again
             </button>
           )}
-          <button className="primary" onClick={props.onClose}>
+          <button ref={close} className="primary" onClick={props.onClose}>
             Close
           </button>
         </div>
