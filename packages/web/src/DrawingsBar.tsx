@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import type { Recipe } from "@plotlab/engine";
+import type { Mask, Recipe } from "@plotlab/engine";
 import { checkpointLabel, listForProject } from "./checkpoints.ts";
 import { CheckpointThumb } from "./CheckpointSidebar.tsx";
+import { MaskMenu } from "./MaskMenu.tsx";
 import { Popover } from "./Popover.tsx";
 import type { Checkpoint, ProjectStore } from "./storage/index.ts";
 
 /**
  * The page's drawings (ADR 0021), over the recipe strip: one tab per drawing, whose steps the
- * strip shows, and "Add a drawing". With one drawing there is only the button.
+ * strip shows, and "Add a drawing". With one drawing there are only the buttons.
  */
 export function DrawingsBar(props: {
   recipe: Recipe;
@@ -18,6 +19,7 @@ export function DrawingsBar(props: {
   onRename: (id: string, name: string) => void;
   onRemove: (id: string) => void;
   onAdd: (from: "fresh" | "copy" | Checkpoint) => void;
+  onMask: (mask: Mask | null, drag: boolean) => void;
 }) {
   const drawings = props.recipe.drawings;
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -80,6 +82,7 @@ export function DrawingsBar(props: {
           </span>
         );
       })}
+      <MaskMenu key={drawings?.find((d) => d.chain === null)?.id ?? ""} recipe={props.recipe} ready={props.ready} onChange={props.onMask} />
       <button ref={add} className="drawing-add" disabled={!props.ready} aria-haspopup="dialog" aria-expanded={adding} title="Keep this drawing as it is and draw another on the same page, with its own steps" onClick={() => setAdding(!adding)}>
         + Add a drawing
       </button>

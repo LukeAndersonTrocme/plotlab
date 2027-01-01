@@ -13,7 +13,7 @@ const frame = { xMm: 0, yMm: 0, widthMm: 10, heightMm: 10 };
 const image = (width: number): Image => ({ kind: "image", width, height: 1, channels: 1, data: new Float32Array(width), frame });
 const picture = (recipe: Recipe = r): PlacedPicture => ({
   sourceKey: "k", placement: placementKey(recipe), scale: 0.25,
-  full: { data: image(4), key: "full", warnings: [] }, preview: { data: image(2), key: "small", warnings: [], preview: true },
+  full: { data: image(4), key: "full", frame: { xMm: 0, yMm: 0, widthMm: 1, heightMm: 1 }, warnings: [] }, preview: { data: image(2), key: "small", frame: { xMm: 0, yMm: 0, widthMm: 1, heightMm: 1 }, warnings: [], preview: true },
 });
 const view = (name: string, step = "threshold"): InspectView => ({ kind: "image", index: 0, step, rasters: [{ id: "image", name, color: null, mix: "normal", frame, png: new Blob() }], plot: null });
 const at = (k: number): Recipe => ({ ...r, title: `position ${k}` }) as Recipe;

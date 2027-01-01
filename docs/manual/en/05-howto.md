@@ -102,6 +102,26 @@ drawing off the page and out of exports, and **×** removes it (Back undoes it).
 - In **Plot**, each drawing is its own pass. Change the order there.
 - A pen can't cover what's under it: where drawings cross, both show.
 
+## Keep a drawing to part of the page
+
+**Mask**, above the recipe strip, says where the drawing you're working on goes:
+
+- **Everywhere:** no mask.
+- **Fade:** the drawing stays on one side and thins out towards the other. Pick the side with an
+  arrow or an angle; **Middle of the fade** moves it, and **Softness** sets how wide it is (0 is
+  a clean cut).
+- **By tone:** only the dark parts of the picture, or only the light ones.
+- **Opposite:** everywhere another drawing's mask leaves out. It follows when you change that mask.
+
+To change from dots to hatching across a picture: give the dots a **Fade**, press **+ Add a
+drawing**, build the hatching, then set its mask to **Opposite**.
+
+A pen can't draw at half strength, so a fade draws fewer marks: each line ends at its own place,
+and a dot is drawn whole or not at all. The mask comes after the steps, so a slow step doesn't
+run again when you change it, and a step's own picture in the strip shows it without the mask.
+In a digital image that ends in cells or dots instead of lines, the mask cuts half-way instead of
+fading.
+
 ## Split into four inks
 
 ![Four inks, Independent: one lane per ink, Four panels on the canvas, and the Stack card.](img/cmyk-lanes.png)

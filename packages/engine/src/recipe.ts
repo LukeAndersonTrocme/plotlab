@@ -2,6 +2,7 @@ import { readMeasured } from "./cellmap/measured.ts";
 import { readTip } from "./chisel.ts";
 import type { Drawing } from "./drawings.ts";
 import { DEFAULT_LAYOUT, type Layout } from "./layout.ts";
+import { readMask, type Mask } from "./mask.ts";
 import { resolveParams } from "./params.ts";
 import { stageAfter, stageMismatch, stageOf } from "./stages.ts";
 import { TARGET_KINDS, type PassOrder, type Target } from "./project.ts";
@@ -9,7 +10,7 @@ import type { StepRegistry } from "./step.ts";
 import type { Ink, Paper, StageKind } from "./types.ts";
 
 /** Bump when the recipe envelope changes shape. Add an upgrader to `UPGRADERS`. */
-export const RECIPE_SCHEMA_VERSION = 7;
+export const RECIPE_SCHEMA_VERSION = 8;
 
 export interface RecipeStep {
   /**
@@ -73,6 +74,8 @@ export interface Recipe {
   preset?: string;
   edited?: boolean;
   steps: RecipeStep[];
+  /** Where on the page the drawing goes (ADR 0022). Absent: everywhere. */
+  mask?: Mask;
   /**
    * All the drawings on the page, when there is more than one (ADR 0021). Exactly one has no
    * chain of its own: the one being worked on, whose steps are `steps` above.
@@ -138,7 +141,7 @@ export function withStepIds<S extends { step: string; id?: unknown }>(steps: S[]
  * angles, switched off; v4 → v5 only lets a pen name its library pen;
  * v5 → v6 only lets a pen carry its measurement; v6 → v7 only lets a page hold several drawings.
  */
-const SILENT_UPGRADES = new Set([2, 3, 4, 5, 6]);
+const SILENT_UPGRADES = new Set([2, 3, 4, 5, 6, 7]);
 
 const UPGRADERS: Record<number, (r: Raw) => Raw> = {
   // v1 → v2: pens become inks; the plot step's margin moves to the project layout and
@@ -174,6 +177,8 @@ const UPGRADERS: Record<number, (r: Raw) => Raw> = {
   5: (r) => ({ ...r, schemaVersion: 6 }),
   // v6 → v7: a page may hold several `drawings`. None did before.
   6: (r) => ({ ...r, schemaVersion: 7 }),
+  // v7 → v8: a drawing may have a mask (ADR 0022).
+  7: (r) => ({ ...r, schemaVersion: 8 }),
 };
 
 function readTarget(v: unknown, errors: RecipeWarning[], warnings: RecipeWarning[]): Target {
@@ -353,6 +358,7 @@ export function loadRecipe(raw: unknown, registry: StepRegistry): { recipe: Reci
     steps.push(out);
   });
 
+  const mask = readMask(r.mask, (message) => warnings.push({ index: -1, message }));
   const drawings = readDrawings(r, registry, errors, warnings);
   if (errors.length) throw new RecipeError("invalid recipe", errors);
   return {
@@ -372,6 +378,7 @@ export function loadRecipe(raw: unknown, registry: StepRegistry): { recipe: Reci
       ...(typeof r.preset === "string" && r.preset && { preset: r.preset }),
       ...(typeof r.edited === "boolean" && { edited: r.edited }),
       steps,
+      ...(mask && { mask }),
       ...(drawings && { drawings }),
     },
     warnings,
@@ -396,10 +403,10 @@ function readDrawings(r: Raw, registry: StepRegistry, errors: RecipeWarning[], w
     const { drawings: _d, ...page } = r;
     let chain: Drawing["chain"] = { steps: [], layerInks: {} };
     try {
-      const own = loadRecipe({ ...page, passOrder: "light-to-dark", steps: c.steps, layerInks: c.layerInks, screenAngles: c.screenAngles }, registry);
-      chain = { steps: own.recipe.steps, layerInks: own.recipe.layerInks, screenAngles: own.recipe.screenAngles };
+      const own = loadRecipe({ ...page, passOrder: "light-to-dark", steps: c.steps, layerInks: c.layerInks, screenAngles: c.screenAngles, mask: c.mask }, registry);
+      chain = { steps: own.recipe.steps, layerInks: own.recipe.layerInks, screenAngles: own.recipe.screenAngles, ...(own.recipe.mask && { mask: own.recipe.mask }) };
       // Index -1: a step's place in another drawing means nothing in this one.
-      for (const w of own.warnings) if (w.index >= 0 || /^layer "/.test(w.message)) warnings.push({ index: -1, message: `${name}: ${w.message}` });
+      for (const w of own.warnings) if (w.index >= 0 || /^(layer "|(the )?mask)/.test(w.message)) warnings.push({ index: -1, message: `${name}: ${w.message}` });
     } catch (e) {
       const issues = e instanceof RecipeError && e.issues.length ? e.issues.map((x) => x.message) : [e instanceof Error ? e.message : String(e)];
       for (const m of issues) errors.push({ index: -1, message: `${name}: ${m}` });

@@ -30,7 +30,7 @@ const marks = (id: number, name: string) => result(id, name, true);
 const full = (id: number, name: string) => result(id, name, false);
 const placed = (id: number, recipe: Recipe = r): FromWorker => ({
   type: "placed", id, sourceKey: "k", placement: placementKey(recipe), scale: 1,
-  full: { data: image(), key: "full", warnings: [] }, preview: { data: image(), key: "small", warnings: [] },
+  full: { data: image(), key: "full", frame: { xMm: 0, yMm: 0, widthMm: 1, heightMm: 1 }, warnings: [] }, preview: { data: image(), key: "small", frame: { xMm: 0, yMm: 0, widthMm: 1, heightMm: 1 }, warnings: [] },
 });
 const view = (id: number, at: number, name: string) => ({ type: "view" as const, id, at, view: picture(name) });
 const viewed = (id: number, left: number[] = []) => ({ type: "viewed" as const, id, left });

@@ -425,6 +425,15 @@ header button.on { background: var(--accent); color: var(--accent-ink); border-c
 .drawing .eye:hover, .drawing .x:hover { color: var(--ink); }
 .drawing-rename { width: 160px; font-size: 12px; padding: 3px 7px; }
 .drawing-add { font-size: 12px; padding: 3px 9px; }
+.mask-btn { font-size: 12px; padding: 3px 9px; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mask-btn.on { border-color: var(--accent); }
+.mask-menu { display: flex; flex-direction: column; gap: 8px; width: 270px; }
+.mask-menu .param { margin: 0; }
+.mask-menu .param input[type="range"] { min-width: 0; }
+.mask-menu p { margin: 0; }
+.mask-menu .seg { align-self: flex-start; }
+.mask-menu .seg button { padding: 3px 8px; font-size: 12px; white-space: nowrap; }
+.mask-menu .seg button:disabled { opacity: 0.5; cursor: not-allowed; }
 .drawing-menu { display: flex; flex-direction: column; gap: 6px; width: 300px; }
 .drawing-menu p { margin: 0; }
 .drawing-menu > button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; }
@@ -433,6 +442,7 @@ header button.on { background: var(--accent); color: var(--accent-ink); border-c
 .drawing-menu li button { width: 100%; padding: 4px; display: flex; flex-direction: column; gap: 3px; align-items: center; font-size: 11px; }
 .drawing-menu li img { max-width: 100%; height: 64px; object-fit: contain; background: var(--paper); }
 .drawing-menu li button > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.strip-head .strip-hint:not(.drag-hint) { flex: 1 1 140px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .strip-head strong { color: var(--ink); font-size: 13px; }
 .legend { display: flex; gap: 10px; }
 .legend span { display: inline-flex; align-items: center; gap: 4px; }
