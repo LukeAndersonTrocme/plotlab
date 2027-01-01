@@ -3,6 +3,7 @@ export * from "./params.ts";
 export * from "./step.ts";
 export * from "./recipe.ts";
 export * from "./drawings.ts";
+export * from "./mask.ts";
 export * from "./pipeline.ts";
 export * from "./image.ts";
 export * from "./vector.ts";

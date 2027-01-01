@@ -9,9 +9,10 @@
  * is lost. Every recipe is upgraded (ADR 0002) before it's stored. Nothing is written
  * until the whole bundle has been read and checked, so a refused bundle changes nothing.
  */
-import { isVisible, loadRecipe, type Ink, type ParamDecl, type Recipe, type StepRegistry } from "@plotlab/engine";
+import { isVisible, loadRecipe, type Ink, type Mask, type ParamDecl, type Recipe, type StepRegistry } from "@plotlab/engine";
 import pkg from "../package.json";
 import { createCheckpoint, listForProject, sameRecipe } from "./checkpoints.ts";
+import { maskLabel } from "./drawings.ts";
 import { setupSummary } from "./setup.ts";
 import { BundleError, folderName, readBundle, writeBundle } from "./storage/bundle.ts";
 import { sha256Hex, type Checkpoint, type Library, type ProjectInfo, type ProjectStore } from "./storage/index.ts";
@@ -72,9 +73,10 @@ export function bundleReadme(o: { name: string; recipe: Recipe; source: string |
       .join("");
     return `${i + 1}. **${def.title}**${off}: ${def.summary}${layers}${params}`;
   });
+  const where = (m: Mask | undefined) => (m ? ["", `Mask: ${maskLabel(recipe, m)}`] : []);
   const steps = recipe.drawings
-    ? recipe.drawings.flatMap((d, i) => [...(i ? [""] : []), `### ${d.name}${d.hidden ? " (hidden: not exported)" : ""}`, "", ...list(d.chain?.steps ?? recipe.steps)])
-    : list(recipe.steps);
+    ? recipe.drawings.flatMap((d, i) => [...(i ? [""] : []), `### ${d.name}${d.hidden ? " (hidden: not exported)" : ""}`, "", ...list(d.chain?.steps ?? recipe.steps), ...where(d.chain ? d.chain.mask : recipe.mask)])
+    : [...list(recipe.steps), ...where(recipe.mask)];
   const inks = recipe.inks.map((k) => `${k.name} (${k.color}, ${k.widthMm} mm)`).join(", ");
   return [
     `# ${o.name}`,

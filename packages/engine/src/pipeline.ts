@@ -3,10 +3,11 @@ import { activeDrawing, drawingKey, mergeDrawings, standalone, type DrawingOutpu
 import { applyStep, describeLayers, type LayerInfo } from "./layers.ts";
 import { lanesOf, printScreenAngle } from "./lanes.ts";
 import { MAX_WORKING_SIDE, placeOnPaper, resample, workingSize } from "./layout.ts";
+import { applyMask, maskWeight, resolveMask, type Weight } from "./mask.ts";
 import { inkFor, toPlot, withoutBudget, workingMmPerPx } from "./project.ts";
 import type { Recipe } from "./recipe.ts";
 import type { StepContext, StepRegistry, StepWarning } from "./step.ts";
-import { sourceStage, type Geometry, type GeoFeature, type Image, type Layer, type Layers, type Plot, type Position, type RawGeometry, type RawImage, type Source, type StageData, type StageKind } from "./types.ts";
+import { sourceStage, type Frame, type Geometry, type GeoFeature, type Image, type Layer, type Layers, type Plot, type Position, type RawGeometry, type RawImage, type Source, type StageData, type StageKind } from "./types.ts";
 
 /** A source as placed on the paper: what step 1 receives. */
 export type Placed = Image | Layers | Geometry;
@@ -67,6 +68,8 @@ export interface PlacedStage {
   data: Placed;
   /** What it was placed from and how: the start of every step's cache key. */
   key: string;
+  /** Where the picture (or the lines) sits on the paper. */
+  frame: Frame;
   /** Project-level warnings from placing (e.g. working resolution capped). */
   warnings: string[];
   /** Smaller than the recipe's working size (`maxSidePx` made a difference). */
@@ -121,6 +124,8 @@ export class Pipeline {
   private done = new Map<string, { key: string; out: DrawingOutput }>();
   /** What each drawing's cache was last filled for (`drawingKey`), for `adopt`. */
   private ran = new Map<string, string>();
+  /** The last masks worked out from the picture, by their settings: smoothing it takes a moment. */
+  private weights = new Map<string, Weight | null>();
   private placed: { key: string; data: Placed } | null = null;
 
   constructor(readonly registry: StepRegistry) {}
@@ -129,6 +134,7 @@ export class Pipeline {
     this.caches.clear();
     this.done.clear();
     this.ran.clear();
+    this.weights.clear();
     this.placed = null;
   }
 
@@ -172,7 +178,7 @@ export class Pipeline {
       }
       this.placed = { key, data };
     }
-    return { data: this.placed.data, key, warnings: full.warnings, ...preview };
+    return { data: this.placed.data, key, frame, warnings: full.warnings, ...preview };
   }
 
   /** Lines are scaled into the frame like an image would be (ADR 0005); there is no working resolution. */
@@ -190,7 +196,7 @@ export class Pipeline {
       const layers = src.layers.map((l) => ({ ...l, features: { type: "FeatureCollection" as const, features: l.features.features.map(move) } }));
       this.placed = { key, data: { kind: "geometry", paper: recipe.paper, layers } };
     }
-    return { data: this.placed.data, key, warnings };
+    return { data: this.placed.data, key, frame, warnings };
   }
 
   async run<S extends Source>(source: S, recipe: Recipe, opts: RunOptions = {}): Promise<RunOutput<PlacedOf<S>>> {
@@ -203,19 +209,21 @@ export class Pipeline {
     checkEntry(placed.data.kind, recipe);
     const active = activeDrawing(recipe);
     const id = active?.id ?? ALONE;
-    const own = active ? standalone(recipe, id) : recipe;
+    const own = this.masked(recipe, id);
     const sourceKey = opts.sourceKey ?? "source";
     this.adopt(id, drawingKey(sourceKey, own));
-    const r = await this.runChain(id, placed, own, opts);
-    const main = { ...r, placed: placed.data, warnings: placed.warnings, others: null };
-    if (!active || opts.before) return main; // a partial run is about this drawing's steps only
+    const ran = await this.runChain(id, placed, own, opts);
+    const warnings = [...placed.warnings];
+    // A partial run is about this drawing's steps only.
+    const r = opts.before ? ran : { ...ran, ...this.mask(ran, recipe, id, own, placed, warnings) };
+    const main = { ...r, placed: placed.data, warnings, others: null };
+    if (!active || opts.before) return main;
 
     if (!placed.preview && !r.stale.length) this.done.set(id, { key: drawingKey(sourceKey, own), out: { id, output: r.output, plot: r.plot } });
-    const warnings = [...placed.warnings];
     const outs: DrawingOutput[] = [];
     for (const d of recipe.drawings!) {
       if (!d.chain || d.hidden) continue;
-      const theirs = standalone(recipe, d.id);
+      const theirs = this.masked(recipe, d.id);
       const key = drawingKey(sourceKey, theirs);
       // Lines are in mm, so full-size ones fit a preview; layers are pixels, and don't.
       const ready = opts.finished?.done.get(d.id);
@@ -226,7 +234,7 @@ export class Pipeline {
       this.adopt(d.id, key);
       try {
         const o = await this.runChain(d.id, placed, theirs, { runOnDemand: opts.runOnDemand });
-        const out = { id: d.id, output: o.output, plot: o.plot };
+        const out = { id: d.id, ...this.mask(o, recipe, d.id, theirs, placed, warnings) };
         outs.push(out);
         // Stroke order only changes the time, and the readout already says "traced order".
         const looks = o.stale.some((i) => this.registry.get(theirs.steps[i]!.step)?.output !== "plot");
@@ -245,6 +253,36 @@ export class Pipeline {
     const all = mergeDrawings(recipe, [{ id, output: r.output, plot: r.plot }, ...outs]);
     const { output, plot } = mergeDrawings(recipe, outs);
     return { ...main, output: all.output, plot: all.plot, warnings: [...warnings, ...all.warnings], others: { output, plot } };
+  }
+
+  /** A drawing by itself, its mask worked out (`resolveMask`): all that its part of the page depends on. */
+  private masked(recipe: Recipe, id: string): Recipe {
+    const { mask: _m, ...own } = standalone(recipe, id);
+    const { mask } = resolveMask(recipe, id);
+    return { ...own, ...(mask && { mask }) };
+  }
+
+  /** What a drawing's steps made, kept to where its mask says. The steps' own results stay whole. */
+  private mask(ran: Pick<RunOutput, "output" | "plot">, recipe: Recipe, id: string, own: Recipe, placed: PlacedStage, warnings: string[]): Pick<RunOutput, "output" | "plot"> {
+    const whole = { output: ran.output, plot: ran.plot };
+    const name = recipe.drawings?.find((d) => d.id === id)?.name;
+    const { missing } = resolveMask(recipe, id);
+    if (missing !== undefined) warnings.push(`“${missing}” has no mask for ${name ? `“${name}”` : "this drawing"} to be the opposite of, so it is drawn everywhere.`);
+    const mask = own.mask;
+    if (!mask || mask.kind === "opposite") return whole;
+    const key = JSON.stringify([placed.key, mask]);
+    let weight = this.weights.get(key);
+    if (weight === undefined) {
+      const image = placed.data.kind === "image" ? placed.data : null;
+      weight = maskWeight(mask, placed.frame, image);
+      // Only this placement's: each one by tone holds a picture.
+      const here = JSON.stringify([placed.key]).slice(0, -1);
+      for (const k of this.weights.keys()) if (!k.startsWith(here) || this.weights.size > 7) this.weights.delete(k);
+      this.weights.set(key, weight);
+    }
+    if (weight) return applyMask(whole, weight);
+    warnings.push(`A mask by tone needs a picture, so ${name ? `“${name}”` : "this drawing"} is drawn everywhere.`);
+    return whole;
   }
 
   /**

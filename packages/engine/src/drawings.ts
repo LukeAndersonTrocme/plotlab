@@ -1,5 +1,6 @@
 import { enterAt } from "./chain.ts";
 import { leftoverRasters } from "./layers.ts";
+import { resolveMask, type Mask } from "./mask.ts";
 import { inkFor, sortPasses, withoutBudget, type PassOrder } from "./project.ts";
 import type { Recipe, RecipeStep } from "./recipe.ts";
 import type { StepRegistry } from "./step.ts";
@@ -17,6 +18,8 @@ export interface DrawingChain {
   steps: RecipeStep[];
   layerInks: Record<string, string>;
   screenAngles?: boolean;
+  /** Where on the page it goes (ADR 0022). */
+  mask?: Mask;
 }
 
 export interface Drawing {
@@ -55,6 +58,7 @@ export function standalone(r: Recipe, id: string): Recipe {
   const d = r.drawings?.find((x) => x.id === id);
   if (!d) return r;
   const { drawings: _d, title: _t, preset: _p, edited: _e, ...page } = r;
+  if (d.chain) delete page.mask; // the mask of the one being worked on
   return { ...page, ...(d.chain ?? {}), passOrder: ownOrder(r, id) };
 }
 
@@ -71,10 +75,11 @@ export function drawingIn(r: Recipe, id: string): Recipe | null {
   return r.drawings.some((d) => d.id === id) ? standalone(r, id) : null;
 }
 
-/** The drawing being worked on takes another's steps and pens; the page and the other drawings stay. Pens the page lacks come along. */
+/** The drawing being worked on takes another's steps and pens; its own mask, the page and the other drawings stay. Pens the page lacks come along. */
 export function withChainOf(page: Recipe, own: Recipe): Recipe {
   const { screenAngles: _s, ...rest } = page;
-  return { ...rest, ...chainOf(own), inks: [...page.inks, ...own.inks.filter((i) => !page.inks.some((k) => k.id === i.id))] };
+  const { mask: _m, ...chain } = chainOf(own);
+  return { ...rest, ...chain, inks: [...page.inks, ...own.inks.filter((i) => !page.inks.some((k) => k.id === i.id))] };
 }
 
 /** What a page's layer id becomes after switching, adding or removing (`removed`) a drawing; null when its drawing is gone. */
@@ -87,7 +92,7 @@ export function followLayer(before: Recipe, after: Recipe, layer: string, remove
   return d ? (d.chain ? onPage(id, o.layer) : o.layer) : null;
 }
 
-const chainOf = (r: Recipe): DrawingChain => ({ steps: r.steps, layerInks: r.layerInks, ...(r.screenAngles !== undefined && { screenAngles: r.screenAngles }) });
+const chainOf = (r: Recipe): DrawingChain => ({ steps: r.steps, layerInks: r.layerInks, ...(r.screenAngles !== undefined && { screenAngles: r.screenAngles }), ...(r.mask && { mask: r.mask }) });
 
 /** Work on another drawing: the one so far is put away with its steps. A hidden drawing is shown again. */
 export function switchDrawing(r: Recipe, id: string): Recipe {
@@ -107,7 +112,7 @@ export function switchDrawing(r: Recipe, id: string): Recipe {
         return o.drawing === id ? o.layer : onPage(o.drawing!, o.layer);
       })
     : r.passOrder;
-  const { screenAngles: _s, ...page } = r;
+  const { screenAngles: _s, mask: _m, ...page } = r;
   return { ...page, ...to.chain, passOrder, drawings };
 }
 
@@ -127,12 +132,25 @@ export function removeDrawing(r: Recipe, id: string): Recipe {
   const have = r.drawings;
   const at = have?.findIndex((d) => d.id === id) ?? -1;
   if (!have || at < 0 || have.length < 2) return r;
+  // A drawing that is its opposite keeps the mask that gave it.
+  const settled = <C extends { mask?: Mask }>(c: C, drawing: string): C => {
+    if (c.mask?.kind !== "opposite" || c.mask.of !== id) return c;
+    const { mask } = resolveMask(r, drawing);
+    const { mask: _m, ...rest } = c;
+    return { ...rest, ...(mask && { mask }) } as C;
+  };
   const next = have[at]!.chain === null ? switchDrawing(r, (have[at - 1] ?? have[at + 1]!).id) : r;
-  const left = next.drawings!.filter((d) => d.id !== id);
+  const left = next.drawings!.filter((d) => d.id !== id).map((d) => (d.chain ? { ...d, chain: settled(d.chain, d.id) } : d));
   const kept = Array.isArray(next.passOrder) ? next.passOrder.filter((l) => ownerOf(next, l).drawing !== id) : next.passOrder;
-  const { drawings: _d, ...page } = next;
+  const { drawings: _d, ...page } = settled(next, activeDrawing(next)!.id);
   const passOrder: PassOrder = Array.isArray(kept) && !kept.length ? "light-to-dark" : kept;
   return { ...page, passOrder, ...(left.length > 1 && { drawings: left }) };
+}
+
+/** Give the drawing being worked on a mask, or none. */
+export function setMask(r: Recipe, mask: Mask | null): Recipe {
+  const { mask: _m, ...rest } = r;
+  return { ...rest, ...(mask && { mask }) };
 }
 
 export function renameDrawing(r: Recipe, id: string, name: string): Recipe {

@@ -1,4 +1,4 @@
-import { addDrawing, ANY_LAYER, enterAt, renameDrawing, standalone, type DrawingChain, type Ink, type Recipe, type StepRegistry } from "@plotlab/engine";
+import { addDrawing, ANY_LAYER, resolveMask, enterAt, renameDrawing, standalone, type DrawingChain, type Ink, type Mask, type Recipe, type StepRegistry } from "@plotlab/engine";
 import { penLayerId, presets, starterSteps } from "@plotlab/steps";
 
 /** What the app does with a page's drawings (ADR 0021): the engine's edits, plus where a new one starts from. */
@@ -14,7 +14,7 @@ export function addFresh(r: Recipe, registry: StepRegistry): Recipe {
 }
 
 /** A copy of the drawing being worked on, to change into something else. */
-export const addCopy = (r: Recipe): Recipe => addDrawing(r, structuredClone({ steps: r.steps, layerInks: r.layerInks, screenAngles: r.screenAngles ?? false }));
+export const addCopy = (r: Recipe): Recipe => addDrawing(r, structuredClone({ steps: r.steps, layerInks: r.layerInks, screenAngles: r.screenAngles ?? false, ...(r.mask && { mask: r.mask }) }));
 
 const samePen = (a: Ink, b: Ink) => a.name === b.name && a.color.toLowerCase() === b.color.toLowerCase() && a.widthMm === b.widthMm && JSON.stringify(a.tip) === JSON.stringify(b.tip);
 
@@ -49,6 +49,8 @@ export function addFromCheckpoint(page: Recipe, saved: Recipe, name: string): Re
     steps: structuredClone(from.steps).map((s) => (Array.isArray(s.params.pens) ? { ...s, params: { ...s.params, pens: s.params.pens.map((id) => (typeof id === "string" ? bring(id) : id)) } } : s)),
     screenAngles: from.screenAngles ?? false,
   };
+  const { mask } = resolveMask(saved, activeId(saved));
+  if (mask) chain.mask = mask;
   // Cell dither names its layers after the pens, and later steps name those layers.
   const renamed = new Map([...to].filter(([a, b]) => a !== b).map(([a, b]) => [penLayerId(a), penLayerId(b)]));
   const layer = (id: string) => renamed.get(id) ?? id;
@@ -65,4 +67,12 @@ export function addFromCheckpoint(page: Recipe, saved: Recipe, name: string): Re
 export function nameAfterPreset(r: Recipe, title: string): Recipe {
   const d = r.drawings?.find((x) => x.chain === null);
   return d && (/^Drawing \d+$/.test(d.name) || presets.some((p) => p.title === d.name)) ? renameDrawing(r, d.id, title) : r;
+}
+
+/** A drawing's mask (the one being worked on, or one given) in a few words. */
+export function maskLabel(r: Recipe, m: Mask | undefined = r.mask): string {
+  if (!m) return "everywhere";
+  if (m.kind === "opposite") return `opposite of ${r.drawings?.find((d) => d.id === m.of)?.name ?? "another drawing"}`;
+  if (m.kind === "fade") return m.softness > 0 ? "fade" : "one side";
+  return m.keep === "dark" === !m.invert ? "dark parts" : "light parts";
 }

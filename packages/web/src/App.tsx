@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { followLayer, hideDrawing, removeDrawing, renameDrawing, switchDrawing, budgetOnlyChange, describeEntry, enterAt, exportFormats, loadRecipe, removeStep, sourceLabel, sourceStage, type AnyStep, type ExportFormat, type Recipe, type Source, type StageKind } from "@plotlab/engine";
+import { followLayer, hideDrawing, setMask, removeDrawing, renameDrawing, switchDrawing, budgetOnlyChange, describeEntry, enterAt, exportFormats, loadRecipe, removeStep, sourceLabel, sourceStage, type AnyStep, type ExportFormat, type Recipe, type Source, type StageKind } from "@plotlab/engine";
 import { builtinMachines, exportDevice, getMachine } from "@plotlab/machines";
 import { createRegistry, presets } from "@plotlab/steps";
 import { defaultRecipe } from "./defaults.ts";
@@ -1506,6 +1506,11 @@ function Editor(props: { hidden: boolean }) {
                 apply(next, false);
               }}
               onAdd={newDrawing}
+              onMask={(mask, drag) => {
+                // A mask shows on the page, not in a step's own picture.
+                if (view.compare || view.selection.kind !== "result") showPage();
+                apply(setMask(recipe, mask), drag);
+              }}
             />
           }
           lanes={lanes}

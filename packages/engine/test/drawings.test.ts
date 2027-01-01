@@ -23,7 +23,7 @@ const slow = defineStep({ id: "slow", version: 1, title: "Slow", summary: "", in
 const registry = new StepRegistry([tone, line, slow]);
 const inks = [{ id: "black", name: "Black", color: "#000000", mix: "multiply", widthMm: 0.5 }, { id: "grey", name: "Grey", color: "#999999", mix: "multiply", widthMm: 0.5 }];
 const steps = (y: number, ...more: string[]) => [{ step: "tone" }, { step: "line", params: { y } }, ...more.map((step) => ({ step }))];
-const load = (o: object = {}) => loadRecipe({ schemaVersion: 7, paper: { widthMm: 100, heightMm: 100 }, inks, steps: steps(1), ...o }, registry).recipe;
+const load = (o: object = {}) => loadRecipe({ schemaVersion: 8, paper: { widthMm: 100, heightMm: 100 }, inks, steps: steps(1), ...o }, registry).recipe;
 const chain = (y: number, layerInks: Record<string, string> = {}, ...more: string[]) => ({ steps: load({ steps: steps(y, ...more) }).steps, layerInks });
 const run = (r: Recipe, p = new Pipeline(registry), o = {}) => p.run(img, r, o);
 const ys = (r: { plot: { layers: Array<{ paths: number[][][] }> } | null }) => r.plot!.layers.map((l) => l.paths[0]![0]![1]);
