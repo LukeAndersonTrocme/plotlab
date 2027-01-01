@@ -1,4 +1,4 @@
-import { lanesOf, linkLanes, linkLoss, splitWith, type Recipe, type StepRegistry } from "@plotlab/engine";
+import { activeDrawing, drawingIn, FIRST_DRAWING, lanesOf, linkLanes, linkLoss, splitWith, withChainOf, type Recipe, type StepRegistry } from "@plotlab/engine";
 import { presets } from "@plotlab/steps";
 import { autoCheckpoint, listForProject, restoreSafely } from "./checkpoints.ts";
 import { registerKeeper } from "./prune.ts";
@@ -69,10 +69,11 @@ registerKeeper((all) => [all.filter((c) => SPLIT_NAMES.has(c.name)).sort((a, b) 
  * if it's still there, else the newest one saved just before a split, else the newest one
  * that isn't split.
  */
-async function preSplitCheckpoint(project: ProjectStore, parse: Parse, registry: StepRegistry, remembered?: string): Promise<Checkpoint | null> {
+async function preSplitCheckpoint(project: ProjectStore, parse: Parse, registry: StepRegistry, id: string, remembered?: string): Promise<Checkpoint | null> {
   const unsplit = (cp: Checkpoint) => {
     try {
-      return !isSplit(parse(cp.recipe).recipe, registry);
+      const own = drawingIn(parse(cp.recipe).recipe, id);
+      return !!own && !isSplit(own, registry);
     } catch {
       return false;
     }
@@ -107,7 +108,7 @@ const sameJson = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JS
  * entry of Back's history the mark points at, when it is still there unchanged and the chain
  * has stayed split since (exactly what this split replaced); else the checkpoint saved at the split (the mark's, else the newest
  * one saved just before a split). The split recipe, with any edits since, is saved as a
- * checkpoint first.
+ * checkpoint first. With several drawings on the page, only the one being worked on goes back.
  */
 export async function undoSplit(
   library: Library | null,
@@ -119,17 +120,32 @@ export async function undoSplit(
   now?: number,
 ): Promise<{ recipe: Recipe; history: History<Recipe>; saved: Saved | null; message: string } | { reason: string }> {
   if (!isSplit(history.present, registry)) return { reason: "The picture isn't split, so there's no split to undo." };
+  const page = history.present;
+  const id = activeDrawing(page)?.id ?? FIRST_DRAWING;
+  const splitThen = (r: Recipe) => {
+    const own = drawingIn(r, id);
+    return !!own && isSplit(own, registry);
+  };
   const entry = mark ? history.past[mark.at] : undefined;
+  const before = entry && drawingIn(entry, id);
   // Trusted only while it still describes this split: the entry is unchanged, and every recipe
   // since it has stayed split (a stale mark from an earlier split, undone since, fails this).
-  const staysSplit = !!mark && history.past.slice(mark.at + 1).every((r) => isSplit(r, registry));
-  if (staysSplit && entry && sameJson(entry, mark!.before) && !isSplit(entry, registry)) {
+  const staysSplit = !!mark && history.past.slice(mark.at + 1).every(splitThen);
+  if (staysSplit && entry && before && sameJson(entry, mark!.before) && !isSplit(before, registry)) {
     const saved = project ? await autoCheckpoint(project, { recipe: history.present, name: BEFORE_UNDO, now }) : null;
     const where = !saved ? "Back returns to the split." : saved.created ? "The split version is saved as a checkpoint." : "The split version was already a checkpoint.";
-    return { recipe: entry, history: commit(history, entry), saved, message: `Undid the split: back to the settings from before it. ${where}` };
+    const recipe = page.drawings ? withChainOf(page, before) : entry;
+    return { recipe, history: commit(history, recipe), saved, message: `Undid the split: back to the settings from before it. ${where}` };
   }
-  const cp = library && project ? await preSplitCheckpoint(project, parse, registry, staysSplit ? mark?.checkpoint : undefined) : null;
+  const cp = library && project ? await preSplitCheckpoint(project, parse, registry, id, staysSplit ? mark?.checkpoint : undefined) : null;
   if (library && project && cp) {
+    if (page.drawings) {
+      const parsed = parse(cp.recipe);
+      const saved = await autoCheckpoint(project, { recipe: page, name: BEFORE_UNDO, now });
+      const recipe = withChainOf(page, drawingIn(parsed.recipe, id)!);
+      const where = saved.created ? "The split version is saved as a checkpoint." : "The split version was already a checkpoint.";
+      return { recipe, history: commit(history, recipe), saved, message: [`Undid the split in this drawing. ${where}`, ...parsed.warnings].join("\n") };
+    }
     const r = await restoreSafely(library, project, cp, history, parse, { name: BEFORE_UNDO, now });
     const where = r.saved.created ? "The split version is saved as a checkpoint." : "The split version was already a checkpoint.";
     return { recipe: r.recipe, history: r.history, saved: r.saved, message: [`Undid the split: back to the settings from before it. ${where}`, ...r.warnings].join("\n") };

@@ -13,6 +13,8 @@ export interface RunState {
   /** The stale steps by id: the strip's statuses follow ids, so a reorder can't borrow another step's. */
   staleIds: string[];
   rasterLayers: RasterView[];
+  /** The page's other drawings alone (ADR 0021); null when there are none. */
+  others: { rasters: RasterView[]; plot: Plot | null } | null;
   inspected: InspectView | null;
   /** Compare stages: one view per strip, from the same run as the canvas; null when not comparing. */
   compared: Array<InspectView | null> | null;
@@ -46,6 +48,7 @@ export const EMPTY_RUN: RunState = {
   stale: [],
   staleIds: [],
   rasterLayers: [],
+  others: null,
   inspected: null,
   compared: null,
   underlay: null,

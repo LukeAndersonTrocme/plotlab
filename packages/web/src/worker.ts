@@ -211,11 +211,12 @@ async function handle(msg: Exclude<ToWorker, { type: "gallery" | "thumbnail" }>)
   }
   try {
     const p = msg.proxy ? proxy : full;
-    const { output, plot, results, warnings, placed, stale } = await p.run(src.source, msg.recipe, {
+    const { output, plot, results, warnings, placed, stale, others } = await p.run(src.source, msg.recipe, {
       sourceKey: src.key,
       maxSidePx: msg.proxy ? PROXY_SIDE : undefined,
       runOnDemand: msg.runOnDemand && !msg.proxy,
       onProgress: progressOf(msg.id),
+      ...(msg.proxy && { finished: full }),
     });
     const estimate = plot && msg.recipe.target.kind === "plotter" ? estimatePlot(plot, getMachine(msg.recipe.machine)) : null;
     const ran = results.map((r) => r.index);
@@ -242,6 +243,7 @@ async function handle(msg: Exclude<ToWorker, { type: "gallery" | "thumbnail" }>)
       staleIds: stale.map((i) => msg.recipe.steps[i]!.id),
       steps: results.map((r) => ({ index: r.index, id: msg.recipe.steps[r.index]!.id, step: r.step, ms: r.ms, cached: r.cached, layers: r.layers, warnings: r.warnings })),
       rasterLayers: await resultRasters(output, msg.recipe),
+      others: others && { rasters: await resultRasters(others.output, msg.recipe), plot: others.plot },
       inspected,
       compared,
       underlay: placed.kind === "image" ? await imageView(placed, "source", "Source") : null,

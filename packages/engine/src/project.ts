@@ -128,9 +128,12 @@ export function placementKey(recipe: Pick<Recipe, "paper" | "layout" | "target" 
   return JSON.stringify([recipe.paper, recipe.layout, workingMmPerPx(recipe)]);
 }
 
-/** The ink a layer is drawn with: its own `inkId`, else `layerInks[layerId]`, else the first ink. */
+/** In `layerInks`: the pen of every layer that isn't listed (a drawing whose pen isn't the page's first, ADR 0021). */
+export const ANY_LAYER = "*";
+
+/** The ink a layer is drawn with: its own `inkId`, else `layerInks[layerId]`, else `layerInks["*"]`, else the first ink. */
 export function inkFor(recipe: Pick<Recipe, "inks" | "layerInks">, layerId: string, inkId?: string): Ink {
-  const id = inkId ?? recipe.layerInks[layerId];
+  const id = inkId ?? recipe.layerInks[layerId] ?? recipe.layerInks[ANY_LAYER];
   return recipe.inks.find((i) => i.id === id) ?? recipe.inks[0]!;
 }
 

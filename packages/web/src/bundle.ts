@@ -61,7 +61,7 @@ export function bundleReadme(o: { name: string; recipe: Recipe; source: string |
   const { recipe, registry } = o;
   const setup = setupSummary(recipe, null);
   const paper = setup.orientation ? `${setup.paper} ${setup.orientation}` : setup.paper;
-  const steps = recipe.steps.map((s, i) => {
+  const list = (own: Recipe["steps"]) => own.map((s, i) => {
     const def = registry.get(s.step);
     if (!def) return `${i + 1}. ${s.step} (a step this version of plotlab doesn't know)`;
     const off = s.enabled === false ? " (switched off)" : "";
@@ -72,6 +72,9 @@ export function bundleReadme(o: { name: string; recipe: Recipe; source: string |
       .join("");
     return `${i + 1}. **${def.title}**${off}: ${def.summary}${layers}${params}`;
   });
+  const steps = recipe.drawings
+    ? recipe.drawings.flatMap((d, i) => [...(i ? [""] : []), `### ${d.name}${d.hidden ? " (hidden: not exported)" : ""}`, "", ...list(d.chain?.steps ?? recipe.steps)])
+    : list(recipe.steps);
   const inks = recipe.inks.map((k) => `${k.name} (${k.color}, ${k.widthMm} mm)`).join(", ");
   return [
     `# ${o.name}`,

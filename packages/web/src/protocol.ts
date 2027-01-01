@@ -88,6 +88,8 @@ export type FromWorker =
       staleIds: string[];
       /** The image or layers wherever the chain stopped short of lines, to composite under the plot. */
       rasterLayers: RasterView[];
+      /** The page's other drawings alone (ADR 0021), to show faintly around a step; null when there are none. */
+      others: { rasters: RasterView[]; plot: Plot | null } | null;
       inspected: InspectView | null;
       /** Compare stages: one view per asked-for strip (null for a step that isn't there); null when not asked. */
       compared: Array<InspectView | null> | null;

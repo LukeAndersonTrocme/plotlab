@@ -3,7 +3,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefO
 /**
  * A small panel of details under a button (its anchor). It sits `position: fixed` under the
  * anchor, since the top bar clips anything that sticks out of it, and lines up with the
- * anchor's right edge when it would run off the window. Escape or a press anywhere outside
+ * anchor's right edge when it would run off the window, or over the anchor when there is no room
+ * under it. Escape or a press anywhere outside
  * closes it; Escape goes no further (the editor's own keys don't see it) and puts the focus
  * back on the anchor. Nothing is rendered while it's closed.
  */
@@ -18,10 +19,10 @@ export function Popover(props: { anchor: RefObject<HTMLElement>; open: boolean; 
   useLayoutEffect(() => {
     if (!props.open) return setAt(null);
     const r = props.anchor.current?.getBoundingClientRect();
-    const w = box.current?.offsetWidth ?? 0;
+    const w = box.current?.offsetWidth ?? 0, h = box.current?.offsetHeight ?? 0;
     if (!r) return;
     const left = r.left + w > window.innerWidth - 8 ? Math.max(8, r.right - w) : r.left;
-    setAt({ left, top: r.bottom + 6 });
+    setAt({ left, top: r.bottom + 6 + h > window.innerHeight - 8 ? Math.max(8, r.top - 6 - h) : r.bottom + 6 });
   }, [props.open, props.anchor]);
 
   useEffect(() => {

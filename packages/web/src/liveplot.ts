@@ -9,7 +9,7 @@ import { moveTime, strokeSegmentTimes, type MachineProfile } from "@plotlab/mach
  * The timeline mirrors `estimateLayer` / `estimatePlot` event by event, so it adds up to the
  * same total: each pass starts at the origin; each stroke is a pen-up travel, the pen going
  * down and up, then the drawing; each pass ends with the travel home; a pen change comes
- * before every pass that draws, after the first.
+ * before a pass that draws with another pen than the one before it.
  */
 
 export type LiveEvent =
@@ -39,12 +39,15 @@ export function buildTimeline(plot: Plot, m: MachineProfile): Timeline {
   const doneS: number[][] = [];
   const penS: (number | null)[][] = [];
   let t = 0;
-  let drawnPasses = 0;
+  let pen: string | null = null;
   plot.layers.forEach((l, li) => {
     const draws = l.paths.some((p) => p.length > 0);
-    if (draws && drawnPasses++ > 0) {
-      events.push({ kind: "change", layer: li, startS: t, durS: m.pen.changeS });
-      t += m.pen.changeS;
+    if (draws) {
+      if (pen !== null && pen !== l.ink.id) {
+        events.push({ kind: "change", layer: li, startS: t, durS: m.pen.changeS });
+        t += m.pen.changeS;
+      }
+      pen = l.ink.id;
     }
     const done: number[] = [];
     const pens: (number | null)[] = [];
@@ -58,10 +61,10 @@ export function buildTimeline(plot: Plot, m: MachineProfile): Timeline {
       const tr = moveTime(dist(at, p[0]!), travelMmS, accelMmS2);
       events.push({ kind: "travel", layer: li, from: at, to: p[0]!, startS: t, durS: tr });
       t += tr;
-      const pen = m.pen.downS + m.pen.upS;
+      const landS = m.pen.downS + m.pen.upS;
       pens.push(t);
-      events.push({ kind: "pen", layer: li, path: pi, at: p[0]!, startS: t, durS: pen });
-      t += pen;
+      events.push({ kind: "pen", layer: li, path: pi, at: p[0]!, startS: t, durS: landS });
+      t += landS;
       const { pts, times } = strokeSegmentTimes(p, drawMmS, accelMmS2, cornerSpeedFactor);
       if (times.length) {
         const cumS = [0];

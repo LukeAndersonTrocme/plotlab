@@ -1,6 +1,7 @@
 import type { Recipe } from "@plotlab/engine";
 import { allSteps, applyPreset, presets, starterSteps } from "@plotlab/steps";
 import { autoCheckpoint } from "./checkpoints.ts";
+import { nameAfterPreset } from "./drawings.ts";
 import { targetLabel } from "./setup.ts";
 import type { Checkpoint, ProjectStore } from "./storage/index.ts";
 
@@ -60,6 +61,8 @@ function startFrom(current: Recipe, id: string): Recipe {
   return { ...rest, input: "image", steps: starterSteps() };
 }
 
+const labels = ({ title, preset, edited }: Recipe) => ({ ...(title !== undefined && { title }), ...(preset !== undefined && { preset, edited: true }), ...(preset === undefined && edited !== undefined && { edited }) });
+
 const titleOf = (id: string) => (id === BUILD_OWN ? BUILD_TITLE : presets.find((x) => x.id === id)?.title);
 
 /** "Switches the output to …" when a preset changes the output; null when it keeps it. */
@@ -107,7 +110,12 @@ export async function pickPreset(
   const note = fitted.note;
   // The work takes the preset's name; "· edited" shows after the first change (#108).
   // Build your own is untitled.
-  const recipe: Recipe = id === BUILD_OWN ? fitted.recipe : { ...fitted.recipe, title, preset: id, edited: false };
+  // With several drawings the title is the page's, so the preset only names its drawing.
+  const recipe: Recipe = current.drawings
+    ? nameAfterPreset({ ...fitted.recipe, ...labels(current) }, title)
+    : id === BUILD_OWN
+      ? fitted.recipe
+      : { ...fitted.recipe, title, preset: id, edited: false };
   // "Switches the output to …" → "… and switched the output to …".
   const change = presetChange(current, recipe)?.replace(/^Switches/, "switched").replace(/^Changes/, "changed");
   const applied = id === BUILD_OWN ? "Started over with just Ink density: add the steps you want with +." : `Applied “${title}”${change ? ` and ${change}` : ""}.`;

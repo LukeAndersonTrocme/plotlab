@@ -82,6 +82,26 @@ Other things to know:
   image.
 - **×** deletes a checkpoint.
 
+## Put several drawings on one page
+
+A drawing is one recipe strip's worth of steps. When you like what you have but want something
+over it, such as outlines over dots, add another drawing instead of changing this one:
+
+1. Press **+ Add a drawing**, above the recipe strip.
+2. Choose where it starts: **Start fresh** (just Ink density), **Copy this drawing**, or the
+   steps of one of your checkpoints.
+3. Build it with **+** or pick a preset. A preset changes only the drawing you're working on.
+
+Each drawing has a tab above the strip. Click a tab to work on that drawing: the strip and the
+sidebar show its steps, and the canvas shows the whole page. While you look at one step, the
+other drawings show faintly around it. Click the tab you're on to rename it. **Hide** leaves a
+drawing off the page and out of exports, and **×** removes it (Back undoes it).
+
+- Paper, margins, output and the list of pens belong to the page, so every drawing shares them.
+  Which pen a drawing uses is its own: open the drawing, then choose under **Page**.
+- In **Plot**, each drawing is its own pass. Change the order there.
+- A pen can't cover what's under it: where drawings cross, both show.
+
 ## Split into four inks
 
 ![Four inks, Independent: one lane per ink, Four panels on the canvas, and the Stack card.](img/cmyk-lanes.png)

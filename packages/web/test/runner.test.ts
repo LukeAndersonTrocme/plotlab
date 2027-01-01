@@ -50,6 +50,7 @@ const result = (id: number): FromWorker => ({
   stale: [],
   staleIds: [],
   rasterLayers: [],
+  others: null,
   inspected: null,
   underlay: null,
   proof: null,
