@@ -23,6 +23,7 @@ const ICONS: Record<string, string> = {
   cells: "▩",
   bands: "◎",
   centerline: "⌇",
+  outlines: "◠",
   stipple: "⁘",
   fill: "▤",
   order: "↝",

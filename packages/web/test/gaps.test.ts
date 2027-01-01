@@ -61,7 +61,7 @@ describe("addMenu: the steps a '+' offers", () => {
 
   it("with no steps after it, anything that takes what the chain has", () => {
     const r = recipe(["tone"]);
-    expect(offered(r, 1)).toEqual(["bands", "cells", "centerline", "levels", "pixelate", "stipple"]);
+    expect(offered(r, 1)).toEqual(["bands", "cells", "centerline", "levels", "outlines", "pixelate", "stipple"]);
     expect(offered(recipe([]), 0)).toEqual(["adjust", "cell-dither", "cmyk", "dither", "reaction", "threshold", "tone"]);
   });
 
@@ -101,7 +101,7 @@ describe("addMenu: the steps a '+' offers", () => {
 describe("swaps: what a '+' offers instead of a step beside it", () => {
   const swaps = (r: Recipe, gap: number) => Object.fromEntries(addMenu(r, reg, gap).swaps.map((g) => [g.title, g.options.map((o) => o.id).sort()]));
   const makers = ["cell-dither", "dither", "tone"];
-  const liners = ["bands", "cells", "stipple"];
+  const liners = ["bands", "cells", "outlines", "stipple"];
 
   it("the default recipe offers Dither and Cell dither instead of Threshold, on both sides of it", () => {
     expect(swaps(base, 0)).toEqual({ Threshold: makers });

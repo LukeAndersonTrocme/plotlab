@@ -28,6 +28,7 @@ still to be argued over with Nick. Change a term here first, then rename it ever
 | **Halftone** | A regular grid of dots/lines whose size encodes tone | halftone | fixed-resolution tone encoding |
 | **Reaction-diffusion** | Turing-pattern transform of an image | Turing pattern | reaction-diffusion system |
 | **Geometry** (UI: **Lines**) | Vector paths and polygons derived from layers | vector, lines | spatial features (sf/GeoJSON) |
+| **Outlines** | Lines along the places where the picture turns quickly from light to dark | edge | edge detection |
 | **Centerline** | A single stroke down the middle of a shape | centerline trace | medial axis / skeleton |
 | **Fill** | Strokes that cover a shape's area (hatch, halftone, pattern) | fill | area coverage |
 | **Ink** | A layer's colour, mix mode (multiply/normal) and width | ink, colour | render style |
