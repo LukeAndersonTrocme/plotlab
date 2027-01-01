@@ -1000,8 +1000,14 @@ try {
     const cmykOk = c[2] > c[0] + 40 && m[0] > m[1] + 40 && y[0] > y[2] + 40 && y[1] > y[2] + 40 && grey;
     check(cmykOk, `the split's thumbnail is 2×2 C / M / Y / K (${JSON.stringify([c, m, y, k])})`);
     // A lane step (Centerline) draws each ink's lines in its own corner (an ink may have none here).
-    const lane = await quadsOf("centerline", 2);
-    const laneOk = !!lane[0] && lane[0][2] > lane[0][0] + 40 && !!lane[1] && lane[1][0] > lane[1][1] + 40 && (await page.$('.strip .box[data-key="centerline"] .pic.quad')) !== null;
+    // The picture from before the split stays up until the new one is drawn: look again until it's replaced.
+    let lane, laneOk;
+    const laneBy = Date.now() + 30_000;
+    do {
+      lane = await quadsOf("centerline", 2);
+      laneOk = !!lane[0] && lane[0][2] > lane[0][0] + 40 && !!lane[1] && lane[1][0] > lane[1][1] + 40 && (await page.$('.strip .box[data-key="centerline"] .pic.quad')) !== null;
+      if (!laneOk) await page.waitForTimeout(100);
+    } while (!laneOk && Date.now() < laneBy);
     check(laneOk, `a lane step's thumbnail is 2×2 too (${JSON.stringify(lane)})`);
     await page.waitForFunction(() => document.querySelector('.strip .box[data-key="@stack"] .pic img')?.naturalWidth > 0, null, { timeout: 30_000 });
     await page.click('.strip .box[data-key="@stack"] .pic');
