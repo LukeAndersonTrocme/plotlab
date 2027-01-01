@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { MARK_INSET_MM, retarget, screenAngle, type Ink, type LayerInfo, type Recipe, type Target, type TargetKind } from "@plotlab/engine";
+import { inkFor, MARK_INSET_MM, retarget, screenAngle, type Ink, type LayerInfo, type Recipe, type Target, type TargetKind } from "@plotlab/engine";
 import { builtinMachines } from "@plotlab/machines";
 import { PAPERS } from "./defaults.ts";
 import { dropInk } from "./cellPens.ts";
@@ -371,6 +371,7 @@ export function PagePanel(props: {
         {props.layers.length > 0 && (
           <div className="param">
             <label>Which ink each layer uses</label>
+            {r.drawings && <p className="hint">In “{r.drawings.find((d) => !d.chain)!.name}”. Each drawing picks its own pens: open another one in Design to choose its.</p>}
             {props.layers.map((l) => (
               <div key={l.id} className="param-row">
                 <span className="layer-name">{l.name}</span>
@@ -382,7 +383,7 @@ export function PagePanel(props: {
                   </span>
                 ) : (
                 <select
-                  value={r.layerInks[l.id] ?? r.inks[0]!.id}
+                  value={inkFor(r, l.id).id}
                   aria-label={`Ink for ${l.name}`}
                   onChange={(e) => set({ layerInks: { ...r.layerInks, [l.id]: e.target.value } })}
                 >

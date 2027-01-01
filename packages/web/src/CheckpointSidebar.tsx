@@ -3,7 +3,7 @@ import { checkpointLabel, checkpointTime as when, deleteCheckpoint, listAllGroup
 import { estimateStorage, storageWarning, type Checkpoint, type Library, type ProjectStore } from "./storage/index.ts";
 
 /** `version` changes when a picture may have arrived (it's drawn after the checkpoint is saved). */
-function Thumb(props: { project: ProjectStore; id: string; version: number }) {
+export function CheckpointThumb(props: { project: ProjectStore; id: string; version: number }) {
   const [url, setUrl] = useState<string>();
   useEffect(() => {
     let alive = true;
@@ -33,7 +33,7 @@ function Item(props: { project: ProjectStore; cp: Checkpoint; version: number; o
   return (
     <li className="ckpt">
       <button className="ckpt-thumb" onClick={props.onRestore} title={`Go back to “${label}”. Where you are now is saved first.`} aria-label={`Restore ${label}`}>
-        <Thumb project={project} id={cp.id} version={props.version} />
+        <CheckpointThumb project={project} id={cp.id} version={props.version} />
       </button>
       <div className="ckpt-meta">
         {renaming ? (

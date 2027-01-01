@@ -82,7 +82,11 @@ export function movePass(plot: Plot, passOrder: PassOrder, i: number, d: -1 | 1)
   const j = i + d;
   if (i < 0 || i >= ids.length || j < 0 || j >= ids.length) return null;
   [ids[i], ids[j]] = [ids[j]!, ids[i]!];
-  return ids;
+  if (!Array.isArray(passOrder)) return ids;
+  // Passes named but not in the plot (a hidden drawing's) keep their places for when they're back.
+  const shown = new Set(ids);
+  const next = passOrder.map((id) => (shown.has(id) ? ids.shift()! : id));
+  return [...next, ...ids];
 }
 
 /** Only one pen's lines (null = every pen). A pen that isn't in the plot shows them all. */

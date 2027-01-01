@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
+import { Fragment, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { STAGE_WORDS, type Recipe, type StageKind, type StepRegistry } from "@plotlab/engine";
 import { addMenu, dragHint, dropGaps, liveMenu, movedText, nudge, shownPlace, type AddMenu, type AddOption, type DropGap } from "./gaps.ts";
 import { laneAddMenu, laneNudge, parseLaneKey, stripHidden, type LaneRow } from "./lanes.ts";
@@ -112,6 +112,8 @@ export function Strip(props: {
   onMove: (from: number, gap: number) => void;
   /** The CMYK lane row when the picture is split (`stripLanes`), else null. */
   lanes: StripLanes | null;
+  /** The page's drawings (`DrawingsBar`), over the recipe. */
+  drawings?: ReactNode;
   onUnsplit: () => void;
   onScreenAngles: (on: boolean) => void;
   /** Independent inks: the lane rows to show (`laneRows`); null when linked or not split. */
@@ -257,6 +259,7 @@ export function Strip(props: {
         }}
       />
       <div className="strip-head">
+        {props.drawings}
         <strong>Recipe</strong>
         <span className={`strip-hint${drag ? " drag-hint" : ""}`} aria-live="polite">
           {drag ? (no ? no.reason : `${drag.hint} Or drop it on the sidebar to pin it.`) : `${steps} ${steps === 1 ? "step" : "steps"} · click a box to see that step and its settings, drag it (or Alt+←/→) to move it, + to add a step`}

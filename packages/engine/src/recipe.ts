@@ -1,5 +1,6 @@
 import { readMeasured } from "./cellmap/measured.ts";
 import { readTip } from "./chisel.ts";
+import type { Drawing } from "./drawings.ts";
 import { DEFAULT_LAYOUT, type Layout } from "./layout.ts";
 import { resolveParams } from "./params.ts";
 import { stageAfter, stageMismatch, stageOf } from "./stages.ts";
@@ -8,7 +9,7 @@ import type { StepRegistry } from "./step.ts";
 import type { Ink, Paper, StageKind } from "./types.ts";
 
 /** Bump when the recipe envelope changes shape. Add an upgrader to `UPGRADERS`. */
-export const RECIPE_SCHEMA_VERSION = 6;
+export const RECIPE_SCHEMA_VERSION = 7;
 
 export interface RecipeStep {
   /**
@@ -72,6 +73,11 @@ export interface Recipe {
   preset?: string;
   edited?: boolean;
   steps: RecipeStep[];
+  /**
+   * All the drawings on the page, when there is more than one (ADR 0021). Exactly one has no
+   * chain of its own: the one being worked on, whose steps are `steps` above.
+   */
+  drawings?: Drawing[];
 }
 
 /** Stages a source can enter the chain at. */
@@ -130,9 +136,9 @@ export function withStepIds<S extends { step: string; id?: unknown }>(steps: S[]
  * Upgrades (by the version they start from) that lose and change nothing the person made,
  * so there is nothing to tell them: v2 → v3 only adds step ids; v3 → v4 adds print screen
  * angles, switched off; v4 → v5 only lets a pen name its library pen;
- * v5 → v6 only lets a pen carry its measurement.
+ * v5 → v6 only lets a pen carry its measurement; v6 → v7 only lets a page hold several drawings.
  */
-const SILENT_UPGRADES = new Set([2, 3, 4, 5]);
+const SILENT_UPGRADES = new Set([2, 3, 4, 5, 6]);
 
 const UPGRADERS: Record<number, (r: Raw) => Raw> = {
   // v1 → v2: pens become inks; the plot step's margin moves to the project layout and
@@ -166,6 +172,8 @@ const UPGRADERS: Record<number, (r: Raw) => Raw> = {
   4: (r) => ({ ...r, schemaVersion: 5 }),
   // v5 → v6: an ink may carry `measured`, what a swatch sheet said about it. None did before.
   5: (r) => ({ ...r, schemaVersion: 6 }),
+  // v6 → v7: a page may hold several `drawings`. None did before.
+  6: (r) => ({ ...r, schemaVersion: 7 }),
 };
 
 function readTarget(v: unknown, errors: RecipeWarning[], warnings: RecipeWarning[]): Target {
@@ -345,6 +353,7 @@ export function loadRecipe(raw: unknown, registry: StepRegistry): { recipe: Reci
     steps.push(out);
   });
 
+  const drawings = readDrawings(r, registry, errors, warnings);
   if (errors.length) throw new RecipeError("invalid recipe", errors);
   return {
     recipe: {
@@ -363,7 +372,38 @@ export function loadRecipe(raw: unknown, registry: StepRegistry): { recipe: Reci
       ...(typeof r.preset === "string" && r.preset && { preset: r.preset }),
       ...(typeof r.edited === "boolean" && { edited: r.edited }),
       steps,
+      ...(drawings && { drawings }),
     },
     warnings,
   };
+}
+
+/** The page's drawings, each checked as a recipe of its own; undefined when there is only the one. */
+function readDrawings(r: Raw, registry: StepRegistry, errors: RecipeWarning[], warnings: RecipeWarning[]): Drawing[] | undefined {
+  if (r.drawings === undefined) return undefined;
+  const raw = Array.isArray(r.drawings) ? r.drawings.map(obj) : [];
+  const ids = raw.map((d) => d.id);
+  const sound = raw.length > 1 && raw.filter((d) => d.chain === null).length === 1 && ids.every((id) => typeof id === "string" && /^[\w-]+$/.test(id)) && new Set(ids).size === ids.length;
+  if (!sound) {
+    errors.push({ index: -1, message: "drawings must be two or more, each with its own id, and exactly one of them without a chain" });
+    return undefined;
+  }
+  return raw.map((d, i): Drawing => {
+    const name = typeof d.name === "string" && d.name.trim() ? d.name : `Drawing ${i + 1}`;
+    const head = { id: d.id as string, name };
+    if (d.chain === null) return { ...head, chain: null };
+    const c = obj(d.chain);
+    const { drawings: _d, ...page } = r;
+    let chain: Drawing["chain"] = { steps: [], layerInks: {} };
+    try {
+      const own = loadRecipe({ ...page, passOrder: "light-to-dark", steps: c.steps, layerInks: c.layerInks, screenAngles: c.screenAngles }, registry);
+      chain = { steps: own.recipe.steps, layerInks: own.recipe.layerInks, screenAngles: own.recipe.screenAngles };
+      // Index -1: a step's place in another drawing means nothing in this one.
+      for (const w of own.warnings) if (w.index >= 0 || /^layer "/.test(w.message)) warnings.push({ index: -1, message: `${name}: ${w.message}` });
+    } catch (e) {
+      const issues = e instanceof RecipeError && e.issues.length ? e.issues.map((x) => x.message) : [e instanceof Error ? e.message : String(e)];
+      for (const m of issues) errors.push({ index: -1, message: `${name}: ${m}` });
+    }
+    return { ...head, ...(d.hidden === true && { hidden: true }), chain };
+  });
 }

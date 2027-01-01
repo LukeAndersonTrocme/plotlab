@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { budgetOnlyChange, describeEntry, enterAt, exportFormats, loadRecipe, removeStep, sourceLabel, sourceStage, type AnyStep, type ExportFormat, type Recipe, type Source, type StageKind } from "@plotlab/engine";
+import { followLayer, hideDrawing, removeDrawing, renameDrawing, switchDrawing, budgetOnlyChange, describeEntry, enterAt, exportFormats, loadRecipe, removeStep, sourceLabel, sourceStage, type AnyStep, type ExportFormat, type Recipe, type Source, type StageKind } from "@plotlab/engine";
 import { builtinMachines, exportDevice, getMachine } from "@plotlab/machines";
 import { createRegistry, presets } from "@plotlab/steps";
 import { defaultRecipe } from "./defaults.ts";
@@ -19,6 +19,8 @@ import { canvasNotices } from "./notices.ts";
 import { EdgeKnob, ModeSwitch, SetupChip } from "./Shell.tsx";
 import { canvasTarget, clickBox, lookingBand, compareTargetsOf, fitView, fromViewBlock, initialView, isPinned, openSetup, pin, readThumbSize, resizeThumbs, RESULT, select, selectedIndex, setCompare, setZoom, pictureSpan, presetView, afterTravel, type PresetMark, setInkMix, setMode, sidebarSteps, SOURCE, stepSelection, toggleCompare, toggleSelect, togglePin, toggleSolo, toViewBlock, writeThumbSize, type ViewState } from "./view.ts";
 import { Strip } from "./Strip.tsx";
+import { DrawingsBar } from "./DrawingsBar.tsx";
+import { addCopy, addFresh, addFromCheckpoint } from "./drawings.ts";
 import { addAt, moveToGap, swapAt } from "./gaps.ts";
 import { STACK_KEY, STEP_DRAG, staleThumbKeys, stripBoxes, thumbRenderSide, toggleBypass, type StripBox } from "./strip.ts";
 import { isSplit, linkInks, markSplit, splitIntoCmyk, undoSplit, type SplitMark } from "./split.ts";
@@ -555,6 +557,38 @@ function Editor(props: { hidden: boolean }) {
     if (!proxy) setDirty(false);
     send(next, proxy);
     return next;
+  };
+
+  /** The canvas shows the whole page, and the sidebar the drawing's steps: after switching or adding one. */
+  const showPage = () => {
+    const v = setCompare(select(viewRef.current, RESULT), null);
+    viewRef.current = v;
+    setView(v);
+  };
+  /** The layers hidden on the canvas stay the same ones when a drawing change renames them. */
+  const keepHidden = (before: Recipe, after: Recipe, removed?: string) =>
+    setHidden((h) => new Set([...h].map((l) => followLayer(before, after, l, removed)).filter((l): l is string => l !== null)));
+  /** Work on another drawing. It changes nothing on the page, so it isn't a Back step. */
+  const openDrawing = (id: string) => {
+    if (!ready) return;
+    const next = switchDrawing(recipeRef.current, id);
+    keepHidden(recipeRef.current, next);
+    showPage();
+    setHistory((h) => ({ ...h, present: next, base: next }));
+    send(next, false);
+  };
+  /** Another drawing on the page: Ink density alone, a copy of this one, or a checkpoint's steps. */
+  const newDrawing = (from: "fresh" | "copy" | Checkpoint) => {
+    const r = recipeRef.current;
+    try {
+      const next = from === "fresh" ? addFresh(r, registry) : from === "copy" ? addCopy(r) : addFromCheckpoint(r, enter(parseRecipe(from.recipe).recipe).recipe, checkpointLabel(from));
+      showPage();
+      keepHidden(r, next);
+      apply(next, false);
+      setNotice(from === "fresh" ? "New drawing, on top of what you had. Add steps with +, or pick a preset for it. Its pen is chosen under Page." : null);
+    } catch (e) {
+      setNotice(`Couldn't use that checkpoint: ${errText(e)}`);
+    }
   };
 
   const travel = (move: typeof undo) => {
@@ -1125,6 +1159,7 @@ function Editor(props: { hidden: boolean }) {
             inks={inks ? { focus: inks.focus, otherInks: inks.otherInks, opaque: inks.opaque, order: inks.order } : undefined}
             empty={run.busy ? "Working…" : "Nothing to show at this stage"}
             head={head}
+            around={inspected && inspected.kind !== "source" && inspected.kind !== "image" ? run.others : null}
             ghost={liveOn && !inspected ? plot : null}
             onPick={
               liveOn && follow.arming
@@ -1455,6 +1490,24 @@ function Editor(props: { hidden: boolean }) {
             if ("reason" in res) setNotice(res.reason);
             else if (id) applySelecting(res.recipe, id);
           }}
+          drawings={
+            <DrawingsBar
+              recipe={recipe}
+              ready={ready}
+              project={project}
+              onSwitch={openDrawing}
+              onHide={(id, hide) => apply(hideDrawing(recipe, id, hide), false)}
+              onRename={(id, name) => apply(renameDrawing(recipe, id, name), false)}
+              onRemove={(id) => {
+                showPage();
+                setNotice(`Removed “${recipe.drawings!.find((d) => d.id === id)!.name}”. Back undoes it.`);
+                const next = removeDrawing(recipe, id);
+                keepHidden(recipe, next, id);
+                apply(next, false);
+              }}
+              onAdd={newDrawing}
+            />
+          }
           lanes={lanes}
           onUnsplit={() => void unsplit()}
           onScreenAngles={(on) => apply({ ...recipe, screenAngles: on }, false)}

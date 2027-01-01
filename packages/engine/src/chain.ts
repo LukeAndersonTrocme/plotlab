@@ -1,5 +1,6 @@
 import { defaultParams } from "./params.ts";
 import { newStepId, type Recipe, type RecipeStep } from "./recipe.ts";
+import { drawingsEnterAt } from "./drawings.ts";
 import { isSplitStep, newLaneIssue } from "./lanes.ts";
 import { stageAfter, stageMismatch, stageOf } from "./stages.ts";
 import type { AnyStep, StepRegistry } from "./step.ts";
@@ -195,7 +196,7 @@ export function enterAt(recipe: Recipe, stage: StageKind, registry: StepRegistry
       switchedOn.push(title(s));
     }
   }
-  return { recipe: { ...recipe, input: stage, steps }, changed: true, switchedOff, switchedOn, issues: checkChain(stage, steps, registry) };
+  return { recipe: { ...recipe, input: stage, steps, ...drawingsEnterAt(recipe, stage, registry) }, changed: true, switchedOff, switchedOn, issues: checkChain(stage, steps, registry) };
 }
 
 const list = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);

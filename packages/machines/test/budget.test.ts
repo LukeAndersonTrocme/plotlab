@@ -35,8 +35,8 @@ describe("estimatePlot", () => {
   it("reports the time spent on pen changes", async () => {
     const { estimatePlot } = await import("../src/index.ts");
     const m = getMachine("generic");
-    const ink = { id: "k", name: "k", color: "#000", mix: "multiply" as const, widthMm: 0.5 };
-    const layer = (id: string) => ({ id, name: id, ink, paths: [[[10, 0], [20, 0]] as [number, number][]] });
+    const ink = (id: string) => ({ id, name: id, color: "#000", mix: "multiply" as const, widthMm: 0.5 });
+    const layer = (id: string) => ({ id, name: id, ink: ink(id), paths: [[[10, 0], [20, 0]] as [number, number][]] });
     const e = estimatePlot({ kind: "plot", paper: { widthMm: 100, heightMm: 100 }, layers: [layer("a"), layer("b"), layer("c")], ordered: true }, m);
     expect(e.penChangeS).toBe(2 * m.pen.changeS);
   });

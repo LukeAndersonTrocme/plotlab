@@ -52,7 +52,7 @@ export function vectorToSvg(doc: VectorDoc): string {
   }
   plot.layers.forEach((layer, i) => {
     out.push(
-      `<g inkscape:groupmode="layer" inkscape:label="${i + 1}-${esc(layer.name)}" id="layer-${esc(layer.id)}"` +
+      `<g inkscape:groupmode="layer" inkscape:label="${i + 1}-${esc(layer.name)}" id="layer-${esc(layer.id.replace("/", "-"))}"` +
         ` fill="none" stroke="${esc(layer.ink.color)}" stroke-width="${r(layer.ink.widthMm)}" stroke-linecap="round" stroke-linejoin="round"` +
         (layer.ink.mix === "multiply" ? ` style="mix-blend-mode:multiply"` : "") +
         `>`,

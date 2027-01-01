@@ -74,6 +74,9 @@ export type InkDraw = Omit<DrawOptions, "hidden">;
 /** How faint the other inks are under the one being looked at. */
 const FAINT = 0.22;
 
+/** How faint the page's other drawings are around the step being looked at. */
+const AROUND = 0.35;
+
 /** What's on the paper (mm units): optional dimmed source, then rasters, then lines (`drawOrder`). Compare stages draws one per strip. */
 export function StageLayers(props: { rasters: RasterView[]; plot: Plot | null; showTravel: boolean; underlay: RasterView | null; hidden: ReadonlySet<string>; inks?: InkDraw }) {
   const { plot } = props;
@@ -180,6 +183,8 @@ export function StageView(props: {
   head?: { at: Position; color: string; down?: boolean } | null;
   /** The whole plot in light grey under the lines, for the live plot view (#188). */
   ghost?: Plot | null;
+  /** The page's other drawings, faintly under the step being looked at (ADR 0021). */
+  around?: { rasters: RasterView[]; plot: Plot | null } | null;
   /** While set, a click on the page reports where, in paper mm (the live view's It's here). */
   onPick?: (at: Position) => void;
   /** The canvas zoom (#107); the whole page without one. */
@@ -209,6 +214,11 @@ export function StageView(props: {
     >
       <rect x={0} y={0} width={w} height={h} className="paper" />
       {props.ghost && <Ghost plot={props.ghost} />}
+      {props.around && (
+        <g className="around" opacity={AROUND}>
+          <StageLayers rasters={props.around.rasters} plot={props.around.plot} showTravel={false} underlay={null} hidden={props.hidden} />
+        </g>
+      )}
       <StageLayers rasters={props.rasters} plot={plot} showTravel={props.showTravel} underlay={props.underlay} hidden={props.hidden} inks={props.inks} />
       {plot && props.focus && <FocusRing plot={plot} levels={props.focus} hidden={props.hidden} />}
       {props.head && (

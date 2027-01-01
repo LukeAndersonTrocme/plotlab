@@ -133,8 +133,9 @@ export interface PlotEstimate {
 /** Time readout for a plot on a machine: each pass, plus a pause per pen change (ADR 0011). */
 export function estimatePlot(plot: Plot, m: MachineProfile): PlotEstimate {
   const passes = plot.layers.map((l) => ({ layerId: l.id, ...estimateLayer(l.paths, m) }));
-  const drawing = plot.layers.filter((l) => l.paths.some((p) => p.length > 0)).length;
-  const penChanges = Math.max(0, drawing - 1);
+  // Two passes in a row with the same pen (two drawings on one page, ADR 0021) need no change.
+  const drawing = plot.layers.filter((l) => l.paths.some((p) => p.length > 0));
+  const penChanges = drawing.filter((l, i) => i > 0 && l.ink.id !== drawing[i - 1]!.ink.id).length;
   const penChangeS = penChanges * m.pen.changeS;
   const totalS = passes.reduce((t, p) => t + p.timeS, 0) + penChangeS;
   return { passes, penChanges, penChangeS, totalS };

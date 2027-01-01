@@ -1,4 +1,5 @@
 import { STAGE_WORDS } from "./chain.ts";
+import { activeDrawing, drawingKey, mergeDrawings, standalone, type DrawingOutput } from "./drawings.ts";
 import { applyStep, describeLayers, type LayerInfo } from "./layers.ts";
 import { lanesOf, printScreenAngle } from "./lanes.ts";
 import { MAX_WORKING_SIDE, placeOnPaper, resample, workingSize } from "./layout.ts";
@@ -54,6 +55,11 @@ export interface RunOptions {
    * first few steps, or only the quick ones.
    */
   before?: (index: number, cached: boolean) => boolean;
+  /**
+   * Where the page's other drawings may already be finished at full size: a drag's low-res run
+   * takes their lines from there instead of drawing them again.
+   */
+  finished?: Pipeline;
 }
 
 /** A source placed on the paper (`Pipeline.placeStage`), ready to run a recipe from (`Pipeline.runFrom`). */
@@ -78,6 +84,8 @@ export interface RunOutput<P extends Placed = Placed> {
   warnings: string[];
   /** Indices of on-demand steps held back because they need re-running (empty or one entry). */
   stale: number[];
+  /** The page's other drawings alone, to show around a step being looked at; null when there are none. */
+  others: { output: StageData; plot: Plot | null } | null;
 }
 
 export class StepError extends Error {
@@ -94,6 +102,11 @@ function checkEntry(stage: StageKind, recipe: Recipe): void {
   throw new Error(`This source enters as ${STAGE_WORDS[stage]}, but the recipe starts at ${STAGE_WORDS[recipe.input]}. Set the recipe's "input" to "${stage}".`);
 }
 
+/** The cache of a page with one drawing, which has no id. */
+const ALONE = "";
+
+type StepCache = Map<number, { key: string; output: StageData; warnings: StepWarning[] }>;
+
 /**
  * Runs recipes. The source is first placed on paper at the working resolution, then each
  * step's output is cached keyed on (upstream key, step, version, params), so changing
@@ -102,13 +115,20 @@ function checkEntry(stage: StageKind, recipe: Recipe): void {
  * A Pipeline is tied to one source; make a new one (or call `reset`) for a new source.
  */
 export class Pipeline {
-  private cache = new Map<number, { key: string; output: StageData; warnings: StepWarning[] }>();
+  /** Each drawing's step outputs, by drawing id: working on another drawing and back runs nothing again. */
+  private caches = new Map<string, StepCache>();
+  /** Each drawing's finished output (`drawingKey`), for `RunOptions.finished`. */
+  private done = new Map<string, { key: string; out: DrawingOutput }>();
+  /** What each drawing's cache was last filled for (`drawingKey`), for `adopt`. */
+  private ran = new Map<string, string>();
   private placed: { key: string; data: Placed } | null = null;
 
   constructor(readonly registry: StepRegistry) {}
 
   reset(): void {
-    this.cache.clear();
+    this.caches.clear();
+    this.done.clear();
+    this.ran.clear();
     this.placed = null;
   }
 
@@ -181,6 +201,68 @@ export class Pipeline {
   /** Run a recipe from a picture already on the paper, without its source (`sourceKey` and `maxSidePx` have done their work). */
   async runFrom(placed: PlacedStage, recipe: Recipe, opts: RunOptions = {}): Promise<RunOutput> {
     checkEntry(placed.data.kind, recipe);
+    const active = activeDrawing(recipe);
+    const id = active?.id ?? ALONE;
+    const own = active ? standalone(recipe, id) : recipe;
+    const sourceKey = opts.sourceKey ?? "source";
+    this.adopt(id, drawingKey(sourceKey, own));
+    const r = await this.runChain(id, placed, own, opts);
+    const main = { ...r, placed: placed.data, warnings: placed.warnings, others: null };
+    if (!active || opts.before) return main; // a partial run is about this drawing's steps only
+
+    if (!placed.preview && !r.stale.length) this.done.set(id, { key: drawingKey(sourceKey, own), out: { id, output: r.output, plot: r.plot } });
+    const warnings = [...placed.warnings];
+    const outs: DrawingOutput[] = [];
+    for (const d of recipe.drawings!) {
+      if (!d.chain || d.hidden) continue;
+      const theirs = standalone(recipe, d.id);
+      const key = drawingKey(sourceKey, theirs);
+      // Lines are in mm, so full-size ones fit a preview; layers are pixels, and don't.
+      const ready = opts.finished?.done.get(d.id);
+      if (ready?.key === key && ready.out.plot && !ready.out.plot.rasterLayers) {
+        outs.push(ready.out);
+        continue;
+      }
+      this.adopt(d.id, key);
+      try {
+        const o = await this.runChain(d.id, placed, theirs, { runOnDemand: opts.runOnDemand });
+        const out = { id: d.id, output: o.output, plot: o.plot };
+        outs.push(out);
+        // Stroke order only changes the time, and the readout already says "traced order".
+        const looks = o.stale.some((i) => this.registry.get(theirs.steps[i]!.step)?.output !== "plot");
+        if (looks) warnings.push(`“${d.name}” has a slow step that hasn't run with these settings, so it shows without it. Exports run it; to see it now, open that drawing and press Run.`);
+        if (!o.stale.length && !placed.preview) this.done.set(d.id, { key, out });
+      } catch (e) {
+        // Not a StepError: its place is in the other drawing, not in the steps on screen.
+        throw new Error(`“${d.name}” can't be drawn: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+    const ids = new Set(recipe.drawings!.map((d) => d.id));
+    for (const k of this.caches.keys()) if (k !== ALONE && !ids.has(k)) this.caches.delete(k);
+    for (const k of this.ran.keys()) if (k !== ALONE && !ids.has(k)) this.ran.delete(k);
+    for (const k of this.done.keys()) if (!ids.has(k)) this.done.delete(k);
+    if (!outs.length) return main;
+    const all = mergeDrawings(recipe, [{ id, output: r.output, plot: r.plot }, ...outs]);
+    const { output, plot } = mergeDrawings(recipe, outs);
+    return { ...main, output: all.output, plot: all.plot, warnings: [...warnings, ...all.warnings], others: { output, plot } };
+  }
+
+  /**
+   * The same drawing under another id (the last one left on a page has none, and the first one
+   * gets one when a second is added) takes over what it had worked out, slow steps included.
+   */
+  private adopt(id: string, key: string): void {
+    if (this.ran.get(id) === key) return;
+    const from = [...this.ran].find(([k, v]) => k !== id && v === key)?.[0];
+    const had = from !== undefined && this.caches.get(from);
+    if (had) this.caches.set(id, new Map(had));
+    this.ran.set(id, key);
+  }
+
+  /** One drawing's steps, each reused from its cache when nothing before it changed. */
+  private async runChain(id: string, placed: PlacedStage, recipe: Recipe, opts: RunOptions): Promise<Pick<RunOutput, "output" | "plot" | "results" | "stale">> {
+    let cache = this.caches.get(id);
+    if (!cache) this.caches.set(id, (cache = new Map()));
     // Print screen angles only mean something once the picture is split into inks.
     const angles = recipe.screenAngles === true && lanesOf(recipe, this.registry).split !== null;
     const ctx: StepContext = {
@@ -213,7 +295,7 @@ export class Pipeline {
       if (def.usesInkWidths && def.output !== "plot") key += widthKey;
       const inks = def.inkKey?.(rs.params as never, recipe.inks);
       if (inks !== undefined) key += `|inks${JSON.stringify(inks)}`;
-      const hit = this.cache.get(index);
+      const hit = cache.get(index);
       if (opts.runOnDemand === false && def.cost === "on-demand" && hit?.key !== key) {
         stale.push(index);
         break;
@@ -235,15 +317,15 @@ export class Pipeline {
           if (e instanceof StepError) throw e;
           throw new StepError(index, e instanceof Error ? e.message : String(e));
         }
-        this.cache.set(index, { key, output: data, warnings });
+        cache.set(index, { key, output: data, warnings });
       }
       const r: StepResult = { index, step: def.id, output: data, ms: performance.now() - t0, cached, layers: describeLayers(data), warnings };
       results.push(r);
       opts.onStep?.(r);
     }
     // Drop cache entries past the end of a shortened recipe.
-    for (const k of this.cache.keys()) if (k >= recipe.steps.length) this.cache.delete(k);
+    for (const k of cache.keys()) if (k >= recipe.steps.length) cache.delete(k);
     const plot = data.kind === "plot" ? data : data.kind === "geometry" ? toPlot(data, ctx) : null;
-    return { output: data, results, placed: placed.data, plot, warnings: placed.warnings, stale };
+    return { output: data, results, plot, stale };
   }
 }

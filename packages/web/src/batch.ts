@@ -51,10 +51,11 @@ export function zipEntries(stem: string, files: ExportFile[]): Array<{ path: str
   return files.map((f) => ({ path: files.length === 1 ? f.name : `${stem}/${f.name}`, data: f.data }));
 }
 
-/** Titles of the switched-on steps that take a long time, in recipe order. */
+/** Titles of the switched-on steps that take a long time, in recipe order, in every drawing on the page. */
 export function slowSteps(recipe: Recipe, registry: StepRegistry): string[] {
   const titles: string[] = [];
-  for (const s of recipe.steps) {
+  const chains = recipe.drawings?.filter((d) => !d.hidden).map((d) => d.chain?.steps ?? recipe.steps) ?? [recipe.steps];
+  for (const s of chains.flat()) {
     const def = registry.get(s.step);
     if (s.enabled === false || def?.cost !== "on-demand" || titles.includes(def.title)) continue;
     titles.push(def.title);

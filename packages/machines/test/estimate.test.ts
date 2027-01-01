@@ -85,12 +85,15 @@ describe("estimatePlot", () => {
   it("sums passes and counts pen changes between them", async () => {
     const { estimatePlot } = await import("../src/index.ts");
     const m = getMachine("generic");
-    const ink = { id: "k", name: "k", color: "#000", mix: "multiply" as const, widthMm: 0.5 };
-    const layer = (id: string) => ({ id, name: id, ink, paths: [[[10, 0], [20, 0]] as [number, number][]] });
+    const ink = (id: string) => ({ id, name: id, color: "#000", mix: "multiply" as const, widthMm: 0.5 });
+    const layer = (id: string) => ({ id, name: id, ink: ink(id), paths: [[[10, 0], [20, 0]] as [number, number][]] });
     const e = estimatePlot({ kind: "plot", paper: { widthMm: 100, heightMm: 100 }, layers: [layer("a"), layer("b")], ordered: true }, m);
     expect(e.passes).toHaveLength(2);
     expect(e.penChanges).toBe(1);
     expect(e.totalS).toBeCloseTo(e.passes[0]!.timeS + e.passes[1]!.timeS + m.pen.changeS);
+    // The same pen twice in a row (two drawings on one page) stays in the machine.
+    const same = estimatePlot({ kind: "plot", paper: { widthMm: 100, heightMm: 100 }, layers: [layer("a"), { ...layer("b"), ink: ink("a") }], ordered: true }, m);
+    expect(same.penChanges).toBe(0);
   });
 });
 

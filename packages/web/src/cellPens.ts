@@ -135,11 +135,15 @@ export function drawWithOneInk(recipe: Recipe, at: number): Edited {
 
 /** The recipe without this pen: not on the page, not on a layer, and not ticked, so a later pen that gets its id doesn't inherit the tick. */
 export function dropInk(recipe: Recipe, inkId: string): Recipe {
+  const without = <C extends Pick<Recipe, "layerInks" | "steps">>(c: C): C => ({
+    ...c,
+    layerInks: Object.fromEntries(Object.entries(c.layerInks).filter(([, v]) => v !== inkId)),
+    steps: c.steps.map((s) => (Array.isArray(s.params.pens) && s.params.pens.includes(inkId) ? { ...s, params: { ...s.params, pens: s.params.pens.filter((id) => id !== inkId) } } : s)),
+  });
   return {
-    ...recipe,
+    ...without(recipe),
     inks: recipe.inks.filter((i) => i.id !== inkId),
-    layerInks: Object.fromEntries(Object.entries(recipe.layerInks).filter(([, v]) => v !== inkId)),
-    steps: recipe.steps.map((s) => (Array.isArray(s.params.pens) && s.params.pens.includes(inkId) ? { ...s, params: { ...s.params, pens: s.params.pens.filter((id) => id !== inkId) } } : s)),
+    ...(recipe.drawings && { drawings: recipe.drawings.map((d) => (d.chain ? { ...d, chain: without(d.chain) } : d)) }),
   };
 }
 

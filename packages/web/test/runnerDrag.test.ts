@@ -21,7 +21,7 @@ const linesOf = (name: string) => ({ kind: "plot", name }) as unknown as Plot;
 let runner: InstanceType<typeof Runner>;
 /** A run's result, its stages named so a test can tell whose picture shows. */
 const result = (id: number, name: string, proxy: boolean): FromWorker => ({
-  type: "result", id, proxy, plot: linesOf(name), estimate: null, warnings: [], working: null, stale: [], staleIds: [], rasterLayers: [], underlay: null, proof: null,
+  type: "result", id, proxy, plot: linesOf(name), estimate: null, warnings: [], working: null, stale: [], staleIds: [], rasterLayers: [], others: null, underlay: null, proof: null,
   steps: [{ index: 0, id: "threshold", step: "threshold", ms: 12, cached: false, layers: [], warnings: [] }, { index: 1, id: "centerline", step: "centerline", ms: 900, cached: true, layers: [], warnings: [] }],
   inspected: runner.inspect === null ? null : picture(name),
   compared: runner.compare?.map((_, k) => picture(`${name} ${k}`)) ?? null,
