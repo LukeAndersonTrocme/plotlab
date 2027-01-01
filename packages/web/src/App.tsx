@@ -258,6 +258,7 @@ function Editor(props: { hidden: boolean }) {
   // Start: reopen the last project with its recipe (image and settings survive a reload).
   useEffect(() => {
     let alive = true;
+    runner.start();
     void (async () => {
       const ls = defaultLocalStorage();
       const sample = () => sampleSource(SAMPLE_NAME);

@@ -259,3 +259,32 @@ describe("a slider drag shows small previews; letting go must bring the sharp pi
     expect(runner.previewing).toBe(false);
   });
 });
+
+describe("start after dispose (StrictMode stops and restarts effects in development)", () => {
+  const photo: RawImage = { width: 1, height: 1, channels: 1, data: new Float32Array([0]) };
+
+  it("gives a stopped runner a fresh worker, and a run stopped halfway doesn't block the next", () => {
+    const runner = new Runner(() => {});
+    runner.setSource(photo, "k");
+    runner.request(defaultRecipe(), false);
+    const old = FakeWorker.last;
+    runner.dispose();
+    runner.start();
+    const w = FakeWorker.last;
+    expect(old.terminated).toBe(true);
+    expect(w).not.toBe(old);
+    expect(runner.state.busy).toBe(false);
+    runner.request(defaultRecipe(), false);
+    expect(w.sent.map((m) => m.type)).toEqual(["source", "run"]);
+    w.reply(result((w.sent[1] as { id: number }).id));
+    expect(runner.state.plot).toBe(plot);
+  });
+
+  it("leaves a running worker alone", () => {
+    const runner = new Runner(() => {});
+    const made = FakeWorker.made;
+    runner.start();
+    expect(FakeWorker.made).toBe(made);
+    expect(FakeWorker.last.terminated).toBe(false);
+  });
+});

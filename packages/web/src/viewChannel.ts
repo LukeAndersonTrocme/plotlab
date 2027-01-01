@@ -124,6 +124,8 @@ export class ViewChannel {
   dispose(): void {
     this.forget();
     this.worker?.terminate();
+    this.worker = null;
+    this.out = null;
   }
 
   private pump(): void {

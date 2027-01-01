@@ -79,6 +79,7 @@ function firstChanged(was: Recipe | null, recipe: Recipe): number {
  */
 export class Runner {
   private worker = Runner.spawn();
+  private disposed = false;
   /** The source last sent, to send again to a fresh worker after Cancel. */
   private source: { source: Source; key: string } | null = null;
   private nextId = 1;
@@ -158,6 +159,23 @@ export class Runner {
   cancel(): boolean {
     if (this.inFlight === null && this.exports.size === 0) return false;
     this.worker.terminate();
+    this.restart();
+    return true;
+  }
+
+  /**
+   * Make sure there's a worker: after `dispose`, a fresh one; otherwise nothing changes. An effect
+   * that disposes the runner calls this first, since in development StrictMode runs every effect,
+   * cleans it up and runs it again.
+   */
+  start(): void {
+    if (!this.disposed) return;
+    this.disposed = false;
+    this.restart();
+  }
+
+  /** A fresh worker with the source, in place of one that was stopped; whatever that one still owed is dropped. */
+  private restart(): void {
     this.worker = Runner.spawn();
     this.listen();
     if (this.source) this.setSource(this.source.source, this.source.key);
@@ -172,7 +190,6 @@ export class Runner {
     if (this.pending) this.pending = { ...this.pending, runOnDemand: false };
     this.set({ busy: false, progress: null, thumbsPending: false });
     this.pump();
-    return true;
   }
 
   /**
@@ -370,6 +387,7 @@ export class Runner {
   }
 
   dispose(): void {
+    this.disposed = true;
     this.views?.dispose();
     this.worker.terminate();
   }

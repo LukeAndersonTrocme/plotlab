@@ -142,3 +142,14 @@ describe("mergeStages: the marks' stages, except the places held", () => {
     expect(mergeStages(now, { inspected: null, compared: null }, () => true)).toEqual({ inspected: null, compared: null });
   });
 });
+
+it("after dispose, a new picture gets a fresh worker, and an unanswered request doesn't block it", () => {
+  channel.take(picture());
+  channel.request(r, [0], {}, 0);
+  const old = eye();
+  channel.dispose();
+  channel.take(picture());
+  expect(eye()).not.toBe(old);
+  channel.request(r, [0], {}, 0);
+  expect(eye().sent.map((m) => m.type)).toEqual(["placed", "view"]);
+});
