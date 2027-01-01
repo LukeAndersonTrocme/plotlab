@@ -6,6 +6,7 @@ import { cmyk } from "./cmyk/index.ts";
 import { dither } from "./dither/index.ts";
 import { fill } from "./fill/index.ts";
 import { levels } from "./levels/index.ts";
+import { outlines } from "./outlines/index.ts";
 import { order } from "./order/index.ts";
 import { pixelate } from "./pixelate/index.ts";
 import { reaction } from "./reaction/index.ts";
@@ -58,6 +59,12 @@ const chains: Array<Omit<Preset, "steps"> & { steps: Array<Omit<RecipeStep, "id"
     title: "Contour map",
     summary: "Only the borders between eight levels, like the lines on a topographic map.",
     steps: [s(tone), s(levels, { count: 8, smoothing: 1.2 }), s(bands, { mode: "contours", simplify: 0.3 }), s(order)],
+  },
+  {
+    id: "outlines",
+    title: "Outlines",
+    summary: "Lines along the edges of things, with no shading. Made to go over another drawing.",
+    steps: [s(tone), s(outlines), s(order)],
   },
   {
     id: "pixel-bands",

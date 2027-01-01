@@ -2,6 +2,7 @@ import { StepRegistry } from "@plotlab/engine";
 import { adjust } from "./adjust/index.ts";
 import { threshold } from "./threshold/index.ts";
 import { centerline } from "./centerline/index.ts";
+import { outlines } from "./outlines/index.ts";
 import { order } from "./order/index.ts";
 import { tone } from "./tone/index.ts";
 import { levels } from "./levels/index.ts";
@@ -18,8 +19,8 @@ import { cmyk } from "./cmyk/index.ts";
 export { cellDitherInk, cellDitherOptions, cellMarkOf, cellPaints, paperPaint, penLayerId, tickedPens } from "./cell-dither/index.ts";
 export { wholeCellMark, type FillMark } from "./fill/predict.ts";
 export type { FillParams } from "./fill/index.ts";
-export { adjust, threshold, tone, levels, pixelate, bands, fill, centerline, order, cells, dither, cellDither, reaction, stipple, cmyk };
-export const allSteps = [adjust, threshold, tone, cmyk, levels, pixelate, centerline, bands, fill, order, cells, dither, cellDither, reaction, stipple];
+export { adjust, threshold, tone, levels, pixelate, bands, fill, centerline, outlines, order, cells, dither, cellDither, reaction, stipple, cmyk };
+export const allSteps = [adjust, threshold, tone, cmyk, levels, pixelate, centerline, outlines, bands, fill, order, cells, dither, cellDither, reaction, stipple];
 export function createRegistry(): StepRegistry {
   return new StepRegistry(allSteps);
 }
