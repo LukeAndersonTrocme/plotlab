@@ -127,6 +127,14 @@ describe("insertStep", () => {
     expect(res.recipe.inks.filter((i) => i.id === "cyan")).toHaveLength(1);
     expect(res.recipe.layerInks).toEqual({ K: "k", C: "cyan", M: "magenta", Y: "yellow" });
   });
+  it("uses the recipe's own pen when it has the name of one of the step's inks, rather than adding a second one", () => {
+    const own = { id: "ink-1", name: "Black", color: "#1a1a1a", mix: "multiply" as const, widthMm: 0.5 };
+    const res = insertStep({ ...recipe([]), inks: [own] }, "cmyk", reg);
+    if (!("recipe" in res)) throw new Error(res.reason);
+    expect(res.recipe.inks.map((i) => i.name)).toEqual(["Black", "Cyan", "Magenta", "Yellow"]);
+    expect(res.recipe.inks[0]).toEqual(own);
+    expect(res.recipe.layerInks).toEqual({ C: "cyan", M: "magenta", Y: "yellow", K: "ink-1" });
+  });
   it("explains when there is nowhere it fits", () => {
     const res = insertStep(recipe([]), "centerline", reg);
     expect("reason" in res && res.reason).toMatch(/Centerline needs layers/);

@@ -14,6 +14,8 @@
 - **Several drawings on one page.** *+ Add a drawing*, over the recipe strip, keeps what you have and starts another drawing of the same picture on top: from Ink density, from a copy, or from a checkpoint's steps. Each has its own steps and pens and can be changed at any time; click its tab to work on it. Hide leaves one out of the page and of exports. Presets change only the drawing you're working on. Two passes in a row with the same pen no longer count as a pen change in the time. Recipes are now version 7; older ones open as before.
 - **Outlines: a new step and preset.** Draws lines along the edges of things, where the picture turns quickly from light to dark. Made to go over another drawing, such as outlines over dots.
 - **Masks.** *Mask*, over the recipe strip, says where a drawing goes: a fade towards one side, the dark or light parts of the picture, or the opposite of another drawing, so two drawings can share a page without overlapping. In a fade, each line ends at its own place and dots get fewer. Slow steps don't run again when you change it.
+- **Fixed: CMYK print showed two Black pens.** A split now uses the Black pen you already have (at its own width) for the black pass, instead of adding a second one.
+- **Fixed: notes about steps that haven't run.** Plot no longer asks you to add Stroke order when it's there and only needs its Run, and steps such as Cell dither say *Not run yet* instead of mentioning traced order.
 
 ## 0.1.0 (2026-11-27)
 

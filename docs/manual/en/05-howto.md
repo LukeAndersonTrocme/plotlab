@@ -129,7 +129,8 @@ fading.
 **Split the picture**
 
 1. Click **Presets**, then **CMYK print**. Four coloured dots appear in the setup chip, and
-   the time goes up because there are now four pen passes.
+   the time goes up because there are now four pen passes. If you already have a pen called
+   Black, it draws the black pass, with its own width.
 2. Or split your own recipe: click the **Source** box, then **Split into CMYK** in the
    sidebar.
 
@@ -275,8 +276,8 @@ out from the pen's width. Check predicted colours on paper before a long plot. A
 1. Click **Plot** in the top bar. Under **Time**, the estimate is split into drawing,
    travel, pen lifts and pen changes.
 2. If it says *Traced order*, the lines are still in the order they were traced, and the
-   time is too high. Go back to Design, click **Stroke order**, and press
-   **Run stroke order** for a shorter, more accurate time.
+   time is too high. The note says what to do in Design: add **Stroke order**, or click it
+   and press **Run stroke order**, for a shorter, more accurate time.
 3. Under **Watch it plot**, press **Play** to watch the plot draw in order, or drag the
    slider.
 4. In the **Passes** strip, click a pen to see only its lines.

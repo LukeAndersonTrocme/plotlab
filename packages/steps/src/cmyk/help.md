@@ -2,7 +2,8 @@
 
 **What it does:** splits the picture into four layers, one per ink: cyan (C), magenta (M),
 yellow (Y) and black (K). Each layer says how much of that ink each spot gets. Adding the
-step also adds the four inks to the project and gives each layer its ink. Steps after it
+step also adds the four inks to the project and gives each layer its ink. A pen you already
+have with the same name, such as your own Black, is used as it is. Steps after it
 (Levels, Pixelate, Fill…) work on all four layers, or on the ones you pick.
 
 **Analog history:** *To be written with bosny* (process cameras shooting through red, green

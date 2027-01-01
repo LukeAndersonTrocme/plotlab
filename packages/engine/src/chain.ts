@@ -101,16 +101,19 @@ export function insertStep(
 /**
  * The recipe with a step's default inks (`layerInks` on the step) added: inks the recipe
  * lacks are appended, and layers without an ink are pointed at theirs. Inks and layer
- * assignments the recipe already has are kept.
+ * assignments the recipe already has are kept, and a pen it already has under the same name
+ * (your own Black, when a split needs a black) is used rather than joined by a second one.
  */
 export function withStepInks(recipe: Recipe, def: AnyStep): Recipe {
   const defaults = def.layerInks as Record<string, Ink> | undefined;
   if (!defaults) return recipe;
   const inks = [...recipe.inks];
   const layerInks = { ...recipe.layerInks };
+  const named = (name: string) => inks.find((i) => i.name.trim().toLowerCase() === name.toLowerCase());
   for (const [layer, ink] of Object.entries(defaults)) {
-    if (!inks.some((i) => i.id === ink.id)) inks.push({ ...ink });
-    if (!(layer in layerInks)) layerInks[layer] = ink.id;
+    const own = inks.find((i) => i.id === ink.id) ?? named(ink.name);
+    if (!own) inks.push({ ...ink });
+    if (!(layer in layerInks)) layerInks[layer] = (own ?? ink).id;
   }
   return { ...recipe, inks, layerInks };
 }
